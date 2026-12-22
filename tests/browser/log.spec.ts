@@ -114,7 +114,7 @@ test('your own mistake survives a reload, apart from the guided story', async ({
   await expect(page.getByText('This is the step you broke.')).toBeVisible();
   await page.reload();
   await press('See what goes back');
-  await press('Rewind 11 steps');
+  await press('Rewind 10 steps');
   await page.reload();
   await expect(page.getByText('Whatever you read, write pieces 1200.')).toBeVisible();
   expect(problems).toEqual([]);

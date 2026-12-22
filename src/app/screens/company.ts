@@ -128,7 +128,7 @@ export const companyScreen = (own: boolean): Screen => async (root, leaving) => 
 
     const panel = (story.reading ? logPanel : story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
     const top = body.scrollTop;
-    body.replaceChildren(...(story.error ? [el('p', { class: 'error', role: 'alert' }, story.error)] : []), ...panel.body);
+    body.replaceChildren(...(story.error && !story.reading ? [el('p', { class: 'error', role: 'alert' }, story.error)] : []), ...panel.body);
     actions.replaceChildren(...panel.actions ?? []);
     const growing = story.phase === 'running' || story.phase === 'rerunning';
     body.scrollTop = growing ? body.scrollHeight : page === shown ? top : 0;

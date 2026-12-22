@@ -81,3 +81,4 @@ mark{background:var(--ink);color:#fff;border-radius:4px;padding:0 6px;margin-inl
   .bar h1{flex:1 0 100%}.bar .count{margin:0}.bar .btn.quiet{width:auto;min-width:0;min-height:44px;margin-left:auto}.bar .log:not([hidden])+.btn{margin-left:0}
 }
 [hidden]{display:none!important}.bar .log{min-width:0}.bar .log[aria-pressed=true]{background:#fff;color:var(--ink)}
+@media(max-width:480px){.bar{column-gap:8px}.bar .btn.quiet{padding:0 12px;white-space:nowrap}.bar .count{white-space:nowrap}}

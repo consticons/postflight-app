@@ -32,7 +32,7 @@ function entryRow({ flight }: Story, entry: LogEntry, i: number): HTMLElement {
 /** Every entry in the order it was written, and the check that nobody changed one. */
 export const logPanel: DrawPanel = story => {
   const { log } = story.flight!, rows = log.map((entry, i) => entryRow(story, entry, i));
-  const title = el('h2', {}, 'Nothing is ever deleted.');
+  const title = el('h2', {}, 'Every step is recorded.');
   const text = el('p', {}, 'Every entry carries the hash of the one before it. A later change breaks the chain.');
   const proof = el('div', { class: 'proof' }, el('div', { role: 'status' }, title, text));
 

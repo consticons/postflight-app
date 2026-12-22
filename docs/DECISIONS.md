@@ -61,6 +61,16 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Each step has its right instruction as a text** in `instructions` of its company. The rule in code decides, the text explains it. Tests make sure that none is missing, not that the words are right.
 - **Two cards with a button each,** no selection first. Change `fixPanel` in `src/app/panels/rewind.ts`.
 
+## Task 6, log, tamper check, reload (23 December 2026)
+
+- **The saved visit is the real log,** its results and the state of the screen, not a list of clicks to repeat. So the check has something real to find, and a later AI agent is not asked twice. Change `save` and `restore` in `src/app/story.ts`.
+- **An action is saved as a whole, once it is finished.** A reload in the middle of a run, a search or an approval goes back to before it. In the demo nothing is really sent. Before real agents send anything (task 10), an approval has to be saved before it goes out.
+- **One saved visit per screen:** the guided story, your own mistake, your own log. "Start over" and "Load another" delete theirs, without asking. With two tabs on the same screen, the last action wins.
+- **A saved log that was changed still opens,** with a note. One that cannot be read any more is dropped, the app says so and starts a new run. Raise `VERSION` in `src/app/story.ts` when the saved shape or the rules of a company change.
+- **`12` and `"12"` have different hashes now.** This belongs to the tamper check, and the core itself also mixed the two up when it stored them. Text is hashed as JSON, with its quotation marks. Logs whose results are records, like the example, keep their hashes. A foreign log that hashed a plain text result without quotation marks would now be shown as changed. Change `sha` in `src/core/hash.ts`.
+- **What the check cannot see:** entries missing at the end, and somebody who computes every later hash again. That would need a hash kept outside the browser. The app says the first of the two.
+- **Storage** is `src/storage/`: `store.ts` says what a store can do (get, put, remove), `local.ts` is the one for the browser, `index.ts` chooses. `tests/unit/store-suite.ts` is the shared test suite, ready for the second one. New development package: `fake-indexeddb`, for these tests only.
+
 ## Task 7, second company (22 December 2026)
 
 - **The case:** a returned desk lamp. The mistake is the day from which 30 days count (order instead of delivery). The number itself is right, so only the policy text shows the mistake. Change `ruleWrong` in `src/companies/support.ts`.
@@ -74,5 +84,5 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Sources are "not sure" too** and stay possible causes. In our own companies they count as cleared.
 - **A step that ran more than once gets a number,** `quote (2)`. Every run is its own step, so a loop does not mix up results.
 - **Limits:** 5 MB, 2000 entries, 60 steps in the map. Very large whole numbers are refused, because JavaScript would round them. Change `LIMIT` and `MAP_LIMIT`.
-- **The file stays in the browser** and is not saved.
+- **The file stays in the browser.** Since task 6 it is saved there until another one is loaded.
 - **Entry numbers must grow but may have gaps.** The chain of hashes already shows whether an entry is missing.
