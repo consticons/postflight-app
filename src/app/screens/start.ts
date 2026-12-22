@@ -15,6 +15,7 @@ export const startScreen: Screen = (root, signal) => {
         el('p', { class: 'lead' }, 'One agent makes a small mistake. The next one builds on it. '
           + 'Postflight takes you back to the moment it went wrong.'),
         el('a', { class: 'btn', href: '#/run' }, 'Try it without an account'),
+        el('a', { class: 'own', href: '#/log' }, 'Load your own log'),
         el('p', { class: 'honest' }, HONEST)),
       picture)));
   void runCompany(steps()).then(flight => {
