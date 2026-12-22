@@ -38,4 +38,5 @@ Andere Browser als Chromium, ein echtes Handy, Vorleseprogramme und die Geschwin
 
 ## Was du entscheiden solltest
 
+- Ist die Schrift auf der Karte am Handy groß genug? Sie ist dort nur 10 bis 11 Pixel groß, damit die ganze Firma zu sehen ist. Die Liste darunter ist normal lesbar.
 - Sollen Verdächtige doch rot sein wie im Film? Das ist eine kleine Änderung in `src/app/story.css`.
