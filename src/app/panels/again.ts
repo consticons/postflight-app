@@ -6,11 +6,11 @@ import { button, type DrawPanel, fields } from './panel.ts';
 
 /** Before and after, side by side. Fields that stayed the same are left out. */
 function change(story: Story, step: string, after: Json | undefined): HTMLElement {
-  const now = new Map(fieldsOf(after));
+  const now = new Map(fieldsOf(after)), right = story.checks.get(step)?.result === 'cleared';
   const rows = fieldsOf(story.output(step, story.before)).filter(([key, value]) => plain(now.get(key)) !== plain(value));
   if (!rows.length) return el('p', { class: 'same' }, 'Same result as before');
   return el('div', { class: 'change' }, ...rows.flatMap(([key, value]) => [
-    el('span', { class: 'field' }, fieldName(key)), el('span', { class: 'was' }, plain(value)), el('span', { class: 'now' }, plain(now.get(key)))]));
+    el('span', { class: 'field' }, fieldName(key)), el('span', { class: 'was' }, plain(value)), el('span', { class: right ? 'now right' : 'now' }, plain(now.get(key)))]));
 }
 
 /** Runs again: steps, held steps that wait for a yes, and what came out before and after. */
@@ -25,7 +25,7 @@ export const againPanel: DrawPanel = story => {
         ...waiting.map(step => el('article', { class: 'card ask' },
           el('h2', {}, stepName(step)),
           el('div', { class: 'row' }, el('b', {}, 'Sent before'), fields(story.output(step, story.before))),
-          el('div', { class: 'row right' }, el('b', {}, 'Would go out now'), fields(story.drafts.get(step))),
+          el('div', { class: 'row next' }, el('b', {}, 'Would go out now'), fields(story.drafts.get(step))),
           button(`Approve ${step}`, () => story.approve(step)))),
       ] : []),
       ...(blocked.length && done ? [el('p', { class: 'hint' }, `${blocked.map(stepName).join(', ')} will run after that.`)] : []),

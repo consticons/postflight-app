@@ -10,8 +10,8 @@ export type Phase = 'ready' | 'running' | 'ran' | 'searching' | 'found' | 'previ
 export type Mark = 'plain' | 'out' | 'suspect' | 'cleared' | 'unsure' | 'wrong' | 'back' | 'gone' | 'right' | 'held';
 export interface Look { mark: Mark; label?: string }
 
-/** The field of a source that a wrong value goes back to, and the values that were taken from it. */
-export interface Origin { step: string; field: string; words: Json[] }
+/** The field of a source that a wrong value goes back to, the values taken from it, and the step that took them. */
+export interface Origin { via: string; step: string; field: string; words: Json[] }
 
 /** Time after each step, so that people can follow. The work itself takes no noticeable time. */
 const PAUSE = { run: 160, search: 420, rerun: 260 };
@@ -75,9 +75,12 @@ export class Story {
     });
   }
 
+  /** Can the visitor open cards right now? */
+  get canOpen(): boolean { return !this.busy && ['ran', 'found', 'done'].includes(this.phase); }
+
   /** Opens the card of a step, or closes it. */
   show(step?: string): void {
-    if (this.busy || !['ran', 'found', 'done'].includes(this.phase)) return;
+    if (!this.canOpen) return;
     if (step && this.output(step) === undefined) return;
     this.open = step === this.cause?.step && this.phase === 'found' ? undefined : step;
     this.changed();
@@ -194,9 +197,9 @@ export class Story {
       const value = (this.output(place.step) as Record<string, Json>)[place.field]!;
       for (const { step: source, field: at } of this.places(place.step, place.field)) {
         if (!this.isSource(source)) continue;
-        const known = found.find(origin => origin.step === source && origin.field === at);
+        const known = found.find(origin => origin.via === place.step && origin.step === source && origin.field === at);
         if (known) known.words.push(value);
-        else found.push({ step: source, field: at, words: [value] });
+        else found.push({ via: place.step, step: source, field: at, words: [value] });
       }
     }
     return found;

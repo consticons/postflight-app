@@ -1,6 +1,6 @@
 import type { Check, Json } from '../../core/index.ts';
 import { el } from '../dom.ts';
-import type { Story } from '../story.ts';
+import type { Origin, Story } from '../story.ts';
 import { fieldName, highlight, plain, stepName } from '../text.ts';
 import { fields } from './panel.ts';
 
@@ -20,20 +20,22 @@ export function stepCard(story: Story, step: string): HTMLElement {
   const row = (kind: string, title: string, state: string, content: Node[]) =>
     el('div', { class: `row ${kind}` }, el('b', {}, title), el('span', { class: 'state' }, state), ...content);
 
-  const read = reads.map(({ step: from }) => {
-    const looked = new Set(places.filter(place => place.step === from).map(place => place.field));
-    return row('', `Read the ${from}`, verdict(story, story.checks.get(from)), [fields(story.output(from), looked)]);
-  });
-  const origins = field ? story.origins(step, field).map(origin => {
+  const quote = (origin: Origin) => {
     const text = plain((story.output(origin.step) as Record<string, Json>)[origin.field]);
     return el('blockquote', {}, el('span', { class: 'state' }, `From the ${origin.step}`),
       el('p', {}, ...highlight(text, origin.words.map(plain)).map(([part, hit]) => (hit ? el('mark', {}, part) : part))));
-  }) : [];
+  };
+  const origins = field ? story.origins(step, field) : [];
+  const read = reads.map(({ step: from }) => {
+    const looked = new Set(places.filter(place => place.step === from).map(place => place.field));
+    return row('', `Read the ${from}`, verdict(story, story.checks.get(from)),
+      [fields(story.output(from), looked), ...origins.filter(origin => origin.via === from).map(quote)]);
+  });
   const wrote = row(wrong ? 'wrong' : 'wrote', reads.length ? `Wrote the ${step}` : 'What it says', verdict(story, check), [
     fields(result, new Set(field ? [field] : [])),
-    ...(field && check ? [el('p', { class: 'should' }, `${stepName(fieldName(field))} should be `,
+    ...(field && check ? [el('p', { class: 'should' }, `${stepName(fieldName(field) || field)} should be `,
       el('b', {}, plain(check.expected)), ', not ', el('b', {}, plain(check.found)), '.')] : []),
   ]);
   return el('article', { class: 'card' },
-    el('h2', {}, reads.length ? `What the ${agent} did` : `${stepName(step)}, a source`), ...read, ...origins, wrote);
+    el('h2', {}, reads.length ? `What the ${agent} did` : `${stepName(step)}, a source`), ...read, wrote);
 }

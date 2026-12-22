@@ -16,4 +16,4 @@ export const button = (text: string, onClick: () => unknown, kind: 'main' | 'qui
 /** The fields of a result, the important ones marked. */
 export const fields = (result: Json | undefined, marked: ReadonlySet<string> = new Set()) =>
   el('span', { class: 'fields' }, ...fieldsOf(result).map(([key, value]) =>
-    el(marked.has(key) ? 'mark' : 'span', {}, key ? `${fieldName(key)} ` : '', el('b', {}, plain(value)))));
+    el(marked.has(key) ? 'mark' : 'span', {}, fieldName(key) && `${fieldName(key)} `, el('b', {}, plain(value)))));

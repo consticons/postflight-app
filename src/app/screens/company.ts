@@ -63,6 +63,7 @@ export const companyScreen: Screen = (root, leaving) => {
     if (!story.entries.length) map.replaceChildren(el('p', { class: 'empty' }, 'Nothing has run yet.'));
     else {
       if (!net) map.replaceChildren((net = drawNet(story.entries, step => story.show(step))).element);
+      map.classList.toggle('pick', story.canOpen);
       net.show(story.shown);
       net.paint(story.looks(), story.open);
     }

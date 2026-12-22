@@ -33,7 +33,7 @@ export const fixPanel: DrawPanel = story => {
       el('article', { class: 'card' },
         el('h2', {}, `Instruction for the ${story.entry(cause!.step).agent}`),
         el('div', { class: 'row' }, el('b', {}, 'Until now'), el('p', {}, fix.was)),
-        el('div', { class: 'row right' }, el('b', {}, 'From now on'), el('p', {}, fix.now))),
+        el('div', { class: 'row next' }, el('b', {}, 'From now on'), el('p', {}, fix.now))),
       el('p', { class: 'hint' }, `${count(waiting, 'step')} went back. Nothing has run again yet.`),
     ],
     actions: [button('Change it and run again', () => story.rerun(), 'main', story.busy)],

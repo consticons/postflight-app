@@ -28,7 +28,7 @@ test('the whole story: run, looks wrong, search, preview, fix, run again, approv
   assert.equal(marked(story, 'out').length, 9);
   assert.deepEqual(story.places('quote', 'pieces').map(place => `${place.step}.${place.field}`),
     ['request.quantity', 'request.unit', 'catalogue.piecesPerBox']);
-  assert.deepEqual(story.origins('quote', 'pieces'), [{ step: 'email', field: 'text', words: [12, 'box'] }]);
+  assert.deepEqual(story.origins('quote', 'pieces'), [{ via: 'request', step: 'email', field: 'text', words: [12, 'box'] }]);
 
   const before = story.flight!.log.length;
   story.preview();
