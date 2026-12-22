@@ -26,7 +26,7 @@ export function stepCard(story: Story, step: string): HTMLElement {
   const quote = (origin: Origin) => {
     const text = plain((story.output(origin.step) as Record<string, Json>)[origin.field]);
     return el('blockquote', {}, el('span', { class: 'state' }, `From the ${origin.step}`),
-      el('p', {}, ...highlight(text, origin.words.map(plain)).map(([part, hit]) => (hit ? el('mark', {}, part) : part))));
+      el('p', {}, ...(fieldName(origin.field) ? [`${fieldName(origin.field)} `] : []), ...highlight(text, origin.words.map(plain)).map(([part, hit]) => (hit ? el('mark', {}, part) : part))));
   };
   const origins = field ? story.origins(step, field) : [];
   const read = reads.map(({ step: from }) => {

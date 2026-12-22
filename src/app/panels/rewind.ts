@@ -11,6 +11,7 @@ export const previewPanel: DrawPanel = story => {
     el('div', { class: 'group' }, el('b', { class: 'big' }, String(n)), el('h2', {}, title), el('p', {}, text));
   return {
     body: [
+      ...(story.fix ? [] : [el('p', { class: 'hint' }, 'There is no fix for your own mistake yet, so the preview ends here.')]),
       group(affected.length, 'go back', names(affected)),
       group(untouched.length, 'stay as they are', names(untouched)),
       ...(alreadySent.length ? [el('div', { class: 'group' },
@@ -18,7 +19,6 @@ export const previewPanel: DrawPanel = story => {
         el('p', {}, 'These left the company and cannot be taken back.'),
         ...alreadySent.map(step => el('p', { class: 'sent' }, el('b', {}, stepName(step)), ` ${resultText(story.output(step))}`)))] : []),
       el('p', { class: 'hint' }, 'Nothing has changed yet. The old run stays readable.'),
-      ...(story.fix ? [] : [el('p', { class: 'hint' }, 'There is no fix for your own mistake yet, so the preview ends here.')]),
     ],
     actions: [button('Back', () => story.leavePreview(), 'quiet'),
       ...(story.fix ? [button(`Rewind ${count(affected.length, 'step')}`, () => story.rewind())] : [])],
