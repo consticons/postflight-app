@@ -19,7 +19,7 @@ function stopCard(story: Story, step: string, result: Json): HTMLElement {
   const differs = new Set(fieldsOf(result).filter(([key, value]) => right.get(key) !== value).map(([key]) => key));
   return el('article', { class: 'card' },
     el('h2', {}, 'The new check stopped it'),
-    el('div', { class: 'row wrong' }, el('b', {}, `The ${story.entry(step).agent} wrote again`), el('span', { class: 'state' }, 'nobody read it'), fields(result, differs)),
+    el('div', { class: 'row wrong' }, el('b', {}, `The ${story.entry(step).agent} wrote the same again`), el('span', { class: 'state' }, 'nobody read it'), fields(result, differs)),
     ...(second === undefined ? [] : [el('div', { class: 'row next' }, el('b', {}, 'Second try'), fields(second, differs))]));
 }
 

@@ -84,7 +84,7 @@ export const steps = ({ mistake = true }: { mistake?: boolean } = {}): StepDef[]
 const instructions = {
   newsletter: 'Use the subject of the campaign as the title.',
   request: 'Copy the item, the quantity and the unit from the email.',
-  quote: 'Turn the quantity into pieces first. For boxes, multiply by the pieces per box in the catalogue.',
+  quote: 'Copy the item. Turn boxes into pieces with the pieces per box in the catalogue. Take its unit price, and multiply both for the total.',
   contract: 'Take the customer’s name from the CRM, and the pieces and the total from the quote.',
   order: 'Copy the item, the pieces and the total from the quote.',
   credit: 'Approve the order if its total is within the customer’s credit limit.',

@@ -77,6 +77,7 @@ for (const { row, label, change, end, says } of [
     const input = page.getByRole(change === 'no' ? 'combobox' : 'textbox', { name: label });
     if (change === 'no') await input.selectOption(change);
     else await input.fill(change);
+    if (change === 'no') expect(await input.locator('option').evaluateAll(all => all.map(one => (one as HTMLOptionElement).value))).toEqual(['true', 'false']);
     await page.screenshot({ path: info.outputPath('form.png') });
     await page.getByRole('button', { name: 'Run with this mistake' }).click();
     await page.getByRole('button', { name: `Open ${end}` }).click();

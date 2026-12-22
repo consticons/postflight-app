@@ -211,7 +211,8 @@ export class Story {
     if (!now || !def) return undefined;
     const right = new Map(fieldsOf(this.intact?.output(cause.step)));
     const typed = fieldsOf(mistake.result).filter(([key, value]) => right.get(key) !== value);
-    return { was: `Whatever you read, write ${listed(typed.map(([key, value]) => `${fieldName(key)} ${quoted(value)}`.trim()))}.`, now, run: def.run };
+    const was = `Whatever you read, write ${listed(typed.map(([key, value]) => `${fieldName(key)} ${quoted(value)}`.trim()))}`;
+    return { was: /[.!?]”$/.test(was) ? was : `${was}.`, now, run: def.run };
   }
   /** What a built-in check has stopped since the last rewind, the latest result of each step. */
   get stopped(): { step: string; result: Json }[] {

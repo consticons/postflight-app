@@ -26,6 +26,8 @@ test('the order story, fixed with a check', async ({ page }, info) => {
   await press('See what goes back');
   await press('Rewind 12 steps');
   await expect(page.getByText('Compare the quote with the request and catalogue.')).toBeVisible();
+  if (info.project.name === 'desktop') await expect(page.getByRole('button', { name: 'Add it and run again' })).toBeInViewport({ ratio: 1 });
+  await shot('0-fix');
   await press('Add it and run again');
   await expect(title).toHaveText('2 steps wait for you.');
   await expect(stopped).toContainText('pieces 12');

@@ -32,7 +32,7 @@ export const fixPanel: DrawPanel = story => {
   const { step } = cause!, { agent, reads } = story.entry(step);
   return {
     body: [
-      el('p', { class: 'hint' }, `Choose one way. Then ${count(plan!.affected.length, 'step')} will run again. Nothing has run yet.`),
+      el('p', { class: 'hint' }, `Choose one way. Then ${count(plan!.affected.length, 'step')} will run again.`),
       el('article', { class: 'card ask' },
         el('h2', {}, 'Change the instruction'),
         el('div', { class: 'row' }, el('b', {}, `The ${agent} until now`), el('p', {}, fix.was)),
@@ -41,7 +41,7 @@ export const fixPanel: DrawPanel = story => {
       el('article', { class: 'card ask' },
         el('h2', {}, 'Or add a check'),
         el('div', { class: 'row' }, el('b', {}, `Right after the ${agent}`),
-          el('p', {}, `Compare the ${step} with the ${listed(reads.map(read => read.step))}. If it does not match, stop it before anyone reads it. The agent has to try again.`)),
+          el('p', {}, `Compare the ${step} with the ${listed(reads.map(read => read.step))}. If it does not match, stop it and let the agent try again.`)),
         button('Add it and run again', () => story.rerun('check'), 'main', story.busy)),
     ],
   };

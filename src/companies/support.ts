@@ -101,14 +101,14 @@ const instructions = {
   rating: 'Count the customer as happy from 4 stars on.',
   request: 'Copy the item from the message, and note whether it is unused.',
   restock: 'Put one piece of the returned item back into stock if it is unused, otherwise none.',
-  rule: 'Take the number of days from the policy, and also the day from which they count.',
+  rule: 'Take from the policy the number of days, the day from which they count, and what the customer gets after that.',
   period: 'Count the days from the day the rule names to the day of the message.',
   decision: 'Refund nothing for a used item. Give money back within the days of the rule, and after that what the rule says.',
   amount: 'Take the price from the order. If nothing is refunded, the amount is 0.',
   clearance: 'Allow the amount if it is within the limit per case.',
-  settlement: 'Pay money back the way the customer paid, or use what was decided instead. Without clearance, send the case to review with amount 0.',
+  settlement: 'Take the amount as it is. Pay money back the way the customer paid, or use what was decided instead. Without clearance, send the case to review with amount 0.',
   payout: 'Pay out the method and the amount of the settlement.',
-  reply: 'Tell the customer what the settlement says.',
+  reply: 'Tell the customer the method and amount of the settlement. For a refusal or a review, say that instead.',
   books: 'Book a voucher as a voucher and paid money as money out. Book nothing for a refusal or a review.',
 };
 
