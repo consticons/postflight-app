@@ -1,0 +1,193 @@
+import exampleUrl from '../../../kern/example-log.jsonl?url';
+import { type Json, LIMIT, LogError, type OwnLog, readLog } from '../../core/index.ts';
+import '../own-log.css';
+import { el } from '../dom.ts';
+import { drawNet, type Net } from '../net.ts';
+import { button, fields, type Panel } from '../panels/panel.ts';
+import type { Screen } from '../router.ts';
+import type { Look } from '../story.ts';
+import { count, resultText, stepName } from '../text.ts';
+
+/** With more steps than this the map cannot be read any more. The list can. */
+const MAP_LIMIT = 60;
+const PRIVATE = 'Your file stays in this browser.';
+
+const cut = (text: string): string => (text.length > 160 ? `${text.slice(0, 159)}…` : text);
+const names = (steps: string[]): string =>
+  steps.slice(0, 5).map(stepName).join(', ') + (steps.length > 5 ? ` and ${steps.length - 5} more` : '');
+
+/** What the visitor looks at. `complaint` is the result that looks wrong, `suspects` is what it builds on. */
+interface View { log: OwnLog; open?: string; complaint?: string; suspects: string[] }
+type Go = (change: Partial<View>) => void;
+
+const entryOf = ({ log }: View, step: string) => log.steps.find(entry => entry.step === step)!;
+const output = ({ log }: View, step: string): Json | undefined => log.flight.output(step);
+
+function proof({ broken }: OwnLog): HTMLElement {
+  const [kind, title, text] = !broken ? ['right', 'Nothing was changed.', 'Every hash fits the entry before it.']
+    : broken.missing ? ['', 'Nobody can tell if it was changed.', `Line ${broken.line}: ${broken.why}`]
+      : ['wrong', 'This log was changed.', `Line ${broken.line}: ${broken.why}`];
+  return el('div', { class: `proof ${kind}` }, el('h2', {}, title), el('p', {}, text));
+}
+
+const rows = (go: Go, steps: string[], label: string, detail: (step: string) => Node[]): HTMLElement =>
+  el('ol', { class: 'steps', 'aria-label': label }, ...steps.map(step => {
+    const row = el('button', { type: 'button' }, el('b', {}, stepName(step)), ...detail(step));
+    row.addEventListener('click', () => go({ open: step }));
+    return el('li', {}, row);
+  }));
+
+function allSteps(view: View, go: Go): Panel {
+  const { log } = view;
+  return {
+    body: [
+      proof(log),
+      el('p', { class: 'hint' }, 'Postflight has no rules for these steps, so each one is “not sure”. '
+        + 'It cannot run them again, because the log holds results, not agents.'),
+      el('p', { class: 'hint next' }, 'Open a result that looks wrong to you.'),
+      ...(log.rewinds ? [el('p', { class: 'hint next' }, `${count(log.rewinds, 'rewind')} in this log. A step that ran again has a number.`)] : []),
+      rows(go, log.steps.map(({ step }) => step), 'Steps', step => [
+        el('span', { class: 'agent' }, entryOf(view, step).agent),
+        el('span', { class: 'result' }, cut(resultText(output(view, step)))),
+      ]),
+    ],
+  };
+}
+
+function oneStep(view: View, go: Go): Panel {
+  const step = view.open!, { agent, reads } = entryOf(view, step), { affected, alreadySent } = view.log.flight.plan(step);
+  const later = affected.filter(other => other !== step);
+  const back = button('Back', () => go({ open: undefined }), 'quiet');
+  const row = (kind: string, title: string, state: string, from: string) => el('div', { class: `row ${kind}` },
+    el('b', {}, title), el('span', { class: 'state' }, state), fields(output(view, from)));
+  return {
+    body: [
+      el('article', { class: 'card' },
+        el('h2', {}, reads.length ? `What the ${agent} did` : `${stepName(step)}, a source`),
+        ...reads.map(read => row('', `Read the ${read.step}`, '', read.step)),
+        row('wrote', reads.length ? `Wrote the ${step}` : 'What it says', 'not sure', step)),
+      el('p', { class: 'hint' }, later.length ? `${count(later.length, 'later step')} built on it: ${names(later)}.` : 'No later step built on it.'),
+      ...(alreadySent.length ? [el('p', { class: 'hint next' }, `Already left the company: ${names(alreadySent)}.`)] : []),
+      ...(reads.length ? [] : [el('p', { class: 'hint next' }, 'This is a source. It has no inputs, so there is nothing to check it against.')]),
+    ],
+    actions: [back, ...(reads.length && step !== view.complaint ? [button('This looks wrong', () =>
+      go({ open: undefined, complaint: step, suspects: view.log.flight.suspects(step) }))] : [])],
+  };
+}
+
+function causes(view: View, go: Go): Panel {
+  const { complaint, suspects, log } = view;
+  return {
+    body: [
+      el('p', { class: 'hint' }, `${stepName(complaint!)} builds on these steps. ${count(log.steps.length - suspects.length, 'other step')} ruled out at once.`),
+      el('p', { class: 'hint next' }, 'Without rules Postflight cannot say which one is wrong. Open a step and compare what it read with what it wrote.'),
+      rows(go, [...suspects].reverse(), 'Possible causes', () => [el('span', { class: 'agent' }, 'not sure')]),
+    ],
+    actions: [button('Back', () => go({ complaint: undefined, suspects: [] }), 'quiet')],
+  };
+}
+
+const look = ({ complaint, suspects }: View, step: string): Look => !complaint ? { mark: 'plain' }
+  : suspects.includes(step) ? { mark: 'unsure', label: 'not sure' } : { mark: 'out' };
+
+/** The map with the details beside it. */
+function drawLog(log: OwnLog, another: () => void): HTMLElement {
+  const heading = el('h1', { tabindex: '-1' }), status = el('p', { class: 'count', role: 'status' });
+  const map = el('div', { class: 'map pick' }), body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
+  const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
+  let view: View = { log, suspects: [] }, net: Net | undefined, listTop = 0;
+
+  const go: Go = change => {
+    const top = body.scrollTop || scrollY, opening = !view.open && !!change.open;
+    if (opening) listTop = top;
+    const closing = !!view.open && 'open' in change && !change.open && !('complaint' in change);
+    view = { ...view, ...change };
+    render();
+    side.focus({ preventScroll: true }); // the button that was pressed is gone
+    const narrow = getComputedStyle(map).display === 'none';
+    (narrow ? document.documentElement : body).scrollTop = closing ? listTop : 0;
+  };
+  const render = () => {
+    const { open, complaint, suspects } = view;
+    heading.textContent = complaint ? 'Not sure which one.' : 'Your log';
+    const [n, unit] = complaint ? [suspects.length, suspects.length === 1 ? 'possible cause' : 'possible causes']
+      : [log.steps.length, log.steps.length === 1 ? 'step' : 'steps'];
+    status.replaceChildren(el('b', {}, String(n)), ` ${unit}`);
+    net?.paint(new Map(log.steps.map(({ step }) => [step, look(view, step)])), open ?? complaint);
+    const panel = (open ? oneStep : complaint ? causes : allSteps)(view, go);
+    body.replaceChildren(...panel.body);
+    actions.replaceChildren(...panel.actions ?? []);
+  };
+
+  if (log.steps.length > MAP_LIMIT) {
+    map.append(el('p', { class: 'empty' }, `The map shows up to ${MAP_LIMIT} steps. All ${log.steps.length} are in the list.`));
+  } else {
+    net = drawNet(log.steps, step => go({ open: step }));
+    map.append(net.element);
+  }
+  render();
+  return el('section', { class: 'company own-log' },
+    el('div', { class: 'bar wrap' }, heading, status, button('Load another', another, 'quiet')),
+    el('div', { class: 'stage' }, map, side),
+    el('p', { class: 'honest wrap' }, PRIVATE));
+}
+
+/** Choose a file, look at it. Nothing is sent anywhere and nothing is kept. */
+export const ownLogScreen: Screen = (root, leaving) => {
+  let latest = 0;
+
+  const load = async (read: () => Promise<string>) => {
+    const mine = ++latest;
+    const current = () => mine === latest && !leaving.aborted;
+    try {
+      const log = await readLog(await read());
+      if (!current()) return;
+      const screen = drawLog(log, choose);
+      root.replaceChildren(screen);
+      scrollTo(0, 0);
+      screen.querySelector('h1')!.focus({ preventScroll: true });
+    } catch (error) {
+      if (!current()) return;
+      choose(error instanceof LogError ? error.message : 'This file could not be read.');
+    }
+  };
+  const loadFile = (file: File) => load(() => {
+    if (file.size > LIMIT.bytes) throw new LogError(`This file is too large. Postflight reads up to ${LIMIT.bytes / 1e6} MB.`);
+    return file.text();
+  });
+  const loadExample = () => load(async () => {
+    const answer = await fetch(exampleUrl, { signal: leaving });
+    if (!answer.ok) throw new LogError('The example could not be loaded. Try again.');
+    return answer.text();
+  });
+
+  const choose = (error = '') => {
+    const input = el('input', { type: 'file', accept: '.jsonl,.ndjson,.json,.txt,.log', hidden: true, 'aria-label': 'Log file' });
+    input.addEventListener('change', () => { if (input.files?.[0]) void loadFile(input.files[0]); });
+    const pick = button('Choose a file', () => input.click());
+    root.replaceChildren(el('section', { class: 'load wrap' },
+      el('div', {},
+        el('h1', { tabindex: '-1' }, 'Load your', el('br'), 'own log.'),
+        el('p', { class: 'lead' }, 'See what every result builds on, and whether the log was changed.')),
+      el('div', { class: 'drop' },
+        ...(error ? [el('p', { class: 'problem', role: 'alert' }, error)] : []),
+        el('h2', {}, 'Drop your file here'),
+        el('p', {}, 'One JSON entry per line, like in ',
+          el('a', { href: exampleUrl, download: 'example-log.jsonl' }, 'the example'), '.'),
+        el('div', { class: 'ways' }, pick, button('Open the example', () => void loadExample(), 'quiet')),
+        el('p', { class: 'honest' }, PRIVATE), input)));
+    if (error) pick.focus();
+  };
+
+  // A file dropped beside the field would make the browser leave the page.
+  const hover = (on: boolean) => root.querySelector('.drop')?.classList.toggle('over', on);
+  addEventListener('dragover', event => { event.preventDefault(); hover(true); }, { signal: leaving });
+  addEventListener('dragleave', event => { if (!event.relatedTarget) hover(false); }, { signal: leaving });
+  addEventListener('drop', event => {
+    event.preventDefault();
+    hover(false);
+    const file = event.dataTransfer?.files[0];
+    if (file) void loadFile(file);
+  }, { signal: leaving });
+  choose();
+};
