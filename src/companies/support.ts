@@ -97,6 +97,21 @@ export const steps = ({ mistake = true }: { mistake?: boolean } = {}): StepDef[]
   })),
 ];
 
+const instructions = {
+  rating: 'Count the customer as happy from 4 stars on.',
+  request: 'Copy the item from the message, and note whether it is unused.',
+  restock: 'Put one piece of the returned item back into stock if it is unused, otherwise none.',
+  rule: 'Take the number of days from the policy, and also the day from which they count.',
+  period: 'Count the days from the day the rule names to the day of the message.',
+  decision: 'Refund nothing for a used item. Give money back within the days of the rule, and after that what the rule says.',
+  amount: 'Take the price from the order. If nothing is refunded, the amount is 0.',
+  clearance: 'Allow the amount if it is within the limit per case.',
+  settlement: 'Pay money back the way the customer paid, or use what was decided instead. Without clearance, send the case to review with amount 0.',
+  payout: 'Pay out the method and the amount of the settlement.',
+  reply: 'Tell the customer what the settlement says.',
+  books: 'Book a voucher as a voucher and paid money as money out. Book nothing for a refusal or a review.',
+};
+
 export const supportCompany = (options?: { mistake?: boolean }): Company => ({
   steps: steps(options),
   complaint: {
@@ -108,10 +123,11 @@ export const supportCompany = (options?: { mistake?: boolean }): Company => ({
       return `You wrote: “${text}” But my ${item} arrived only ${daysBetween(delivered, date)} days before I asked. I want my money back.`;
     },
   },
+  instructions,
   fixes: {
     rule: {
       was: 'Take the number of days from the policy and count them from the order.',
-      now: 'Take the number of days from the policy, and also the day from which they count.',
+      now: instructions.rule,
       run: ruleFix as unknown as StepDef['run'],
     },
   },

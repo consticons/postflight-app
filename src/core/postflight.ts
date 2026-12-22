@@ -1,7 +1,7 @@
 import { sha } from './hash.ts';
 import type {
   Check, Finding, FindResult, Inputs, Json, LogEntry, NewEntry, Place, RerunOptions, RerunResult, RewindPlan, RewindResult,
-  StepDef, StepEntry,
+  StepDef, StepEntry, StepFix,
 } from './types.ts';
 
 /** Step id -> the log entry that currently counts on a branch. */
@@ -21,7 +21,7 @@ export class Postflight {
   /** Branch -> the branch it was rewound from. */
   private readonly origin = new Map<string, string>();
   /** How a step ran for this entry. After a fix, an older result must not be reused. */
-  private readonly ranWith = new WeakMap<StepEntry, StepDef['run']>();
+  private readonly ranWith = new WeakMap<StepEntry, Pick<StepDef, 'run' | 'retry'>>();
 
   /* ---------- 1. Record ---------- */
 
@@ -41,21 +41,37 @@ export class Postflight {
   /** Runs a step and records what it read and what it wrote. */
   async step(def: StepDef, branch = 'main'): Promise<StepEntry> {
     this.defs.set(def.id, def);
-    return this.execute(def, branch, def.run);
+    return this.execute(def, branch);
   }
 
-  private async execute(def: StepDef, branch: string, run: StepDef['run'], note?: string): Promise<StepEntry> {
+  /** `approved` is content a person has already said yes to. Then the step itself does not run. */
+  private async execute(def: StepDef, branch: string, note?: string, approved?: { content: Json }): Promise<StepEntry> {
     const reads = this.reads(def, branch);
-    // A copy, so that a step cannot change what another step wrote.
-    const inputs = structuredClone(this.inputsOf({ reads }));
-    const out = await this.put(await run(inputs));
+    const out = await this.put(approved ? approved.content : await this.write(def, branch, reads));
     const entry = await this.append({
       type: 'step' as const, step: def.id, agent: def.agent, branch, reads, out, external: !!def.external,
       ...(note ? { note } : {}),
     });
-    this.ranWith.set(entry, def.run);
+    this.ranWith.set(entry, def);
     this.head(branch).set(def.id, entry);
     return entry;
+  }
+
+  /** What a step writes. If its check is built in, a wrong result is recorded as stopped and the agent tries once more. */
+  private async write(def: StepDef, branch: string, reads: StepEntry['reads']): Promise<Json> {
+    // A copy each time, so that a step cannot change what another step wrote.
+    const inputs = () => structuredClone(this.inputsOf({ reads }));
+    let result = await def.run(inputs());
+    if (!def.retry) return result;
+    for (let last = false; ; last = true) {
+      const verdict = await def.check?.(inputs(), result);
+      if (verdict?.ok !== false) return result;
+      await this.append({
+        type: 'stop' as const, step: def.id, agent: def.agent, branch, reads, out: await this.put(result), why: verdict.why ?? '',
+      });
+      if (last) throw new Error(`the check stopped ${def.id} twice`);
+      result = await def.retry(inputs(), result, verdict);
+    }
   }
 
   /** The results a step has in front of it on a branch. */
@@ -201,23 +217,26 @@ export class Postflight {
   /* ---------- 5. Run again: only what depends on the fix, and only if its inputs really changed ---------- */
 
   /**
-   * Runs the fixed step and everything that has no result yet. From now on the step always runs with the fix.
+   * Runs the fixed step and everything that has no result yet. From now on the step always runs with the fix: another
+   * way to run it, or its check built in.
    * Called again on the same branch, it starts again from the fixed step.
    */
-  async rerun(id: string, name: string, fix: StepDef['run'], options: RerunOptions = {}): Promise<RerunResult> {
+  async rerun(id: string, name: string, fix: StepDef['run'] | StepFix, options: RerunOptions = {}): Promise<RerunResult> {
     const def = this.defs.get(id), { by = 'a person' } = options, head = this.head(name);
     if (!def) throw new Error(`no way to run ${id}`);
     if (!this.origin.has(name)) throw new Error(`rewind before running again on ${name}`);
+    const change: StepFix = typeof fix === 'function' ? { run: fix } : fix, checked = 'retry' in change;
+    if (checked && !def.check) throw new Error(`${id} has no check to build in`);
     if (head.has(id)) [id, ...this.descendants(id, name)].forEach(step => head.delete(step));
-    this.defs.set(id, { ...def, run: fix });
-    return this.replay(name, options, { [id]: `fixed by ${by}` });
+    this.defs.set(id, { ...def, ...change });
+    return this.replay(name, options, { [id]: `${checked ? 'check added' : 'fixed'} by ${by}` });
   }
 
-  /** What a held step would send. Nothing is recorded and nothing leaves. */
+  /** What a held step would send. Nothing leaves, and nothing is recorded except what a built-in check stopped. */
   async draft(step: string, branch: string): Promise<Json> {
     const def = this.defs.get(step);
     if (!def) throw new Error(`no way to run ${step}`);
-    return def.run(structuredClone(this.inputsOf({ reads: this.reads(def, branch) })));
+    return this.write(def, branch, this.reads(def, branch));
   }
 
   /** A person said yes to exactly this content. It is recorded, then whatever waited for it runs. */
@@ -225,7 +244,7 @@ export class Postflight {
     const def = this.defs.get(step), { by = 'a person', onStep } = options;
     if (!def) throw new Error(`no way to run ${step}`);
     if (this.head(name).has(step)) throw new Error(`${step} already has a result on ${name}`);
-    await this.execute(def, name, () => content, `approved by ${by}`);
+    await this.execute(def, name, `approved by ${by}`, { content });
     await onStep?.(step, 'ran');
     const rest = await this.replay(name, options);
     return { ...rest, ran: [step, ...rest.ran] };
@@ -243,18 +262,23 @@ export class Postflight {
       let what: keyof RerunResult = 'ran';
       if (def.reads.some(read => !head.has(read))) { // something it needs is still on hold
         what = 'held';
-      } else if (!note && this.ranWith.get(before) === def.run && before.reads.every(read => head.get(read.step)?.out === read.out)) {
+      } else if (!note && this.sameWay(before, def) && before.reads.every(read => head.get(read.step)?.out === read.out)) {
         head.set(step, before);
         what = 'reused';
       } else if (def.external && !approve(step)) { // nothing leaves the company without a yes
         what = 'held';
       } else {
-        await this.execute(def, name, def.run, note ?? 'run again');
+        await this.execute(def, name, note ?? 'run again');
       }
       result[what].push(step);
       await onStep?.(step, what);
     }
     return result;
+  }
+
+  private sameWay(entry: StepEntry, def: StepDef): boolean {
+    const ran = this.ranWith.get(entry);
+    return ran?.run === def.run && ran.retry === def.retry;
   }
 
   /* ---------- Lookups that fail loudly ---------- */

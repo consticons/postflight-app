@@ -1,7 +1,7 @@
 import type { Check, Json } from '../../core/index.ts';
 import { el } from '../dom.ts';
 import type { Origin, Story } from '../story.ts';
-import { fieldName, highlight, plain, stepName } from '../text.ts';
+import { fieldName, highlight, plain, quoted, stepName } from '../text.ts';
 import { fields } from './panel.ts';
 
 /** The words for a check. A source has nothing to be checked against, so it never "did its job". */
@@ -11,9 +11,6 @@ export const verdict = (story: Story, check: Check | undefined): string => {
   if (check.result === 'unsure') return 'not sure';
   return story.isSource(check.step) ? 'source' : 'did its job';
 };
-
-/** Text in quotation marks, so that a sentence is not mistaken for part of ours. */
-const quoted = (value: Json | undefined): string => (typeof value === 'string' ? `“${value}”` : plain(value));
 
 /** What a step read, what it wrote, and what does not match. */
 export function stepCard(story: Story, step: string): HTMLElement {

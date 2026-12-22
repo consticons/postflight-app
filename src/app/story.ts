@@ -1,9 +1,10 @@
 import type { Company, Fix } from '../companies/company.ts';
 import { canonical } from '../core/index.ts';
 import type {
-  Check, FindResult, Finding, Json, Postflight, RerunOptions, RerunResult, RewindPlan, StepEntry,
+  Check, FindResult, Finding, Json, Postflight, RerunOptions, RerunResult, RewindPlan, StepEntry, StopEntry,
 } from '../core/index.ts';
 import { runCompany, stepEntries } from './run.ts';
+import { fieldName, fieldsOf, listed, quoted } from './text.ts';
 
 export type Phase = 'ready' | 'running' | 'ran' | 'searching' | 'found' | 'preview' | 'fix' | 'rerunning' | 'done';
 
@@ -16,6 +17,9 @@ export interface Origin { via: string; step: string; field: string; words: Json[
 
 /** What the visitor made a step write instead of its own result. */
 export interface Mistake { step: string; result: Json }
+
+/** The two ways to fix a step: the agent gets another instruction, or a check stops its next wrong result. */
+export type Way = 'instruction' | 'check';
 
 /** Time after each step, so that people can follow. The work itself takes no noticeable time. */
 const PAUSE = { run: 160, search: 420, rerun: 260 };
@@ -164,13 +168,15 @@ export class Story {
     });
   }
 
-  /** Changes the instruction and runs everything again that was built on the step. */
-  rerun(): Promise<void> {
+  /** Fixes the step in one of the two ways and runs everything again that was built on it. */
+  rerun(way: Way = 'instruction'): Promise<void> {
     return this.act('rerunning', async () => {
       this.checks = new Map();
       this.again = { ran: [], reused: [], held: [] };
+      this.drafts = new Map();
       await this.beat(PAUSE.rerun);
-      await this.core.rerun(this.cause!.step, this.branch, this.fix!.run, this.options());
+      const { run } = this.fix!;
+      await this.core.rerun(this.cause!.step, this.branch, way === 'check' ? { retry: run } : { run }, this.options());
       await this.finish();
     });
   }
@@ -196,7 +202,22 @@ export class Story {
 
   /** The first wrong step. */
   get cause(): Finding | undefined { return this.found?.first[0]; }
-  get fix(): Fix | undefined { return this.cause && !this.mistake && this.company.fixes[this.cause.step] || undefined; }
+  get fix(): Fix | undefined {
+    const { cause, company, mistake } = this;
+    if (!cause) return undefined;
+    if (mistake?.step !== cause.step) return company.fixes[cause.step];
+    // The company itself has no mistake, so its own way to run the step is the right one.
+    const now = company.instructions[cause.step], def = company.steps.find(({ id }) => id === cause.step);
+    if (!now || !def) return undefined;
+    const right = new Map(fieldsOf(this.intact?.output(cause.step)));
+    const typed = fieldsOf(mistake.result).filter(([key, value]) => right.get(key) !== value);
+    return { was: `Whatever you read, write ${listed(typed.map(([key, value]) => `${fieldName(key)} ${quoted(value)}`.trim()))}.`, now, run: def.run };
+  }
+  /** What a built-in check has stopped since the last rewind, the latest result of each step. */
+  get stopped(): { step: string; result: Json }[] {
+    const stops = this.core.log.filter((entry): entry is StopEntry => entry.type === 'stop' && entry.branch === this.branch);
+    return [...new Map(stops.map(({ step, out }) => [step, { step, result: this.core.blobs.get(out)! }])).values()];
+  }
   /** Suspects that are not cleared yet. */
   get possible(): number {
     return this.suspects.filter(step => this.checks.get(step)?.result !== 'cleared').length;
@@ -302,9 +323,12 @@ export class Story {
   }
 
   private async finish(): Promise<void> {
+    const known = this.drafts;
     this.drafts = new Map();
     for (const step of this.again.held) {
-      if (this.entry(step).reads.every(read => this.output(read.step) !== undefined)) {
+      // A draft that still waits stays as it is. Its step does not write it a second time.
+      if (known.has(step)) this.drafts.set(step, known.get(step)!);
+      else if (this.entry(step).reads.every(read => this.output(read.step) !== undefined)) {
         this.drafts.set(step, await this.core.draft(step, this.branch));
       }
     }

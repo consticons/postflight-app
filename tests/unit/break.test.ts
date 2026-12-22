@@ -114,7 +114,7 @@ test('a step without a check cannot be broken', async () => {
   assert.equal(story.canBreak('books'), true);
 });
 
-test('the guided story cannot be broken, and a prepared fix is not offered for another mistake', async () => {
+test('the guided story cannot be broken, and a mistake of your own has its own fix', async () => {
   const guided = new Story(orderCompany(), () => {}, new AbortController().signal, async () => {});
   await guided.run();
   assert.equal(guided.canBreak('purchase'), false);
@@ -123,7 +123,7 @@ test('the guided story cannot be broken, and a prepared fix is not offered for a
   await story.breakStep('quote', { ...story.output('quote') as Result, pieces: 77 });
   await story.search('report');
   assert.equal(story.cause!.step, 'quote');
-  assert.equal(story.fix, undefined);
+  assert.deepEqual([story.fix!.was, story.fix!.now], ['Whatever you read, write pieces 77.', story.company.instructions.quote]);
 });
 
 test('a mistake that makes a later step fail leaves everything as it was', async t => {
