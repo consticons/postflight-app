@@ -6,7 +6,7 @@ const names = (steps: string[]) => steps.map(stepName).join(', ');
 
 /** What goes back, what stays, what has already been sent. Nothing changes here. */
 export const previewPanel: DrawPanel = story => {
-  const { affected, untouched, alreadySent } = story.plan!;
+  const { affected, untouched, alreadySent } = story.proposal!;
   const group = (n: number, title: string, text: string) =>
     el('div', { class: 'group' }, el('b', { class: 'big' }, String(n)), el('h2', {}, title), el('p', {}, text));
   return {

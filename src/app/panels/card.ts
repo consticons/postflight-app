@@ -33,9 +33,9 @@ export function stepCard(story: Story, step: string): HTMLElement {
   });
   const wrote = row(wrong ? 'wrong' : 'wrote', reads.length ? `Wrote the ${step}` : 'What it says', verdict(story, check), [
     fields(result, new Set(field ? [field] : [])),
-    ...(field && check ? [el('p', { class: 'should' }, `${stepName(fieldName(field) || field)} should be `,
-      el('b', {}, plain(check.expected)), ', not ', el('b', {}, plain(check.found)), '.')] : []),
   ]);
+  const should = field && check ? [el('p', { class: 'should' },
+    `${stepName(fieldName(field) || field)} should be ${plain(check.expected)}, not ${plain(check.found)}.`)] : [];
   return el('article', { class: 'card' },
-    el('h2', {}, reads.length ? `What the ${agent} did` : `${stepName(step)}, a source`), ...read, wrote);
+    el('h2', {}, reads.length ? `What the ${agent} did` : `${stepName(step)}, a source`), ...should, ...read, wrote);
 }

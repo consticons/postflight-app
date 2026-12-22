@@ -29,13 +29,19 @@ const title = (story: Story): string => {
   }
 };
 
+/**
+ * A new panel puts its buttons where the last ones were. For this long they do not react, so that a double click
+ * cannot confirm something nobody has read.
+ */
+const SETTLE = 600;
+
 /** The number beside the title. It always comes from the core. */
 const figure = (story: Story): [number, string] => {
   const { ran, reused } = story.again, all = story.company.steps.length;
   switch (story.phase) {
     case 'searching': return [story.possible, story.possible === 1 ? 'possible cause' : 'possible causes'];
     case 'found': { const n = story.found!.first.length; return [n, n === 1 ? 'cause' : 'causes']; }
-    case 'preview': return [story.plan!.affected.length, `of ${all} steps`];
+    case 'preview': return [story.proposal!.affected.length, `of ${all} steps`];
     case 'fix': return [story.plan!.affected.length, 'steps went back'];
     case 'rerunning': case 'done': return [ran.length + reused.length, `of ${story.plan!.affected.length} steps done`];
     default: return [story.shown, `of ${all} steps`];
@@ -48,7 +54,29 @@ export const companyScreen: Screen = (root, leaving) => {
   const start = el('button', { class: 'btn', type: 'button' });
   const map = el('div', { class: 'map' }), body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
   const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
-  let story: Story, net: Net | undefined, visit: AbortController, shown = '';
+  let story: Story, net: Net | undefined, visit: AbortController, shown = '', settled = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const settle = () => {
+    const left = settled - performance.now();
+    clearTimeout(timer);
+    side.querySelectorAll('[data-settling]').forEach(button => {
+      button.removeAttribute('data-settling');
+      button.removeAttribute('aria-disabled');
+    });
+    if (left <= 0) return;
+    side.querySelectorAll('.btn:not([aria-disabled])').forEach(button => {
+      button.setAttribute('data-settling', '');
+      button.setAttribute('aria-disabled', 'true');
+    });
+    timer = setTimeout(settle, left);
+  };
+  const wait = () => { settled = performance.now() + SETTLE; settle(); };
+  side.addEventListener('click', event => {
+    if (!(event.target as Element).closest('[data-settling]')) return;
+    event.stopPropagation();
+    wait(); // still clicking
+  }, true);
 
   const render = () => {
     const [number, unit] = figure(story), page = `${story.phase} ${story.open ?? ''}`;
@@ -77,6 +105,8 @@ export const companyScreen: Screen = (root, leaving) => {
     // The button that was pressed is gone, so the keyboard goes on from the new panel.
     if (focused && document.activeElement === document.body) side.focus({ preventScroll: true });
     if (page !== shown && shown && getComputedStyle(map).display === 'none') scrollTo(0, 0);
+    if (page !== shown) wait();
+    else settle();
     shown = page;
   };
 

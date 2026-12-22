@@ -120,7 +120,6 @@ export interface RewindResult extends RewindPlan {
 
 export interface RerunOptions {
   by?: string;
-  from?: string;
   /** Asked for every step that leaves the company. Without a yes it is held. */
   approve?: (step: string) => boolean;
   /** Hears about every step as soon as it is decided. The next one waits for it. */

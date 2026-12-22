@@ -8,10 +8,10 @@ test('the whole order story', async ({ page }, info) => {
   const press = (name: string) => page.getByRole('button', { name }).click();
   const shot = async (name: string) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
-    await page.waitForTimeout(350); // colours fade
     await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: !desktop });
   };
 
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // no fading colours in the pictures
   await page.goto('./#/run');
   await press('Run the company');
   await expect(page.getByText('We ordered 12 boxes. Only 2 arrived.')).toBeVisible();
@@ -63,4 +63,29 @@ test('the whole order story', async ({ page }, info) => {
   await expect(title).toHaveText('Your company');
   await expect(status).toHaveText('0 of 19 steps');
   expect(problems).toEqual([]);
+});
+
+test('a double or triple click never confirms the next panel', async ({ page }) => {
+  const title = page.getByRole('heading', { level: 1 });
+  const hammer = async (name: string) => {
+    const box = (await page.getByRole('button', { name, disabled: false }).boundingBox())!;
+    for (const wait of [250, 250, 0]) {
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(wait);
+    }
+  };
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 664 });
+  await page.goto('./#/run');
+  await page.getByRole('button', { name: 'Run the company' }).click();
+  await page.getByRole('button', { name: 'Open Shipping' }).click();
+  await page.getByRole('button', { name: 'This looks wrong' }).click();
+  await expect(title).toHaveText('The first wrong step.');
+  await expect(page.getByRole('button', { name: 'See what goes back', disabled: false })).toBeVisible();
+  await hammer('See what goes back');
+  await expect(title).toHaveText('This would go back.');
+  await expect(page.getByRole('button', { name: 'Rewind 12 steps', disabled: false })).toBeVisible();
+  await hammer('Rewind 12 steps');
+  await expect(title).toHaveText('Fix it once.');
+  await page.getByRole('button', { name: 'Change it and run again' }).click();
+  await expect(title).toHaveText('2 steps wait for you.');
 });

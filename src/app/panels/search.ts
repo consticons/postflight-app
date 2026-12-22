@@ -24,17 +24,18 @@ export const foundPanel: DrawPanel = story => {
   const back = button('Back', () => story.leaveSearch(), 'quiet');
   const notSure = unsure.length
     ? [el('p', { class: 'hint' }, `Not sure about ${unsure.map(({ step }) => stepName(step)).join(', ')}. There is no check for it.`)] : [];
+  const checked = cleared.filter(({ step }) => !story.isSource(step)).length;
   if (!cause) {
     return {
-      body: [el('p', { class: 'hint' }, `${cleared.length} of ${count(suspects.length, 'step')} checked. ${unsure.length
-        ? 'None of them is wrong.' : 'Each result follows from what the step read.'}`), ...notSure],
+      body: [el('p', { class: 'hint' }, `${count(checked, 'step')} checked, ${count(suspects.length - unsure.length - checked, 'source')}. ${unsure.length
+        ? 'None of the checked ones is wrong.' : 'Each result follows from what the step read.'}`), ...notSure],
       actions: [back],
     };
   }
   return {
     body: [
       stepCard(story, cause.step),
-      el('p', { class: 'hint' }, `The other ${count(cleared.length, 'step')} did nothing wrong.`),
+      el('p', { class: 'hint' }, `${count(cleared.length, 'other step')} cleared.`),
       ...notSure,
       ...(first.length > 1 ? [el('p', { class: 'hint' },
         `Also wrong: ${first.slice(1).map(({ step }) => stepName(step)).join(', ')}. Fix this one first, then look again.`)] : []),

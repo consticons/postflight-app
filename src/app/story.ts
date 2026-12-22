@@ -23,9 +23,8 @@ const PAUSE = { run: 160, search: 420, rerun: 260 };
 export class Story {
   phase: Phase = 'ready';
   flight: Postflight | undefined;
-  /** The branch that counts now, and the one before the last rewind. */
+  /** The branch that counts now. */
   branch = 'main';
-  before = 'main';
   /** The steps of the first run, and how many of them are visible so far. */
   entries: StepEntry[] = [];
   shown = 0;
@@ -37,7 +36,10 @@ export class Story {
   /** Checks of the current search or, after running again, of the new results. */
   checks = new Map<string, Check>();
   found: FindResult | undefined;
-  plan: RewindPlan | undefined;
+  /** What a rewind would do, while the preview is open. */
+  proposal: RewindPlan | undefined;
+  /** The steps that have to run again after the last rewind, and those it did not touch. */
+  plan: Pick<RewindPlan, 'affected' | 'untouched'> | undefined;
   again: RerunResult = { ran: [], reused: [], held: [] };
   /** What the held steps would send. A step without a draft waits for another held step. */
   drafts = new Map<string, Json>();
@@ -118,14 +120,14 @@ export class Story {
   preview(): void {
     if (this.busy || !this.cause) return;
     this.open = undefined;
-    this.plan = this.core.plan(this.cause.step, this.branch);
+    this.proposal = this.core.plan(this.cause.step, this.branch);
     this.phase = 'preview';
     this.changed();
   }
 
   leavePreview(): void {
     if (this.busy) return;
-    this.plan = undefined;
+    this.proposal = undefined;
     this.phase = 'found';
     this.changed();
   }
@@ -134,9 +136,11 @@ export class Story {
   rewind(): Promise<void> {
     return this.act('fix', async () => {
       const name = `fix-${this.core.branches.size}`;
-      this.plan = await this.core.rewind(this.cause!.step, name, this.branch);
-      this.before = this.branch;
+      const { untouched } = await this.core.rewind(this.cause!.step, name, this.branch);
       this.branch = name;
+      this.plan = { affected: this.core.pending(name), untouched }; // with steps that waited already before this rewind
+      this.again = { ran: [], reused: [], held: [] };
+      this.proposal = undefined;
     });
   }
 
@@ -184,7 +188,9 @@ export class Story {
   }
   entry(step: string): StepEntry { return this.entries.find(entry => entry.step === step)!; }
   isSource(step: string): boolean { return !this.entry(step).reads.length; }
-  output(step: string, branch = this.branch): Json | undefined { return this.flight?.output(step, branch); }
+  output(step: string): Json | undefined { return this.flight?.output(step, this.branch); }
+  /** What the step had written before the last rewind. */
+  previous(step: string): Json | undefined { return this.flight?.previous(step, this.branch); }
 
   /** Which fields a step should have looked at, for the field that is wrong. */
   places(step: string, field: string) { return this.core.places(step, field, this.branch); }
@@ -221,8 +227,8 @@ export class Story {
     }
     if (this.phase === 'preview') {
       if (step === this.cause?.step) return { mark: 'wrong' };
-      if (!this.plan?.affected.includes(step)) return { mark: 'out' };
-      return { mark: 'back', ...(this.plan.alreadySent.includes(step) ? { label: 'already sent' } : {}) };
+      if (!this.proposal?.affected.includes(step)) return { mark: 'out' };
+      return { mark: 'back', ...(this.proposal.alreadySent.includes(step) ? { label: 'already sent' } : {}) };
     }
     if (!this.plan || this.phase === 'ran') return { mark: 'plain' };
     if (!this.plan.affected.includes(step)) return { mark: 'plain' };
@@ -243,7 +249,6 @@ export class Story {
 
   private options(): RerunOptions {
     return {
-      from: this.before,
       onStep: async (step, what) => {
         this.again[what].push(step);
         if (what !== 'held') this.checks.set(step, await this.core.check(step, this.branch));

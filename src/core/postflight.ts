@@ -18,6 +18,8 @@ export class Postflight {
   readonly blobs = new Map<string, Json>();
   readonly defs = new Map<string, StepDef>();
   readonly branches = new Map<string, Head>([['main', new Map()]]);
+  /** Branch -> the branch it was rewound from. */
+  private readonly origin = new Map<string, string>();
 
   /* ---------- 1. Record ---------- */
 
@@ -102,9 +104,35 @@ export class Postflight {
     return walk(id, next => this.children(next, branch));
   }
 
-  /** Sorts step ids by the order they ran in. */
+  /** Sorts step ids by the order they first ran in. A later run mixes new and reused entries, so its order says less. */
   ordered(ids: Iterable<string>, branch = 'main'): string[] {
-    return [...ids].sort((a, b) => this.entry(a, branch).seq - this.entry(b, branch).seq);
+    const first = (step: string) => this.history(step, branch).at(-1)?.seq ?? this.entry(step, branch).seq;
+    return [...ids].sort((a, b) => first(a) - first(b));
+  }
+
+  /** The entries of a step on this branch and on the ones it came from, latest first. */
+  private history(step: string, branch: string): StepEntry[] {
+    const found: StepEntry[] = [];
+    for (let at: string | undefined = branch; at !== undefined; at = this.origin.get(at)) {
+      const entry = this.head(at).get(step);
+      if (entry) found.push(entry);
+    }
+    return found;
+  }
+
+  /** The last result a step had before this branch. Steps can wait through more than one rewind. */
+  previous(step: string, branch: string): Json | undefined {
+    const from = this.origin.get(branch), entry = from === undefined ? undefined : this.history(step, from)[0];
+    return entry && this.blobs.get(entry.out);
+  }
+
+  /** Steps that ran before the rewind and have no result on this branch yet. */
+  pending(branch: string): string[] {
+    const known = new Set<string>();
+    for (let at = this.origin.get(branch); at !== undefined; at = this.origin.get(at)) {
+      for (const step of this.head(at).keys()) if (!this.head(branch).has(step)) known.add(step);
+    }
+    return this.ordered(known, branch);
   }
 
   /* ---------- 3. Find: check every step against its own inputs, not against the truth ---------- */
@@ -159,18 +187,24 @@ export class Postflight {
     const plan = this.plan(id, branch), head: Head = new Map(this.head(branch));
     plan.affected.forEach(step => head.delete(step));
     this.branches.set(name, head);
+    this.origin.set(name, branch);
     await this.append({ type: 'rewind' as const, step: id, from: branch, branch: name, affected: plan.affected });
     return { branch: name, ...plan };
   }
 
   /* ---------- 5. Run again: only what depends on the fix, and only if its inputs really changed ---------- */
 
-  /** Runs the fixed step and everything built on it. From now on the step always runs with the fix. */
+  /**
+   * Runs the fixed step and everything that has no result yet. From now on the step always runs with the fix.
+   * Called again on the same branch, it starts again from the fixed step.
+   */
   async rerun(id: string, name: string, fix: StepDef['run'], options: RerunOptions = {}): Promise<RerunResult> {
-    const def = this.defs.get(id), { by = 'a person', from = 'main' } = options;
+    const def = this.defs.get(id), { by = 'a person' } = options, head = this.head(name);
     if (!def) throw new Error(`no way to run ${id}`);
+    if (!this.origin.has(name)) throw new Error(`rewind before running again on ${name}`);
+    if (head.has(id)) [id, ...this.descendants(id, name)].forEach(step => head.delete(step));
     this.defs.set(id, { ...def, run: fix });
-    return this.replay(this.ordered([id, ...this.descendants(id, from)], from), name, options, { [id]: `fixed by ${by}` });
+    return this.replay(name, options, { [id]: `fixed by ${by}` });
   }
 
   /** What a held step would send. Nothing is recorded and nothing leaves. */
@@ -182,24 +216,22 @@ export class Postflight {
 
   /** A person said yes to exactly this content. It is recorded, then whatever waited for it runs. */
   async approve(step: string, name: string, content: Json, options: RerunOptions = {}): Promise<RerunResult> {
-    const def = this.defs.get(step), { by = 'a person', from = 'main', onStep } = options;
+    const def = this.defs.get(step), { by = 'a person', onStep } = options;
     if (!def) throw new Error(`no way to run ${step}`);
     if (this.head(name).has(step)) throw new Error(`${step} already has a result on ${name}`);
     await this.execute(def, name, () => content, `approved by ${by}`);
     await onStep?.(step, 'ran');
-    const rest = await this.replay(this.ordered(this.head(from).keys(), from), name, options);
+    const rest = await this.replay(name, options);
     return { ...rest, ran: [step, ...rest.ran] };
   }
 
-  /** Goes through `order` and gives every step that has no result on the branch yet its turn. */
+  /** Gives every step that has no result on the branch yet its turn. */
   private async replay(
-    order: string[], name: string, { from = 'main', approve = () => false, onStep }: RerunOptions,
-    fixed: Record<string, string> = {},
+    name: string, { approve = () => false, onStep }: RerunOptions, fixed: Record<string, string> = {},
   ): Promise<RerunResult> {
     const head = this.head(name), result: RerunResult = { ran: [], reused: [], held: [] };
-    for (const step of order) {
-      if (head.has(step)) continue;
-      const def = this.defs.get(step), before = this.entry(step, from), note = fixed[step];
+    for (const step of this.pending(name)) {
+      const def = this.defs.get(step), before = this.history(step, name)[0]!, note = fixed[step];
       if (!def) throw new Error(`no way to run ${step}`);
       if (def.human && !note) continue; // people are not replayed
       let what: keyof RerunResult = 'ran';

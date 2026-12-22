@@ -32,7 +32,7 @@ test('the whole story: run, looks wrong, search, preview, fix, run again, approv
 
   const before = story.flight!.log.length;
   story.preview();
-  assert.deepEqual([story.plan!.affected.length, story.plan!.untouched.length, story.plan!.alreadySent.length], [12, 7, 2]);
+  assert.deepEqual([story.proposal!.affected.length, story.proposal!.untouched.length, story.proposal!.alreadySent.length], [12, 7, 2]);
   assert.equal(story.flight!.log.length, before, 'a preview writes nothing');
   assert.equal(story.flight!.branches.size, 1);
 
@@ -103,4 +103,66 @@ test('highlight finds the place in the source', () => {
   assert.deepEqual(highlight('Please send 12 boxes, not 120.', ['12', 'box']),
     [['Please send ', false], ['12 boxes', true], [', not 120.', false]]);
   assert.deepEqual(highlight('a+b', []), [['a+b', false]]);
+});
+
+test('two mistakes: held steps wait through a second rewind, and every way back works', async () => {
+  const company = orderCompany(), picking = company.steps.find(step => step.id === 'picking')!;
+  const story = begin({
+    ...company,
+    steps: company.steps.map(step => (step === picking ? { ...step, run: ({ order }) => ({ pieces: (order as { pieces: number }).pieces, boxes: 1 }) } : step)),
+    fixes: { ...company.fixes, picking: { was: '', now: '', run: picking.run } },
+  });
+  await story.run();
+  await story.search('shipping');
+  assert.equal(story.cause?.step, 'quote');
+  story.preview();
+  await story.rewind();
+  await story.rerun();
+  assert.deepEqual(story.again.held, ['confirmation', 'shipping']);
+  assert.equal(story.looks().get('picking')!.mark, 'wrong');
+
+  await story.search('picking');
+  assert.equal(story.cause?.step, 'picking');
+  story.preview();
+  story.leavePreview();
+  story.leaveSearch();
+  await new Promise(done => setTimeout(done));
+  assert.equal(story.phase, 'done');
+  assert.equal(story.plan!.affected.length, 12, 'the finished rewind is still known');
+
+  await story.search('picking');
+  story.preview();
+  await story.rewind();
+  assert.deepEqual(story.plan!.affected, ['confirmation', 'picking', 'shipping']);
+  await story.rerun();
+  assert.deepEqual(story.again.held, ['confirmation', 'shipping']);
+  assert.deepEqual(story.previous('confirmation'), { text: 'We confirm 12 pieces.' });
+  await story.approve('shipping');
+  await story.approve('confirmation');
+  assert.equal(story.allRight, true);
+  const clean = new Postflight();
+  for (const step of steps({ mistake: false })) await clean.step(step);
+  for (const { step } of story.entries) assert.deepEqual(story.output(step), clean.output(step), step);
+});
+
+test('rewinding a second time further back runs everything again in the right order', async () => {
+  const flight = new Postflight(), company = orderCompany(), run = company.fixes.quote!.run;
+  for (const step of company.steps) await flight.step(step);
+  await flight.rewind('quote', 'a');
+  await flight.rerun('quote', 'a', run);
+  await flight.rewind('request', 'b', 'a');
+  const again = await flight.rerun('request', 'b', () => ({ item: 'M8 bracket', quantity: 5, unit: 'box' }), { approve: () => true });
+  assert.deepEqual(again.held, []);
+  assert.deepEqual(flight.output('confirmation', 'b'), { text: 'We confirm 50 pieces.' }, 'the fix of the quote is kept');
+  assert.equal(flight.pending('b').length, 0);
+});
+
+test('running again twice on one branch takes the second fix', async () => {
+  const flight = new Postflight(), company = orderCompany(), wrong = company.steps.find(step => step.id === 'quote')!.run;
+  for (const step of company.steps) await flight.step(step);
+  await assert.rejects(flight.rerun('quote', 'main', wrong), /rewind before/);
+  await flight.rewind('quote', 'a');
+  await flight.rerun('quote', 'a', wrong, { approve: () => true });
+  await flight.rerun('quote', 'a', company.fixes.quote!.run, { approve: () => true });
+  assert.deepEqual(flight.output('confirmation', 'a'), { text: 'We confirm 120 pieces.' });
 });
