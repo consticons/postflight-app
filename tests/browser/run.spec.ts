@@ -21,7 +21,8 @@ test('from the first screen to a finished run, without an account', async ({ pag
   await expect(page.getByRole('listitem')).toHaveCount(19);
   await expect(page.getByRole('listitem').filter({ hasText: 'Quote agent' })).toContainText('pieces 12');
   await expect(page.getByRole('button', { name: 'Start over' })).toBeFocused();
-  if (info.project.name === 'desktop') await expect(page.locator('.map .pills > g:not(.off)')).toHaveCount(19);
+  await expect(page.locator('.map .title')).toHaveCount(8);
+  await expect(page.locator('.map .pills > g:not(.off)')).toHaveCount(19);
   expect(await sideways()).toBeLessThanOrEqual(0);
   await page.screenshot({ path: info.outputPath('run.png') });
 

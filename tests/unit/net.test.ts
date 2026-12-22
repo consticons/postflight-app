@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { runCompany, stepEntries } from '../../src/app/run.ts';
+import { type Box, curve, layout, type Spot, wayBack } from '../../src/app/netlayout.ts';
+import { sizes } from '../../src/app/netsize.ts';
+import { departments, steps } from '../../src/companies/order.ts';
+import type { StepEntry } from '../../src/core/index.ts';
+
+const entries = stepEntries(await runCompany(steps()));
+const land = ({ agent }: StepEntry) => departments[agent];
+const map = (log: readonly StepEntry[], width: number, height: number, of: (entry: StepEntry) => string | undefined = land) =>
+  layout(log, { ...sizes(log, width, height).plan, land: of });
+const box = (s: Spot): Box => ({ left: s.x - s.width / 2, right: s.x + s.width / 2, top: s.y - s.height / 2, bottom: s.y + s.height / 2 });
+const touch = (a: Box, b: Box) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > .01 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > .01;
+
+/** Nothing lies on something else, nothing is cut off. */
+function clean({ spots, links, lands, width, height }: ReturnType<typeof layout>, where: string) {
+  const inside = (b: Box) => b.left >= -.01 && b.top >= -.01 && b.right <= width + .01 && b.bottom <= height + .01;
+  const all = [...spots.values()];
+  all.forEach((a, i) => {
+    assert.ok(inside(box(a)), `${where}: ${a.step} is cut off`);
+    for (const b of all.slice(i + 1)) assert.ok(!touch(box(a), box(b)), `${where}: ${a.step} on ${b.step}`);
+  });
+  lands.forEach((a, i) => {
+    assert.ok(inside(a.box), `${where}: ${a.name} is cut off`);
+    for (const b of lands.slice(i + 1)) assert.ok(!touch(a.box, b.box), `${where}: ${a.name} on ${b.name}`);
+  });
+  for (const link of links) {
+    const [x1, y1, cx, cy, x2, y2] = curve(link);
+    for (let u = 0; u <= 1; u += .05) {
+      const x = (1 - u) ** 2 * x1 + 2 * (1 - u) * u * cx + u * u * x2, y = (1 - u) ** 2 * y1 + 2 * (1 - u) * u * cy + u * u * y2;
+      assert.ok(x >= 0 && y >= 0 && x <= width && y <= height, `${where}: line ${link.from.step} to ${link.to.step} is cut off`);
+    }
+  }
+}
+
+test('the map holds exactly what the log says', () => {
+  const { spots, links, lands } = map(entries, 1040, 672);
+  assert.deepEqual([...spots.keys()], entries.map(entry => entry.step));
+  assert.deepEqual(links.map(link => `${link.from.step}>${link.to.step}`), entries.flatMap(entry => entry.reads.map(read => `${read.step}>${entry.step}`)));
+  assert.equal(lands.reduce((sum, one) => sum + one.spots.length, 0), entries.length, 'every step has a department');
+});
+
+for (const [width, height] of [[1040, 672], [1000, 640], [880, 500], [1520, 850], [2160, 1200], [768, 550], [430, 548], [390, 548], [360, 548]] as const) {
+  test(`nothing overlaps and nothing is cut off at ${width} x ${height}`, () => clean(map(entries, width, height), `${width} x ${height}`));
+}
+
+test('the same log gives the same map', () => {
+  const places = () => [...map(entries, 1040, 672).spots.values()].map(({ x, y }) => [x, y]);
+  assert.deepEqual(places(), places());
+});
+
+test('a log without departments, a single step and an empty log can be drawn', () => {
+  clean(map(entries, 1040, 672, () => undefined), 'no departments');
+  assert.equal(map(entries, 1040, 672, () => undefined).lands.length, 0);
+  clean(map(entries, 1040, 672, entry => entry.agent === 'Quote agent' ? 'Sales' : undefined), 'one department');
+  clean(map(entries.slice(0, 1), 1040, 672), 'one step');
+  assert.equal(map([], 1040, 672).spots.size, 0);
+});
+
+test('the way back runs along what was read', () => {
+  assert.deepEqual(wayBack(entries, 'shipping', 'quote'), ['shipping', 'picking', 'order', 'quote']);
+  assert.deepEqual(wayBack(entries, 'quote', 'quote'), ['quote']);
+  assert.deepEqual(wayBack(entries, 'newsletter', 'quote'), []);
+});

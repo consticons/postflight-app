@@ -17,7 +17,6 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Routes:** `#/` first screen, `#/run` the company. An unknown route shows the first screen. Change in `src/app/main.ts`.
 - **The run is computed first, then shown step by step** with a short pause, because the net needs all places before the first step appears. Every row and line comes from the log. Change in `src/app/screens/company.ts`.
 - **Steps are grey after a run, not blue.** Blue means right, and nothing has been checked at that point.
-- **On a phone the list replaces the net** until task 4.
 - **Fonts** come from the npm packages `@fontsource/barlow` and `@fontsource/barlow-condensed`, served by the app itself.
 
 ## Task 2, whole story (22 December 2026)
@@ -31,3 +30,12 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **What you approve is what is sent.** A held step shows a draft, and exactly this content is recorded. In the demo nothing is really sent, and the app says so.
 - **Buttons in the panel do not react for 0.6 seconds after it changes,** so that a double click cannot confirm the next step unread. Change `SETTLE` in `src/app/screens/company.ts`.
 - **"Everything is right again"** appears only after every step was checked once more and nothing waits.
+
+## Task 4, the net (22 December 2026)
+
+- **What is a pill, what is a dot:** every piece of work by an agent is a pill with the name of the agent, the file it wrote is the small dot below. Lines start at the file and end at the agent that read it. Sources have no agent at work, so they are only a dot. An agent that worked three times (Finance agent) has three pills, because each can be right or wrong on its own.
+- **Departments** are not in the log. Every company brings a list from agent to department (`departments` in `src/companies/order.ts`). An agent without one stands on the open map, so a foreign log can be drawn too.
+- **The places are computed** in the browser from the log and the size of the window (`src/app/netlayout.ts`), not drawn by hand. The same log and size always give the same map. To change the look of the arrangement: the weights in `behind`, `clash`, `stretch` and `borders`.
+- **The way back** from the complaint to the cause is a strong white line, as in the film. It is the shortest way along what was really read.
+- **On a phone** the whole map stands above the list. When the panel is about one step, or asks for a yes, the map shrinks to a strip around that step, so that the panel can be read. The words "did its job" are left out on small maps, the colour and the panel say it. Change `near` in `src/app/screens/company.ts`.
+- **No dots that travel along the lines all the time,** as in the film. Lines draw themselves once when a step runs. Reason: SPEC.md asks for no drama and not the same animation twice.

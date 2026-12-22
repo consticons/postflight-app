@@ -81,8 +81,20 @@ export const steps = ({ mistake = true }: { mistake?: boolean } = {}): StepDef[]
   job('report', 'Reporting agent', ['books'], i => ({ revenue: i.books.booked })),
 ];
 
+export const departments: Readonly<Record<string, string>> = {
+  'Campaign agent': 'Marketing', 'Content agent': 'Marketing',
+  Customer: 'Customers', 'Mail agent': 'Customers',
+  Catalogue: 'Sales', CRM: 'Sales', 'Inbox agent': 'Sales', 'Quote agent': 'Sales', 'Order agent': 'Sales',
+  'Contract agent': 'Legal',
+  'Finance agent': 'Finance', 'Invoice agent': 'Finance', 'Reporting agent': 'Finance',
+  'Purchase agent': 'Buying',
+  Inventory: 'Warehouse', 'Picking agent': 'Warehouse',
+  'Route agent': 'Delivery',
+};
+
 export const orderCompany = (): Company => ({
   steps: steps(),
+  departments,
   complaint: {
     step: 'shipping',
     from: 'The customer',

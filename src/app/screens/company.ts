@@ -1,6 +1,7 @@
 import { orderCompany } from '../../companies/order.ts';
 import { el } from '../dom.ts';
 import { drawNet, type Net } from '../net.ts';
+import { wayBack } from '../netlayout.ts';
 import { againPanel } from '../panels/again.ts';
 import type { DrawPanel } from '../panels/panel.ts';
 import { fixPanel, previewPanel } from '../panels/rewind.ts';
@@ -35,6 +36,13 @@ const title = (story: Story): string => {
  */
 const SETTLE = 600;
 
+/** Here the panel comes below the net. */
+const small = matchMedia('(max-width:1100px)');
+
+/** The step a panel is about. On a small screen the net then shrinks to a strip around it, so that the panel fits. */
+const near = (story: Story): string | undefined => story.open
+  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step : story.phase === 'done' ? story.drafts.keys().next().value : undefined);
+
 /** The number beside the title. It always comes from the core. */
 const figure = (story: Story): [number, string] => {
   const { ran, reused } = story.again, all = story.company.steps.length;
@@ -55,6 +63,7 @@ export const companyScreen: Screen = (root, leaving) => {
   const map = el('div', { class: 'map' }), body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
   const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
   let story: Story, net: Net | undefined, visit: AbortController, shown = '', settled = 0;
+  let drawn: [number, number] = [0, 0];
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const settle = () => {
@@ -90,10 +99,24 @@ export const companyScreen: Screen = (root, leaving) => {
 
     if (!story.entries.length) map.replaceChildren(el('p', { class: 'empty' }, 'Nothing has run yet.'));
     else {
-      if (!net) map.replaceChildren((net = drawNet(story.entries, step => story.show(step))).element);
+      if (!net) {
+        // The map is always laid out for its full size, not for the strip or the empty state.
+        map.classList.remove('near');
+        map.replaceChildren();
+        drawn = [map.clientWidth, map.clientHeight];
+        net = drawNet(story.entries, {
+          width: drawn[0], height: drawn[1], departments: story.company.departments, onPick: step => story.show(step),
+        });
+        map.replaceChildren(net.element);
+      }
+      const focus = near(story);
       map.classList.toggle('pick', story.canOpen);
+      map.classList.toggle('near', !!focus);
       net.show(story.shown);
-      net.paint(story.looks(), story.open);
+      net.paint(story.looks(), {
+        open: story.open, way: story.phase === 'found' && story.cause ? wayBack(story.entries, story.complaint!, story.cause.step) : [],
+      });
+      net.look(focus && small.matches ? focus : undefined, map.clientWidth, map.clientHeight);
     }
 
     const panel = (story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
@@ -104,11 +127,22 @@ export const companyScreen: Screen = (root, leaving) => {
     body.scrollTop = growing ? body.scrollHeight : page === shown ? top : 0;
     // The button that was pressed is gone, so the keyboard goes on from the new panel.
     if (focused && document.activeElement === document.body) side.focus({ preventScroll: true });
-    if (page !== shown && shown && getComputedStyle(map).display === 'none') scrollTo(0, 0);
+    if (page !== shown && shown && small.matches) scrollTo(0, 0);
     if (page !== shown) wait();
     else settle();
     shown = page;
   };
+
+  // Another window size gets its own map. The strip on a small screen is part of the same one.
+  const watch = new ResizeObserver(() => {
+    if (!net || !map.clientWidth) return;
+    const strip = small.matches && map.classList.contains('near');
+    if (Math.abs(map.clientWidth - drawn[0]) < 40 && (strip || Math.abs(map.clientHeight - drawn[1]) < 80)) return;
+    net = undefined;
+    render();
+  });
+  watch.observe(map);
+  leaving.addEventListener('abort', () => watch.disconnect());
 
   const begin = () => {
     visit?.abort();

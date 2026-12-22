@@ -17,10 +17,12 @@ test('the whole order story', async ({ page }, info) => {
   await expect(page.getByText('We ordered 12 boxes. Only 2 arrived.')).toBeVisible();
   await shot('1-ran');
 
-  if (desktop) await page.locator('.map [data-step=email]').click();
-  else await page.getByRole('listitem').filter({ hasText: 'Hello, please' }).getByRole('button').click();
+  await page.locator('.map [data-step=email]').click();
   await expect(page.getByText('nothing to check it against')).toBeVisible();
   await expect(page.getByRole('button', { name: 'This looks wrong' })).toHaveCount(0);
+  await press('Back');
+  await page.getByRole('listitem').filter({ hasText: 'Hello, please' }).getByRole('button').click();
+  await expect(page.locator('.map .open')).toHaveAttribute('data-step', 'email');
   await press('Back');
 
   await press('Open Shipping');
@@ -32,6 +34,8 @@ test('the whole order story', async ({ page }, info) => {
   await expect(title).toHaveText('The first wrong step.');
   await expect(status).toHaveText('1 cause');
   await expect(page.getByText('Pieces should be 120, not 12.')).toBeVisible();
+  await expect(page.locator('.map [data-mark=wrong]')).toHaveAttribute('data-step', 'quote');
+  await expect(page.locator('.map [data-line=way]'), 'shipping, picking, order, quote').toHaveCount(3);
   await expect(page.locator('blockquote mark')).toHaveText('12 boxes');
   await shot('4-cause');
 
@@ -50,7 +54,7 @@ test('the whole order story', async ({ page }, info) => {
   await press('Approve shipping');
   await expect(title).toHaveText('Everything is right again.');
   await expect(page.getByText('11 steps ran again, 1 reused, 0 waiting. 7 steps never touched.')).toBeVisible();
-  if (desktop) await expect(page.locator('.map [data-mark=right]')).toHaveCount(12);
+  await expect(page.locator('.map [data-mark=right]')).toHaveCount(12);
   await shot('8-done');
 
   await page.getByRole('listitem').getByRole('button', { name: 'Shipping' }).click();

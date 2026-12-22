@@ -1,4 +1,4 @@
-import { steps } from '../../companies/order.ts';
+import { departments, steps } from '../../companies/order.ts';
 import { el } from '../dom.ts';
 import { drawNet } from '../net.ts';
 import type { Screen } from '../router.ts';
@@ -18,6 +18,6 @@ export const startScreen: Screen = (root, signal) => {
         el('p', { class: 'honest' }, HONEST)),
       picture)));
   void runCompany(steps()).then(flight => {
-    if (!signal.aborted) picture.append(drawNet(stepEntries(flight)).element);
+    if (!signal.aborted) picture.append(drawNet(stepEntries(flight), { departments }).element);
   }).catch(console.error); // the picture is missing then, the screen still works
 };
