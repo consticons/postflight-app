@@ -1,6 +1,6 @@
 # Morgenbericht Postflight
 
-Stand: Aufgaben 2, 3, 4 und 8 sind fertig. Diese Datei wird in der Nacht weitergeführt.
+Stand: Aufgaben 2, 3, 4, 7 und 8 sind fertig. Diese Datei wird in der Nacht weitergeführt.
 
 ## Was geht
 
@@ -9,7 +9,8 @@ Stand: Aufgaben 2, 3, 4 und 8 sind fertig. Diese Datei wird in der Nacht weiterg
 - Alle Zahlen aus der Spezifikation werden berechnet: 19 Schritte, 12 gehen zurück, 7 bleiben, 2 waren schon verschickt, 11 laufen neu, 1 wird wiederverwendet.
 - Nichts geht zurück und nichts verlässt die Firma ohne deine Bestätigung.
 - Du kannst auch jedes andere Ergebnis beanstanden. Auf Quellen wie den Katalog geht das nicht, und die App sagt warum.
-- **Selbst einen Fehler einbauen** (Aufgabe 3): Die Startseite führt jetzt direkt dorthin. Die Firma läuft fehlerfrei, du änderst das Ergebnis eines beliebigen Schritts mit Regel, und die Suche findet ihn, ohne dass sie deine Änderung kennt. Automatisch geprüft für jedes Feld aller 26 Schritte mit Regel, in beiden Firmen. Die zweite Firma ist in der App noch nicht wählbar.
+- **Selbst einen Fehler einbauen** (Aufgabe 3): Die Startseite führt jetzt direkt dorthin. Die Firma läuft fehlerfrei, du änderst das Ergebnis eines beliebigen Schritts mit Regel, und die Suche findet ihn, ohne dass sie deine Änderung kennt. Automatisch geprüft für jedes Feld aller 26 Schritte mit Regel, in beiden Firmen.
+- **Zweite Firma** (Aufgabe 7): Vor dem Start wählst du „Orders“ oder „Support“. Im Kundendienst gibt ein Kunde eine Lampe zurück und bekommt einen Gutschein statt Geld, weil ein Agent die 30 Tage ab Bestellung statt ab Lieferung zählt. Die ganze Geschichte läuft durch, und du kannst auch dort jeden Schritt mit Regel selbst kaputt machen.
 - **Die große Karte** (Aufgabe 4): Abteilungen als Flächen, Agenten als Kästchen, ihre Dateien als kleine Punkte. Jede Linie steht für etwas, das ein Schritt wirklich gelesen hat. Ein Klick öffnet die Karte daneben, der Weg zurück zur Ursache ist eine dicke weiße Linie. Auf dem Handy steht die Karte über den Details. Eigene Logs erscheinen auf derselben Karte, ohne Abteilungen.
 - **Eigenes Log laden** (Aufgabe 8): Startseite, „Load your own log“, dann „Open the example“ oder eine eigene Datei. Du siehst, worauf jedes Ergebnis aufbaut und ob die Prüfsummen passen. Ohne Regeln steht überall „not sure“, und neu ausführen geht bei fremden Logs nicht. Beides sagt die App. Nach dem Neuladen der Seite ist das Log weg. Mit einem Log aus einem echten fremden System ist es nicht geprüft.
 
@@ -22,7 +23,7 @@ Stand: Aufgaben 2, 3, 4 und 8 sind fertig. Diese Datei wird in der Nacht weiterg
 ## Was noch nicht geht
 
 - Einen selbst eingebauten Fehler beheben (Aufgabe 5). Er wird gefunden, und du siehst, was zurückginge. Dort endet es, und die App sagt das.
-- Eine Prüfung als zweiter Weg zu beheben (5), Log-Ansicht und Neuladen ohne Verlust (6), zweite Firma (7), Anmelden und Speichern (9).
+- Eine Prüfung als zweiter Weg zu beheben (5), Log-Ansicht und Neuladen ohne Verlust (6), Anmelden und Speichern (9).
 
 ## Nicht geprüft
 

@@ -109,6 +109,14 @@ for (const { row, label, value, end, says } of [
     await expect(page.getByText('This is the step you broke.')).toBeVisible();
     await expect(page.getByText(says)).toBeVisible();
     await shot('3-found');
+
+    // Nothing wrong with a result that does not build on it, and the reason can be read without scrolling.
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /^Restock/ }).click();
+    await press('This looks wrong');
+    await expect(title).toHaveText('Nothing wrong here.');
+    await expect(page.getByText('Restock does not build on the')).toBeInViewport({ ratio: 1 });
+    await shot('4-nothing');
     expect(problems).toEqual([]);
   });
 }

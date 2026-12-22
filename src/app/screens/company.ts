@@ -39,9 +39,9 @@ const title = (story: Story): string => {
  */
 const SETTLE = 600;
 
-/** The step a panel is about, or the first one that waits for a yes. */
+/** The step a panel is about (the one complained about, if nothing is wrong), or the first one that waits for a yes. */
 const near = (story: Story): string | undefined => story.open
-  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step : story.phase === 'done' ? story.drafts.keys().next().value : undefined);
+  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step ?? story.complaint : story.phase === 'done' ? story.drafts.keys().next().value : undefined);
 
 /** The number beside the title. It always comes from the core. */
 const figure = (story: Story): [number, string] => {
