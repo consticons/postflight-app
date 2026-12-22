@@ -20,13 +20,15 @@ test('load a log, open a step, see what a result builds on', async ({ page }, in
     await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: !desktop });
   };
 
-  await page.goto('./#/log');
+  await page.goto('./');
+  await shot('0-start');
+  await page.getByRole('link', { name: 'Load your own log' }).click();
   await expect(title).toHaveText('Load yourown log.');
   await shot('1-load');
   await page.getByRole('button', { name: 'Open the example' }).click();
   await expect(status).toHaveText('19 steps');
   await expect(title).toBeFocused();
-  await expect(page.getByText('Nothing was changed.')).toBeVisible();
+  await expect(page.getByText('The hashes fit.')).toBeVisible();
   await expect(page.getByText('It cannot run them again')).toBeVisible();
   await shot('2-loaded');
 
@@ -69,7 +71,7 @@ test('a changed log, a log without hashes, and files that cannot be read', async
   await expect(page.getByRole('alert')).toContainText('too large');
 
   await give(page, example.replace('"pieces":12', '"pieces":120'));
-  await expect(page.getByText('This log was changed.')).toBeVisible();
+  await expect(page.getByText('The hashes do not fit.')).toBeVisible();
   await expect(page.getByText(/^Line \d+: Its result is not the recorded one\.$/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('changed.png') });
 
@@ -91,10 +93,13 @@ test('a long log with long names and texts stays usable', async ({ page }, info)
   for (const n of [12, 500]) {
     await give(page, long(n));
     await expect(page.getByRole('status')).toHaveText(`${n} steps`);
+    if (info.project.name === 'desktop') await expect(page.getByText('too large for the map')).toBeVisible();
     await page.screenshot({ path: info.outputPath(`long-${n}.png`) });
     await page.getByRole('list', { name: 'Steps' }).getByRole('button').nth(4).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath(`long-${n}-card.png`) });
+    await page.getByRole('button', { name: 'Show all' }).first().click();
+    await expect(page.getByText('"deep":true').first()).toBeVisible();
     await page.getByRole('button', { name: 'Load another' }).click();
   }
 });

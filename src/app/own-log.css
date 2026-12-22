@@ -11,6 +11,8 @@
 .own-log .hint.next{padding-top:0}.own-log .steps{border-top:1px solid var(--rim)}
 .own-log .proof{margin:18px 22px 0;padding:16px 18px;border-radius:12px;background:var(--node)}.proof p{font-size:16px;line-height:1.4}
 .own-log .proof.right{background:var(--blue-dark)}.own-log .proof.wrong{background:var(--red);color:#250500}
-.own-log .steps b{overflow-wrap:anywhere}
+.own-log .steps button{grid-template-columns:fit-content(62%) minmax(0,1fr)}.own-log .steps b,.own-log .steps .agent,.own-log .card h2,.own-log .card b,.own-log .hint{overflow-wrap:anywhere}
+.long{overflow-wrap:anywhere}.more{padding:0;border:0;background:none;font-weight:600;text-decoration:underline;text-underline-offset:4px}
 
 @media(max-width:1100px){.load{grid-template-columns:minmax(0,1fr);align-content:center}.drop .btn{flex:1 0 100%}}
+.start .own{display:inline-flex;align-items:center;min-height:52px;margin-left:24px;color:#c3cde2;font-weight:600;text-underline-offset:5px}.start .own:hover{color:#fff}

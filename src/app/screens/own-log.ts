@@ -12,7 +12,31 @@ import { count, resultText, stepName } from '../text.ts';
 const MAP_LIMIT = 60;
 const PRIVATE = 'Your file stays in this browser.';
 
-const cut = (text: string): string => (text.length > 160 ? `${text.slice(0, 159)}…` : text);
+const cut = (text: string, length = 160): string => (text.length > length ? `${text.slice(0, length - 1)}…` : text);
+
+/** Real agents write long texts. The card shows the beginning and opens the rest on request. */
+function content(result: Json | undefined): HTMLElement {
+  const text = resultText(result), start = cut(text, 400);
+  if (start === text) return fields(result);
+  const more = el('button', { type: 'button', class: 'more' }, 'Show all'), box = el('p', { class: 'long' }, start, ' ', more);
+  more.addEventListener('click', () => {
+    const all = fields(result);
+    all.tabIndex = -1;
+    box.replaceWith(all);
+    all.focus({ preventScroll: true });
+  });
+  return box;
+}
+
+/** Long names do not fit into the map of a long chain. A map with steps on top of each other helps nobody. */
+function crowded(map: SVGSVGElement): boolean {
+  const at = (rect: Element, name: string) => Number(rect.getAttribute(name));
+  const pills = [...map.querySelectorAll('.pills rect')].map(rect => {
+    const x = at(rect, 'x'), y = at(rect, 'y');
+    return { x, y, right: x + at(rect, 'width'), bottom: y + at(rect, 'height') };
+  });
+  return pills.some((a, i) => pills.slice(i + 1).some(b => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom));
+}
 const names = (steps: string[]): string =>
   steps.slice(0, 5).map(stepName).join(', ') + (steps.length > 5 ? ` and ${steps.length - 5} more` : '');
 
@@ -24,9 +48,9 @@ const entryOf = ({ log }: View, step: string) => log.steps.find(entry => entry.s
 const output = ({ log }: View, step: string): Json | undefined => log.flight.output(step);
 
 function proof({ broken }: OwnLog): HTMLElement {
-  const [kind, title, text] = !broken ? ['right', 'Nothing was changed.', 'Every hash fits the entry before it.']
+  const [kind, title, text] = !broken ? ['right', 'The hashes fit.', 'No entry was changed, and none is missing in between.']
     : broken.missing ? ['', 'Nobody can tell if it was changed.', `Line ${broken.line}: ${broken.why}`]
-      : ['wrong', 'This log was changed.', `Line ${broken.line}: ${broken.why}`];
+      : ['wrong', 'The hashes do not fit.', `Line ${broken.line}: ${broken.why}`];
   return el('div', { class: `proof ${kind}` }, el('h2', {}, title), el('p', {}, text));
 }
 
@@ -59,7 +83,7 @@ function oneStep(view: View, go: Go): Panel {
   const later = affected.filter(other => other !== step);
   const back = button('Back', () => go({ open: undefined }), 'quiet');
   const row = (kind: string, title: string, state: string, from: string) => el('div', { class: `row ${kind}` },
-    el('b', {}, title), el('span', { class: 'state' }, state), fields(output(view, from)));
+    el('b', {}, title), el('span', { class: 'state' }, state), content(output(view, from)));
   return {
     body: [
       el('article', { class: 'card' },
@@ -119,12 +143,9 @@ function drawLog(log: OwnLog, another: () => void): HTMLElement {
     actions.replaceChildren(...panel.actions ?? []);
   };
 
-  if (log.steps.length > MAP_LIMIT) {
-    map.append(el('p', { class: 'empty' }, `The map shows up to ${MAP_LIMIT} steps. All ${log.steps.length} are in the list.`));
-  } else {
-    net = drawNet(log.steps, step => go({ open: step }));
-    map.append(net.element);
-  }
+  if (log.steps.length <= MAP_LIMIT) net = drawNet(log.steps, step => go({ open: step }));
+  if (net && crowded(net.element)) net = undefined;
+  map.append(net?.element ?? el('p', { class: 'empty' }, `This log is too large for the map. All ${count(log.steps.length, 'step')} are in the list.`));
   render();
   return el('section', { class: 'company own-log' },
     el('div', { class: 'bar wrap' }, heading, status, button('Load another', another, 'quiet')),
@@ -171,8 +192,8 @@ export const ownLogScreen: Screen = (root, leaving) => {
         el('p', { class: 'lead' }, 'See what every result builds on, and whether the log was changed.')),
       el('div', { class: 'drop' },
         ...(error ? [el('p', { class: 'problem', role: 'alert' }, error)] : []),
-        el('h2', {}, 'Drop your file here'),
-        el('p', {}, 'One JSON entry per line, like in ',
+        el('h2', {}, 'Your log file'),
+        el('p', {}, 'Drop it here or choose it. One JSON entry per line, like in ',
           el('a', { href: exampleUrl, download: 'example-log.jsonl' }, 'the example'), '.'),
         el('div', { class: 'ways' }, pick, button('Open the example', () => void loadExample(), 'quiet')),
         el('p', { class: 'honest' }, PRIVATE), input)));
