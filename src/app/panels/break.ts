@@ -12,7 +12,7 @@ const LIMIT = 1_000_000;
 function input(key: string, value: Json): { row: HTMLElement; read(): { value: Json } | { problem: string } } {
   const name = stepName(fieldName(key) || 'text');
   if (typeof value === 'boolean') {
-    const choice = el('select', {}, ...[true, false].map(one => el('option', { value: one, selected: one === value }, plain(one))));
+    const choice = el('select', {}, ...[true, false].map(one => el('option', { value: String(one), selected: one === value }, plain(one))));
     return { row: el('label', {}, el('span', {}, name), choice), read: () => ({ value: choice.value === 'true' }) };
   }
   if (typeof value === 'number') {

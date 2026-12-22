@@ -1,6 +1,9 @@
 import type { Json, StepDef } from '../core/index.ts';
 
-/** Changing the instruction of an agent. The agents here follow fixed rules, so an instruction stands for a rule. */
+/**
+ * How one step is put right. The agents here follow fixed rules, so an instruction stands for a rule. `run` is that
+ * rule: the agent follows it from now on, or only on its second try, after a built-in check has stopped the first.
+ */
 export interface Fix {
   was: string;
   now: string;
@@ -14,6 +17,8 @@ export interface Company {
   departments?: Readonly<Record<string, string>>;
   /** The guided way in: somebody notices that a result is wrong. The text is built from the results of the run. */
   complaint: { step: string; from: string; text(output: (step: string) => Json | undefined): string };
-  /** Prepared fixes, by step. */
+  /** The right instruction for every step that has a rule. */
+  instructions: Readonly<Record<string, string>>;
+  /** Fixes for the mistakes the company brings itself, by step. */
   fixes: Readonly<Record<string, Fix>>;
 }

@@ -33,6 +33,11 @@ export interface StepDef<I = Inputs, O = Json> {
   run(inputs: I): O | Promise<O>;
   /** Looks only at the inputs and the result of this step, never at the truth. */
   check?(inputs: I, output: O): Verdict | Promise<Verdict>;
+  /**
+   * Set once `check` is built in behind this step: a wrong result is stopped before anyone can read it, and the agent
+   * tries again, once, knowing what did not match.
+   */
+  retry?(inputs: I, stopped: O, verdict: Verdict): O | Promise<O>;
   /** Which fields of the inputs decide this field of the result. Shows people where to look. */
   places?(inputs: I, field: string): Place[];
   /** The result leaves the company, for example an email. */
@@ -75,10 +80,24 @@ export interface RewindEntry extends Chained {
   affected: string[];
 }
 
-export type LogEntry = StepEntry | RewindEntry;
+/** A built-in check stopped this result. It counts nowhere and nobody read it, but it is not kept quiet either. */
+export interface StopEntry extends Chained {
+  type: 'stop';
+  step: string;
+  agent: string;
+  branch: string;
+  reads: Read[];
+  out: string;
+  why: string;
+}
+
+export type LogEntry = StepEntry | RewindEntry | StopEntry;
+
+/** Repairs a step for good: another way to run it, or its own check built in, with a way to try again. */
+export type StepFix = Pick<StepDef, 'run'> | Required<Pick<StepDef, 'retry'>>;
 
 /** An entry before it has its place in the chain. */
-export type NewEntry = Omit<StepEntry, keyof Chained> | Omit<RewindEntry, keyof Chained>;
+export type NewEntry = Omit<StepEntry, keyof Chained> | Omit<RewindEntry, keyof Chained> | Omit<StopEntry, keyof Chained>;
 
 export interface Finding {
   step: string;

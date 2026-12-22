@@ -18,6 +18,8 @@ export interface OwnLog {
    */
   steps: StepEntry[];
   rewinds: number;
+  /** Results a check stopped. They are no steps, because nothing was built on them. */
+  stops: number;
   /** Nothing here means that every hash fits. */
   broken?: Break;
   /**
@@ -27,9 +29,9 @@ export interface OwnLog {
   flight: Postflight;
 }
 
-/** The log as text, one entry per line, each step with its result. */
+/** The log as text, one entry per line, each step and each stopped result with its content. */
 export const logText = ({ log, blobs }: Postflight): string =>
-  log.map(entry => `${JSON.stringify(entry.type === 'step' ? { ...entry, result: blobs.get(entry.out) } : entry)}\n`).join('');
+  log.map(entry => `${JSON.stringify(entry.type === 'rewind' ? entry : { ...entry, result: blobs.get(entry.out) })}\n`).join('');
 
 type Fields = Record<string, unknown>;
 interface Line { line: number; fields: Fields; entry: LogEntry; result: Json }
@@ -46,6 +48,7 @@ const KINDS = {
 
 const SHAPE = {
   step: { seq: 'number', step: 'text', agent: 'text', branch: 'text', reads: 'list', external: 'flag' },
+  stop: { seq: 'number', step: 'text', agent: 'text', branch: 'text', reads: 'list' },
   rewind: { seq: 'number', step: 'text', from: 'text', branch: 'text', affected: 'list' },
 } as const;
 
@@ -63,9 +66,9 @@ function parseLine(text: string, line: number): Line {
   try { fields = JSON.parse(text); } catch { throw new LogError(`${where} is not valid JSON.`); }
   if (!isRecord(fields)) throw new LogError(`${where} is not a log entry.`);
   const { type } = fields;
-  if (type !== 'step' && type !== 'rewind') throw new LogError(`${where}: "type" must be "step" or "rewind".`);
+  if (type !== 'step' && type !== 'stop' && type !== 'rewind') throw new LogError(`${where}: "type" must be "step", "stop" or "rewind".`);
   demand(fields, SHAPE[type], where);
-  if (type === 'step') {
+  if (type !== 'rewind') {
     for (const read of fields.reads as unknown[]) {
       if (!isRecord(read)) throw new LogError(`${where}: every entry in "reads" needs "step" and "seq".`);
       demand(read, { step: 'text', seq: 'number' }, `${where}, in "reads"`);
@@ -91,7 +94,7 @@ async function findBreak(lines: Line[], outs: ReadonlyMap<number, string>): Prom
   /** What the next entry has to name as the one before it. Nothing if that cannot be known. */
   let link: string | undefined = '0', gap: Break | undefined;
   for (const { line, fields, entry } of lines) {
-    const { hash, result: _, ...body } = fields, step = entry.type === 'step' ? entry : undefined;
+    const { hash, result: _, ...body } = fields, step = entry.type === 'rewind' ? undefined : entry;
     const real = await sha(body);
     const why = link !== undefined && differs(entry.prev, link)
       ? entry === lines[0]!.entry ? 'Something before it is missing.' : 'It does not follow the entry before it.'
@@ -130,7 +133,7 @@ export async function readLog(text: string): Promise<OwnLog> {
     if (tooLarge) throw new LogError(`Line ${line}: a number is too large to be read exactly. Write it as text.`);
     if (entry.seq <= last) throw new LogError(`Line ${line}: "seq" must be higher than in the entry before.`);
     last = entry.seq;
-    if (entry.type !== 'step') continue;
+    if (entry.type === 'rewind') continue;
 
     const reads = entry.reads.map(({ step, seq }) => {
       const source = ids.get(seq);
@@ -140,15 +143,16 @@ export async function readLog(text: string): Promise<OwnLog> {
       return { step: source.id, seq, out: String(seq) };
     });
 
+    let hash: string;
+    try { hash = await sha(result); } catch { throw new LogError(`Line ${line}: "result" cannot be read.`); }
+    outs.set(entry.seq, hash);
+    if (entry.type === 'stop') continue; // nobody can have read it
+
     let run = (runs.get(entry.step) ?? 0) + 1, id = entry.step;
     for (; run > 1 && taken.has(id = `${entry.step} (${run})`);) run++;
     runs.set(entry.step, run);
     taken.add(id);
-
-    let hash: string;
-    try { hash = await sha(result); } catch { throw new LogError(`Line ${line}: "result" cannot be read.`); }
     ids.set(entry.seq, { step: entry.step, id });
-    outs.set(entry.seq, hash);
     const out = String(entry.seq);
     flight.blobs.set(out, result);
     const node: StepEntry = { ...entry, step: id, reads, out };
@@ -157,6 +161,6 @@ export async function readLog(text: string): Promise<OwnLog> {
   }
   if (!steps.length) throw new LogError('There is no step in this log.');
 
-  const broken = await findBreak(lines, outs);
-  return { steps, rewinds: lines.length - steps.length, flight, ...(broken ? { broken } : {}) };
+  const broken = await findBreak(lines, outs), total = (type: LogEntry['type']) => lines.filter(({ entry }) => entry.type === type).length;
+  return { steps, rewinds: total('rewind'), stops: total('stop'), flight, ...(broken ? { broken } : {}) };
 }

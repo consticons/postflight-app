@@ -81,6 +81,23 @@ export const steps = ({ mistake = true }: { mistake?: boolean } = {}): StepDef[]
   job('report', 'Reporting agent', ['books'], i => ({ revenue: i.books.booked })),
 ];
 
+const instructions = {
+  newsletter: 'Use the subject of the campaign as the title.',
+  request: 'Copy the item, the quantity and the unit from the email.',
+  quote: 'Copy the item. Turn boxes into pieces with the pieces per box in the catalogue. Take its unit price, and multiply both for the total.',
+  contract: 'Take the customer’s name from the CRM, and the pieces and the total from the quote.',
+  order: 'Copy the item, the pieces and the total from the quote.',
+  credit: 'Approve the order if its total is within the customer’s credit limit.',
+  release: 'Release the order if the credit is approved, otherwise do not.',
+  confirmation: 'Confirm the number of pieces in the order.',
+  purchase: 'Buy the pieces that are ordered but not free in stock. If there are enough, buy none.',
+  picking: 'If the order is released, pick all its pieces. Divide them by the pieces per box and round the boxes up. If not, pick none.',
+  shipping: 'Send the picked pieces and boxes to the customer named in the CRM.',
+  invoice: 'Copy the total from the order.',
+  books: 'Book the total of the invoice.',
+  report: 'Report the booked amount as revenue.',
+};
+
 export const departments: Readonly<Record<string, string>> = {
   'Campaign agent': 'Marketing', 'Content agent': 'Marketing',
   Customer: 'Customers', 'Mail agent': 'Customers',
@@ -104,10 +121,11 @@ export const orderCompany = (options?: { mistake?: boolean }): Company => ({
       return `We ordered ${quantity} boxes. Only ${boxes} arrived.`;
     },
   },
+  instructions,
   fixes: {
     quote: {
       was: 'Write the quantity from the request into the quote.',
-      now: 'Turn the quantity into pieces first. For boxes, multiply by the pieces per box in the catalogue.',
+      now: instructions.quote,
       run: quoteFix as unknown as StepDef['run'],
     },
   },

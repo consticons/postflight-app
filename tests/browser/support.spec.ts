@@ -83,12 +83,12 @@ test('choose the support company, and its whole story', async ({ page }, info) =
 });
 
 // A number, a yes or no and a word, each in another department.
-for (const { row, label, value, end, says } of [
-  { row: /^Period /, label: 'Days passed', value: '45', end: 'Books', says: 'Days passed should be 26, not 45.' },
-  { row: /^Clearance /, label: 'Allowed', value: 'no', end: 'Books', says: 'Allowed should be yes, not no.' },
-  { row: /^Decision /, label: 'Refund', value: 'voucher', end: 'Books', says: 'Refund should be “money”, not “voucher”.' },
+for (const { row, label, value, end, says, way } of [
+  { row: /^Period /, label: 'Days passed', value: '45', end: 'Books', says: 'Days passed should be 26, not 45.', way: 'Change it and run again' },
+  { row: /^Clearance /, label: 'Allowed', value: 'no', end: 'Books', says: 'Allowed should be yes, not no.', way: 'Add it and run again' },
+  { row: /^Decision /, label: 'Refund', value: 'voucher', end: 'Books', says: 'Refund should be “money”, not “voucher”.', way: 'Add it and run again' },
 ]) {
-  test(`break ${label.toLowerCase()} in the support company and find it`, async ({ page }, info) => {
+  test(`break ${label.toLowerCase()} in the support company, find it and fix it`, async ({ page }, info) => {
     const { problems, title, press, shot } = await visit(page, info);
     await page.goto('./');
     await page.getByRole('link', { name: 'Try it without an account' }).click();
@@ -117,6 +117,22 @@ for (const { row, label, value, end, says } of [
     await expect(title).toHaveText('Nothing wrong here.');
     await expect(page.getByText('Restock does not build on the')).toBeInViewport({ ratio: 1 });
     await shot('4-nothing');
+
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: new RegExp(`^${end}`) }).click();
+    for (const name of ['This looks wrong', 'See what goes back']) await press(name);
+    await page.getByRole('button', { name: /^Rewind/ }).click();
+    await expect(title).toHaveText('Fix it once.');
+    await shot('5-fix');
+    await press(way);
+    await expect(title).toHaveText('2 steps wait for you.');
+    await shot('6-waiting');
+    await press('Approve payout');
+    await expect(title).toHaveText('1 step waits for you.');
+    await press('Approve reply');
+    await expect(title).toHaveText('Everything is right again.');
+    await expect(page.getByRole('list', { name: 'Before and after' })).toContainText('We pay 60 euros back to your card.');
+    await shot('7-done');
     expect(problems).toEqual([]);
   });
 }

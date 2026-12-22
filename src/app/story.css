@@ -31,6 +31,7 @@
 .card .row>:nth-child(n+3),.card .row>p,.card .row>.fields{grid-column:1/-1}.card .row>b{font-weight:600}.card .state{color:var(--soft)}
 .card .wrong{border:0;border-radius:8px;background:var(--red);color:#250500}.card .wrong .state{color:inherit}
 .card .next{border:0;border-radius:8px;background:var(--wash)}.card:last-child{margin-bottom:18px}
+.card .row>p{overflow-wrap:anywhere}
 .fields{display:flex;flex-wrap:wrap;gap:0 12px;overflow-wrap:anywhere}.fields b{font-weight:600}
 mark{background:var(--ink);color:#fff;border-radius:4px;padding:0 6px;margin-inline:-1px}
 .card blockquote{grid-column:1/-1;margin:6px 0 2px;padding-left:12px;border-left:3px solid var(--ink)}.card blockquote p{overflow-wrap:anywhere;line-height:1.5}
