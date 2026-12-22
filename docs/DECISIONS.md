@@ -39,3 +39,9 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **The way back** from the complaint to the cause is a strong white line, as in the film. It is the shortest way along what was really read.
 - **On a phone** the whole map stands above the list. When the panel is about one step, or asks for a yes, the map shrinks to a strip around that step, so that the panel can be read. The words "did its job" are left out on small maps, the colour and the panel say it. Change `near` in `src/app/screens/company.ts`.
 - **No dots that travel along the lines all the time,** as in the film. Lines draw themselves once when a step runs. Reason: SPEC.md asks for no drama and not the same animation twice.
+
+## Task 7, second company (22 December 2026)
+
+- **The case:** a returned desk lamp. The mistake is the day from which 30 days count (order instead of delivery). The number itself is right, so only the policy text shows the mistake. Change `ruleWrong` in `src/companies/support.ts`.
+- **After the deadline the customer gets a voucher, not a refusal.** So something wrong has really left the company, a payout and a reply. After the fix the voucher cannot be taken back, the app says so in the preview.
+- **A refund rule with an unknown starting day counts zero days.** This only happens if a visitor types one. Change `startDay`.

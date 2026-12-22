@@ -4,6 +4,7 @@ import { runCompany, stepEntries } from '../../src/app/run.ts';
 import { type Box, curve, layout, type Spot, wayBack } from '../../src/app/netlayout.ts';
 import { sizes } from '../../src/app/netsize.ts';
 import { departments, steps } from '../../src/companies/order.ts';
+import { supportCompany } from '../../src/companies/support.ts';
 import type { StepEntry } from '../../src/core/index.ts';
 
 const entries = stepEntries(await runCompany(steps()));
@@ -44,6 +45,12 @@ test('the map holds exactly what the log says', () => {
 for (const [width, height] of [[1040, 672], [1000, 640], [880, 500], [1520, 850], [2160, 1200], [768, 550], [430, 548], [390, 548], [360, 548]] as const) {
   test(`nothing overlaps and nothing is cut off at ${width} x ${height}`, () => clean(map(entries, width, height), `${width} x ${height}`));
 }
+
+test('the support company fits too, every agent in a department', async () => {
+  const company = supportCompany(), log = stepEntries(await runCompany(company.steps)), of = ({ agent }: StepEntry) => company.departments?.[agent];
+  assert.deepEqual(log.filter(entry => !of(entry)).map(entry => entry.agent), []);
+  for (const [width, height] of [[1040, 672], [390, 548]] as const) clean(map(log, width, height, of), `support ${width}`);
+});
 
 test('the same log gives the same map', () => {
   const places = () => [...map(entries, 1040, 672).spots.values()].map(({ x, y }) => [x, y]);
