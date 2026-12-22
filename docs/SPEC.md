@@ -2,6 +2,16 @@
 
 Everything really computes: real steps, real log, real search, real replay. The agents are plain functions with fixed rules, and the app says so: "Agents in this demo follow fixed rules. Recording, search and replay are real."
 
+## How people arrive
+
+A finished website with a film already exists for this project. Its "Get started" button will later open this app, so the first screen must feel like the next page of that website: same logo, colours, type and buttons, no second landing page.
+
+1. **First screen:** a short line, "Sign in", "Create account", and a clearly visible "Try it without an account".
+2. **After signing in:** straight to "Run the company", with saved runs beside it.
+3. **While Supabase is not connected:** no sign-in form and no dead button. The first screen offers only the start without an account. Test both states, the connected one with a fake sign-in service.
+
+The app will live in a subfolder or on a subdomain. Use relative paths only, and hash routes (`#/plant/...`), so a reload never gives a 404. The website itself is not part of this repository and stays untouched.
+
 ## The moment that matters
 
 Within two minutes a visitor **breaks a step of their own choice and Postflight finds it**. The start screen leads there. The guided order story is the second way in.

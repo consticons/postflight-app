@@ -2,7 +2,7 @@
 
 Postflight is for companies where several AI agents work together. When one agent makes a small mistake, the next ones build on it. Postflight walks back to the first wrong step, lets you fix it, and runs only what built on it again. "Rewind your agent."
 
-Read `docs/SPEC.md` before you start and `docs/TASKS.md` for the order of work. Stack: Vite and TypeScript, no UI framework, Supabase. The core is its own module without any interface code.
+Read `docs/SPEC.md` before you start and `docs/TASKS.md` for the order of work. `docs/CONCEPT.md` explains the idea and the maths (German). Look at the stills in `film-bilder/` before you design a screen. Stack: Vite and TypeScript, no UI framework, Supabase. The core is its own module without any interface code.
 
 ## How to work in this repository
 
@@ -24,7 +24,7 @@ Read `docs/SPEC.md` before you start and `docs/TASKS.md` for the order of work. 
 4. A different thread or subagent than the author checked it against `docs/SPEC.md`.
 
 **Never**
-- publish or deploy, enable GitHub Pages, or touch the repository `constantinottner.com`
+- publish or deploy, start the workflow "Publish test version", enable GitHub Pages, or touch the repository `constantinottner.com`
 - create accounts, buy anything, send messages to anyone
 - commit keys, tokens or passwords. This repository is public. `.env.example` holds names only.
 - invent customers, numbers, reviews or accuracy figures

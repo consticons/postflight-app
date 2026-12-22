@@ -1,6 +1,6 @@
 # Tasks, in this order
 
-1. **Base.** Core from `kern/` runs as a typed module and its nine tests pass. Add build, unit tests and one Playwright test.
+1. **Base.** Checked already: `npm test` passes nine tests in `kern/`. Set up Vite and TypeScript with a `build` script and a lock file, turn the core into a typed module, keep the nine tests, add one Playwright test.
 2. **Whole story with the order case.** Run → looks wrong → search → step card → preview → fix → run again. This is the minimum for the morning. Merge it before anything else starts.
 3. **Break any step yourself**, with an automatic test for every step that has a rule.
 4. **The net**, large and drawn from real data, with details beside it.
