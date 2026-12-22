@@ -127,6 +127,7 @@ export class Postflight {
   async rewind(id: string, name: string, branch = 'main'): Promise<RewindResult> {
     if (this.branches.has(name)) throw new Error(`branch ${name} exists`);
     const old = this.head(branch);
+    this.entry(id, branch); // before anything is written
     const affected = this.ordered([id, ...this.descendants(id, branch)], branch);
     const head: Head = new Map(old);
     affected.forEach(step => head.delete(step));

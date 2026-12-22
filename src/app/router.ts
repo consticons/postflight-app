@@ -9,9 +9,15 @@ export function startRouter(root: HTMLElement, routes: Record<string, Screen> & 
     leaving = new AbortController();
     root.replaceChildren();
     scrollTo(0, 0);
-    const path = location.hash.slice(1) || '/';
+    const path = location.hash.slice(1).replace(/(.)\/$/, '$1') || '/';
     (Object.hasOwn(routes, path) ? routes[path]! : routes['/'])(root, leaving.signal);
   };
-  addEventListener('hashchange', show);
+  addEventListener('hashchange', () => {
+    show();
+    // The link that led here is gone, so the keyboard goes on from the heading of the new screen.
+    const heading = root.querySelector('h1');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
+  });
   show();
 }

@@ -26,3 +26,11 @@ test('the order case gives the numbers in docs/SPEC.md', async () => {
   assert.equal(again.held.length, 0);
   assert.equal(await flight.verify(), true);
 });
+
+test('rewinding a step that never ran fails before anything is written', async () => {
+  const flight = new Postflight();
+  for (const step of steps()) await flight.step(step);
+  await assert.rejects(flight.rewind('nope', 'fix'), /nope has no result/);
+  assert.equal(flight.log.length, 19);
+  assert.equal(flight.branches.has('fix'), false);
+});

@@ -26,25 +26,36 @@ export const companyScreen: Screen = (root, signal) => {
     list.scrollTop = list.scrollHeight;
   };
 
-  const run = async () => {
-    button.disabled = true;
-    button.textContent = 'Running';
+  const play = async () => {
     list.replaceChildren();
     // The places in the net have to be known before the first step is shown, so the company runs once and is replayed
     // to the eye entry by entry.
     const flight = await runCompany(company), entries = stepEntries(flight), net = drawNet(entries);
-    if (signal.aborted) return;
     net.show(0);
     map.replaceChildren(net.element);
     for (const [index, entry] of entries.entries()) {
+      if (signal.aborted) return;
       addRow(entry, flight);
       net.show(index + 1);
       progress(index + 1);
       await new Promise(done => setTimeout(done, PAUSE));
-      if (signal.aborted) return;
     }
-    button.disabled = false;
-    button.textContent = 'Run the company';
+  };
+
+  // Not `disabled`: that would take the keyboard focus away from the button.
+  const run = async () => {
+    if (button.hasAttribute('aria-disabled')) return;
+    button.setAttribute('aria-disabled', 'true');
+    button.textContent = 'Running';
+    try {
+      await play();
+    } catch (error) {
+      console.error(error);
+      count.textContent = 'The run stopped with an error.';
+    } finally {
+      button.removeAttribute('aria-disabled');
+      button.textContent = 'Run the company';
+    }
   };
 
   button.addEventListener('click', () => void run());

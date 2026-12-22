@@ -8,7 +8,7 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Publishing:** only by hand, with the workflow "Publish test version". It builds `claude/night`.
 - **Two Supabase projects,** one per app, so that each can be changed or deleted alone.
 
-## Task 1, base (23 December 2026)
+## Task 1, base (22 December 2026)
 
 - **One core, not two.** The code moved from `kern/` to `src/core/` and `src/companies/order.ts`. `kern/core.mjs` and `kern/scenario.mjs` only pass it on, so `kern/test.mjs` stays exactly as it was. To change: import `src/` directly in the tests and delete the two files. The untyped original is in commit `d037c05`.
 - **Tests run on Node itself,** which reads TypeScript since 22.18. No test framework. To change: add Vitest.
