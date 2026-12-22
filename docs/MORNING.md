@@ -1,28 +1,35 @@
 # Morgenbericht Postflight
 
-Stand: Aufgabe 1 von 12. Diese Datei wird in der Nacht weitergeführt.
+Stand: Aufgabe 2 von 12. Diese Datei wird in der Nacht weitergeführt.
 
 ## Was geht
 
-- Die App startet, sieht aus wie die nächste Seite der Website und lässt sich ohne Konto öffnen.
-- „Run the company“ führt den Bestellfall wirklich aus: 19 Schritte, jeder landet im Log, das Netz baut sich daraus auf.
-- Der Kern sucht den Fehler, spult zurück und führt neu aus. Alle Werte aus der Spezifikation kommen heraus. Das ist durch Tests belegt, in der App aber noch nicht zu sehen.
+- **Die ganze Geschichte mit dem Bestellfall läuft durch**, am Rechner und in Handygröße: Firma laufen lassen, „This looks wrong“, Suche, Karte des Schritts, Vorschau, zurückspulen, Anweisung ändern, neu ausführen, Versand freigeben, vorher und nachher vergleichen.
+- Die Suche zählt wirklich herunter, von 10 möglichen Ursachen auf eine. Die Karte zeigt die Stelle in der E-Mail („12 boxes“) und im Katalog („pieces per box 10“).
+- Alle Zahlen aus der Spezifikation werden berechnet: 19 Schritte, 12 gehen zurück, 7 bleiben, 2 waren schon verschickt, 11 laufen neu, 1 wird wiederverwendet.
+- Nichts geht zurück und nichts verlässt die Firma ohne deine Bestätigung.
+- Du kannst auch jedes andere Ergebnis beanstanden. Auf Quellen wie den Katalog geht das nicht, und die App sagt warum.
 
 ## So probierst du es aus
 
-`npm ci`, dann `npm run dev`, dann die angezeigte Adresse öffnen.
+`npm ci`, dann `npm run dev`, dann die angezeigte Adresse öffnen. „Try it without an account“, „Run the company“, „Open Shipping“, „This looks wrong“, dann immer der weiße Knopf unten rechts.
 
 ## Was noch nicht geht
 
-- Fehler suchen, beheben und neu ausführen in der Oberfläche (Aufgabe 2).
-- Selbst einen Fehler einbauen, zweite Firma, eigenes Log, Speichern, Anmelden.
-- Auf dem Handy siehst du die Liste der Schritte, noch kein Netz.
+- Selbst einen Fehler einbauen (Aufgabe 3). Die Startseite führt also noch nicht zu dem Moment, auf den es laut Spezifikation ankommt.
+- Die große Karte mit Abteilungen (4), eine Prüfung als zweiter Weg zu beheben (5), Log-Ansicht und Neuladen ohne Verlust (6), zweite Firma (7), eigenes Log (8), Anmelden und Speichern (9).
+- Auf dem Handy siehst du Listen, noch kein Netz.
+
+## Nicht geprüft
+
+Andere Browser als Chromium, ein echtes Handy, Vorleseprogramme und die Geschwindigkeit.
 
 ## Annahmen
 
-- Nach einem Lauf sind die Schritte grau, nicht blau. Blau heißt richtig, und geprüft ist dann noch nichts.
+- Verdächtige Schritte sind weiß, nicht rot wie im Film. Rot heißt laut Spezifikation „falsch“, und das ist vor der Prüfung noch offen.
+- Zuerst wird zurückgespult, dann behoben, wie es in der Spezifikation steht.
 - Alle weiteren stehen in `docs/DECISIONS.md`.
 
 ## Was du entscheiden solltest
 
-Bisher nichts.
+- Sollen Verdächtige doch rot sein wie im Film? Das ist eine kleine Änderung in `src/app/story.css`.

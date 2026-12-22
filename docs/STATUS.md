@@ -4,18 +4,18 @@
 
 - 22 December 2026, trial run before the first task: nine core tests pass, Chromium takes screenshots through Playwright, PostgreSQL 16 starts, and `supabase start` loads its images and runs (start `dockerd` first, the first start takes about two minutes).
 - **Task 1, base.** Vite, TypeScript, lock file, `npm run build`. Typed core in `src/core/`, checked without browser types so that no interface code gets in. The nine tests are unchanged, one more computes every value of the order case in SPEC.md. First screen and a real run of the order case, with one Playwright test at 1440 x 900 and 390 x 844. A reviewer who did not write it compared the typed core with the original (3622 calls, no difference in results or logs) and clicked through the app. Its findings are fixed and were checked again, except two last small ones in the error case of a run, which only the author checked.
+- **Task 2, whole story with the order case.** Run, "This looks wrong", search with a real countdown (10 to 1), step card with the place in the email, preview (12 back, 7 stay, 2 already sent), rewind after a yes, change the instruction, run again (11 ran, 1 reused), approve the two steps that leave the company, before and after. All values come from the core. Unit tests cover the whole story, a second mistake, missing checks and failing steps. Browser tests click through it at 1440 x 900 and 390 x 844 without console errors. A reviewer who did not write it clicked through it and found six points, among them a double click that skipped the preview. All six are fixed and were checked again by a second reviewer, who also ran 1230 random stories with one to four wrong steps: every one ended like a run without a mistake. That review found three smaller points that need more than one mistake. They are fixed and have unit tests or a clearer text, but only the author checked those.
 
 ## Open
 
-Tasks 2 to 12 in TASKS.md. The app cannot yet search, show a step card, fix or run again. The core can.
+Tasks 3 to 12 in TASKS.md. To know before building on it:
 
-To know before building on the core:
-
-- `rerun` always runs the fixed step again and does not keep the fix. Approving held steps later (task 2) and changing an instruction (task 5) need a small addition there.
-- `find` returns when it is finished. The countdown (task 2) needs its progress step by step.
+- `src/app/story.ts` holds the state of a visit and knows no screen. `src/app/panels/` has one file per panel. `src/app/net.ts` draws the net and has three functions: `show`, `paint` and the click. `src/companies/company.ts` says what a company has to bring.
+- Only `quote` has a prepared fix. A mistake in another step is found, but its fix panel is empty (tasks 3 and 5).
+- A reload starts from the beginning (task 6). On a phone the list replaces the net (tasks 4 and 11).
 - `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are not read yet. The first screen always shows the state without Supabase (task 9).
 
 ## Not verified
 
-- Other browsers than Chromium, and a real phone.
+- Other browsers than Chromium, a real phone, screen readers, and speed.
 - The workflow "Publish test version" has never run.

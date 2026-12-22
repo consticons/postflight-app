@@ -20,6 +20,8 @@ export class Postflight {
   readonly branches = new Map<string, Head>([['main', new Map()]]);
   /** Branch -> the branch it was rewound from. */
   private readonly origin = new Map<string, string>();
+  /** How a step ran for this entry. After a fix, an older result must not be reused. */
+  private readonly ranWith = new WeakMap<StepEntry, StepDef['run']>();
 
   /* ---------- 1. Record ---------- */
 
@@ -51,6 +53,7 @@ export class Postflight {
       type: 'step' as const, step: def.id, agent: def.agent, branch, reads, out, external: !!def.external,
       ...(note ? { note } : {}),
     });
+    this.ranWith.set(entry, def.run);
     this.head(branch).set(def.id, entry);
     return entry;
   }
@@ -110,19 +113,22 @@ export class Postflight {
     return [...ids].sort((a, b) => first(a) - first(b));
   }
 
-  /** The entries of a step on this branch and on the ones it came from, latest first. */
+  /** The entries of a step on this branch and on the ones it came from: the current one first, then latest first. */
   private history(step: string, branch: string): StepEntry[] {
     const found: StepEntry[] = [];
     for (let at: string | undefined = branch; at !== undefined; at = this.origin.get(at)) {
       const entry = this.head(at).get(step);
       if (entry) found.push(entry);
+      found.push(...this.log.filter(old => old.type === 'step' && old.step === step && old.branch === at && old !== entry)
+        .reverse() as StepEntry[]);
     }
     return found;
   }
 
-  /** The last result a step had before this branch. Steps can wait through more than one rewind. */
+  /** The result a step had before its current one, or its last one while it waits. A reused result is its own. */
   previous(step: string, branch: string): Json | undefined {
-    const from = this.origin.get(branch), entry = from === undefined ? undefined : this.history(step, from)[0];
+    const now = this.head(branch).get(step), history = this.history(step, branch);
+    const entry = now?.branch === branch ? history.find(old => old !== now) : history[0];
     return entry && this.blobs.get(entry.out);
   }
 
@@ -237,7 +243,7 @@ export class Postflight {
       let what: keyof RerunResult = 'ran';
       if (def.reads.some(read => !head.has(read))) { // something it needs is still on hold
         what = 'held';
-      } else if (!note && before.reads.every(read => head.get(read.step)?.out === read.out)) {
+      } else if (!note && this.ranWith.get(before) === def.run && before.reads.every(read => head.get(read.step)?.out === read.out)) {
         head.set(step, before);
         what = 'reused';
       } else if (def.external && !approve(step)) { // nothing leaves the company without a yes

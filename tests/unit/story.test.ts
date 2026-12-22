@@ -166,3 +166,23 @@ test('running again twice on one branch takes the second fix', async () => {
   await flight.rerun('quote', 'a', company.fixes.quote!.run, { approve: () => true });
   assert.deepEqual(flight.output('confirmation', 'a'), { text: 'We confirm 120 pieces.' });
 });
+
+test('a fixed step that still waits is not replaced by its old wrong result', async () => {
+  const flight = new Postflight(), company = orderCompany(), good = company.steps.find(step => step.id === 'confirmation')!;
+  for (const step of company.steps) await flight.step(step === good ? { ...step, run: () => ({ text: 'wrong' }) } : step);
+  await flight.rewind('confirmation', 'a');
+  assert.deepEqual((await flight.rerun('confirmation', 'a', good.run)).held, ['confirmation']);
+  await flight.rewind('newsletter', 'b', 'a');
+  const again = await flight.rerun('newsletter', 'b', () => ({ title: 'Spring news' }));
+  assert.deepEqual([again.reused, again.held], [[], ['confirmation']]);
+});
+
+test('running again on one branch still knows what was sent there', async () => {
+  const flight = new Postflight(), company = orderCompany(), wrong = company.steps.find(step => step.id === 'quote')!.run;
+  for (const step of company.steps) await flight.step(step);
+  await flight.rewind('quote', 'a');
+  await flight.rerun('quote', 'a', company.fixes.quote!.run, { approve: () => true });
+  const again = await flight.rerun('quote', 'a', wrong);
+  assert.ok(again.held.includes('confirmation'));
+  assert.deepEqual(flight.previous('confirmation', 'a'), { text: 'We confirm 120 pieces.' });
+});
