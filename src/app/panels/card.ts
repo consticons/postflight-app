@@ -32,7 +32,7 @@ export function stepCard(story: Story, step: string): HTMLElement {
   const read = reads.map(({ step: from }) => {
     const looked = new Set(places.filter(place => place.step === from).map(place => place.field));
     return row('', `Read the ${from}`, verdict(story, story.checks.get(from)),
-      [fields(story.output(from), looked), ...origins.filter(origin => origin.via === from).map(quote)]);
+      [fields(story.output(from), looked, plain(check?.expected)), ...origins.filter(origin => origin.via === from).map(quote)]);
   });
   const wrote = row(wrong ? 'wrong' : 'wrote', reads.length ? `Wrote the ${step}` : 'What it says', verdict(story, check), [
     fields(result, new Set(field ? [field] : [])),

@@ -37,6 +37,8 @@ function clean({ spots, links, lands, width, height, clear, misleading }: NetPla
   }
 }
 
+const SIZES = [[1040, 672], [1000, 640], [880, 500], [1520, 850], [2160, 1200], [768, 550], [430, 548], [390, 548], [375, 598], [360, 598], [320, 598]] as const;
+
 test('the map holds exactly what the log says', () => {
   const { spots, links, lands } = map(entries, 1040, 672);
   assert.deepEqual([...spots.keys()], entries.map(entry => entry.step));
@@ -44,14 +46,14 @@ test('the map holds exactly what the log says', () => {
   assert.equal(lands.reduce((sum, one) => sum + one.spots.length, 0), entries.length, 'every step has a department');
 });
 
-for (const [width, height] of [[1040, 672], [1000, 640], [880, 500], [1520, 850], [2160, 1200], [768, 550], [430, 548], [390, 548], [375, 598], [360, 598], [320, 598]] as const) {
+for (const [width, height] of SIZES) {
   test(`nothing overlaps and nothing is cut off at ${width} x ${height}`, () => clean(map(entries, width, height), `${width} x ${height}`));
 }
 
 test('the support company fits too, every agent in a department', async () => {
   const company = supportCompany(), log = stepEntries(await runCompany(company.steps)), of = ({ agent }: StepEntry) => company.departments?.[agent];
   assert.deepEqual(log.filter(entry => !of(entry)).map(entry => entry.agent), []);
-  for (const [width, height] of [[1040, 672], [390, 548]] as const) clean(map(log, width, height, of), `support ${width}`);
+  for (const [width, height] of SIZES) clean(map(log, width, height, of), `support ${width} x ${height}`);
 });
 
 test('the same log gives the same map', () => {

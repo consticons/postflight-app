@@ -1,8 +1,9 @@
-import { orderCompany } from '../../companies/order.ts';
+import type { Choice } from '../../companies/index.ts';
 import { el } from '../dom.ts';
 import { wayBack } from '../netlayout.ts';
 import { netMap, small } from '../netmap.ts';
 import { againPanel } from '../panels/again.ts';
+import { chooser } from '../panels/choose.ts';
 import type { DrawPanel } from '../panels/panel.ts';
 import { fixPanel, previewPanel } from '../panels/rewind.ts';
 import { foundPanel, searchPanel } from '../panels/search.ts';
@@ -59,7 +60,7 @@ const figure = (story: Story): [number, string] => {
  * Run the company, find the first wrong step, rewind, fix, run again. The net stays, the panel beside it changes.
  * With `own` the visitor breaks a step first, without it the company brings its own mistake.
  */
-export const companyScreen = (own: boolean): Screen => (root, leaving) => {
+export const companyScreen = (own: boolean, choice: Choice): Screen => (root, leaving) => {
   const heading = el('h1'), status = el('p', { class: 'count', role: 'status' });
   const start = el('button', { class: 'btn', type: 'button' });
   const body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
@@ -67,7 +68,7 @@ export const companyScreen = (own: boolean): Screen => (root, leaving) => {
   let story: Story, visit: AbortController, shown = '', settled = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const company = orderCompany({ mistake: !own }), map = netMap({
+  const company = choice.make({ mistake: !own }), map = netMap({
     departments: company.departments, empty: 'Nothing has run yet.', crowded: 'This company is too large for the map. All steps are in the list.',
     signal: leaving,
     onPick: step => {
@@ -118,7 +119,8 @@ export const companyScreen = (own: boolean): Screen => (root, leaving) => {
 
     const panel = (story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
     const top = body.scrollTop;
-    body.replaceChildren(...(story.error ? [el('p', { class: 'error', role: 'alert' }, story.error)] : []), ...panel.body);
+    body.replaceChildren(...(story.error ? [el('p', { class: 'error', role: 'alert' }, story.error)] : []),
+      ...(story.phase === 'ready' ? [chooser(choice, own)] : []), ...panel.body);
     actions.replaceChildren(...panel.actions ?? []);
     const growing = story.phase === 'running' || story.phase === 'rerunning';
     body.scrollTop = growing ? body.scrollHeight : page === shown ? top : 0;
