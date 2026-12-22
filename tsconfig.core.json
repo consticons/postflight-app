@@ -1,0 +1,6 @@
+{
+  // The core and the companies must stay free of interface code: without the DOM library, `document` does not compile.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": ["node"] },
+  "include": ["src/core", "src/companies"]
+}

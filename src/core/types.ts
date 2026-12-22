@@ -1,0 +1,110 @@
+/** Anything a step can read or write. It has to survive JSON, because the log is JSON. */
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+
+/** Results a step has read, by the id of the step that wrote them. */
+export type Inputs = Record<string, Json>;
+
+/** `ok: true` means the result follows from the inputs, `false` that it does not. No `ok` means "not sure". */
+export interface Verdict {
+  ok?: boolean;
+  /** The first field that does not match. */
+  field?: string;
+  why?: string;
+}
+
+/**
+ * How to run a step and how to check it. Both may answer later, so a model call fits as well as a plain function.
+ * `run` and `check` are methods on purpose: that lets a company describe its own exact input types.
+ */
+export interface StepDef<I = Inputs, O = Json> {
+  id: string;
+  agent: string;
+  /** Ids of the steps whose results this step reads. A step without any is a source. */
+  reads: readonly string[];
+  run(inputs: I): O | Promise<O>;
+  /** Looks only at the inputs and the result of this step, never at the truth. */
+  check?(inputs: I, output: O): Verdict | Promise<Verdict>;
+  /** The result leaves the company, for example an email. */
+  external?: boolean;
+  /** A person did this. People are not replayed. */
+  human?: boolean;
+}
+
+export interface Read {
+  step: string;
+  seq: number;
+  /** Hash of the result that was read. */
+  out: string;
+}
+
+interface Chained {
+  seq: number;
+  /** Hash of the entry before, '0' for the first one. */
+  prev: string;
+  hash: string;
+}
+
+export interface StepEntry extends Chained {
+  type: 'step';
+  step: string;
+  agent: string;
+  branch: string;
+  reads: Read[];
+  /** Hash of the result. The content is stored once under this hash. */
+  out: string;
+  external: boolean;
+  note?: string;
+}
+
+export interface RewindEntry extends Chained {
+  type: 'rewind';
+  step: string;
+  from: string;
+  branch: string;
+  affected: string[];
+}
+
+export type LogEntry = StepEntry | RewindEntry;
+
+/** An entry before it has its place in the chain. */
+export type NewEntry = Omit<StepEntry, keyof Chained> | Omit<RewindEntry, keyof Chained>;
+
+export interface Finding {
+  step: string;
+  why: string;
+  field?: string;
+}
+
+export interface FindResult {
+  /** Everything the wrong result builds on, itself included, in the order it ran. */
+  suspects: string[];
+  /** Did its job. */
+  cleared: Finding[];
+  wrong: Finding[];
+  /** Wrong steps with no other wrong step before them: the cause. */
+  first: Finding[];
+  /** Could not be checked. Never counted as cleared. */
+  unsure: Finding[];
+}
+
+export interface RewindResult {
+  branch: string;
+  /** The rewound step and everything built on it. */
+  affected: string[];
+  untouched: string[];
+  /** Affected steps whose result has already left the company. */
+  alreadySent: string[];
+}
+
+export interface RerunOptions {
+  by?: string;
+  from?: string;
+  /** Asked for every step that leaves the company. Without a yes it is held. */
+  approve?: (step: string) => boolean;
+}
+
+export interface RerunResult {
+  ran: string[];
+  reused: string[];
+  held: string[];
+}
