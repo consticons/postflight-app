@@ -34,6 +34,10 @@ const given = <Id extends keyof Results>(id: Id, agent: string, value: Results[I
 const DAY = 24 * 60 * 60 * 1000;
 const daysBetween = (from: string, to: string): number => (Date.parse(to) - Date.parse(from)) / DAY;
 
+/** The day from which a rule counts. Without a known one no days have passed. */
+const startDay = ({ countFrom }: Rule, i: Pick<Results, 'message' | 'order' | 'parcel'>): string =>
+  countFrom === 'delivery' ? i.parcel.delivered : countFrom === 'order' ? i.order.date : i.message.date;
+
 const readRequest = (text: string): Results['request'] => {
   const item = text.match(/return my ([^.]+)\./)?.[1];
   if (!item) throw new Error('no return in this message');
@@ -74,7 +78,7 @@ export const steps = ({ mistake = true }: { mistake?: boolean } = {}): StepDef[]
   job('restock', 'Stock agent', ['request'], i => ({ item: i.request.item, pieces: i.request.unused ? 1 : 0 })),
   job('rule', 'Policy agent', ['policy'], ruleFix, { run: mistake ? ruleWrong : ruleFix }),
   job('period', 'Date agent', ['message', 'rule', 'order', 'parcel'], i => ({
-    daysPassed: daysBetween(i.rule.countFrom === 'delivery' ? i.parcel.delivered : i.order.date, i.message.date),
+    daysPassed: daysBetween(startDay(i.rule, i), i.message.date),
   })),
   job('decision', 'Returns agent', ['request', 'rule', 'period'], i => ({
     refund: !i.request.unused ? 'nothing' : i.period.daysPassed <= i.rule.days ? 'money' : i.rule.afterThat,
@@ -88,12 +92,13 @@ export const steps = ({ mistake = true }: { mistake?: boolean } = {}): StepDef[]
   job('payout', 'Payment agent', ['settlement'],
     i => ({ method: i.settlement.method, amount: i.settlement.amount }), { external: true }),
   job('reply', 'Mail agent', ['settlement'], i => ({ text: replyText(i.settlement) }), { external: true }),
-  job('books', 'Finance agent', ['settlement'], ({ settlement: { method, amount } }) => (method === 'voucher'
-    ? { moneyOut: 0, vouchers: amount } : { moneyOut: amount, vouchers: 0 })),
+  job('books', 'Finance agent', ['settlement'], ({ settlement: { method, amount } }) => ({
+    moneyOut: ['voucher', 'nothing', 'review'].includes(method) ? 0 : amount, vouchers: method === 'voucher' ? amount : 0,
+  })),
 ];
 
-export const supportCompany = (): Company => ({
-  steps: steps(),
+export const supportCompany = (options?: { mistake?: boolean }): Company => ({
+  steps: steps(options),
   complaint: {
     step: 'reply',
     from: 'The customer',

@@ -31,3 +31,9 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **What you approve is what is sent.** A held step shows a draft, and exactly this content is recorded. In the demo nothing is really sent, and the app says so.
 - **Buttons in the panel do not react for 0.6 seconds after it changes,** so that a double click cannot confirm the next step unread. Change `SETTLE` in `src/app/screens/company.ts`.
 - **"Everything is right again"** appears only after every step was checked once more and nothing waits.
+
+## Task 7, second company (22 December 2026)
+
+- **The case:** a returned desk lamp. The mistake is the day from which 30 days count (order instead of delivery). The number itself is right, so only the policy text shows the mistake. Change `ruleWrong` in `src/companies/support.ts`.
+- **After the deadline the customer gets a voucher, not a refusal.** So something wrong has really left the company, a payout and a reply. After the fix the voucher cannot be taken back, the app says so in the preview.
+- **A refund rule with an unknown starting day counts zero days.** This only happens if a visitor types one. Change `startDay`.

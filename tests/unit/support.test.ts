@@ -21,6 +21,84 @@ const wrongValues = (value: Json): Json[] => {
   return ['', 'something else'];
 };
 
+/** Runs the clean company with other sources. Returns what every step wrote. */
+const withSources = async (sources: Record<string, Fields>) => {
+  const flight = await runCompany(steps({ mistake: false }).map((step): StepDef =>
+    (sources[step.id] ? { ...step, run: async inputs => ({ ...(await step.run(inputs) as Fields), ...sources[step.id] }) } : step)));
+  return (id: string) => flight.output(id);
+};
+
+/** Written out by hand from the policy, so that a wrong rule cannot agree with itself. */
+const EVERY_RUN = {
+  rating: { happy: true },
+  request: { item: 'desk lamp', unused: true },
+  restock: { item: 'desk lamp', pieces: 1 },
+  amount: { amount: 60 },
+  clearance: { allowed: true },
+};
+const EXPECTED: [string, boolean, Record<string, Json>][] = [
+  ['with the mistake', true, {
+    ...EVERY_RUN,
+    rule: { days: 30, countFrom: 'order', afterThat: 'voucher' }, period: { daysPassed: 35 }, decision: { refund: 'voucher' },
+    settlement: { method: 'voucher', amount: 60 }, payout: { method: 'voucher', amount: 60 },
+    reply: { text: 'We send you a voucher for 60 euros.' }, books: { moneyOut: 0, vouchers: 60 },
+  }],
+  ['without the mistake', false, {
+    ...EVERY_RUN,
+    rule: { days: 30, countFrom: 'delivery', afterThat: 'voucher' }, period: { daysPassed: 26 }, decision: { refund: 'money' },
+    settlement: { method: 'card', amount: 60 }, payout: { method: 'card', amount: 60 },
+    reply: { text: 'We pay 60 euros back to your card.' }, books: { moneyOut: 60, vouchers: 0 },
+  }],
+];
+for (const [name, mistake, expected] of EXPECTED) {
+  test(`every step ${name} writes what it should`, async () => {
+    const flight = await runCompany(supportCompany({ mistake }).steps);
+    assert.deepEqual(Object.fromEntries(checkable.map(({ id }) => [id, flight.output(id)])), expected);
+  });
+}
+
+test('the rules hold for other customers and policies', async () => {
+  const refund = async (sources: Record<string, Fields>) => (await withSources(sources))('decision');
+  assert.deepEqual(await refund({ parcel: { delivered: '2026-03-06' } }), { refund: 'money' }, 'day 30 still counts');
+  assert.deepEqual(await refund({ parcel: { delivered: '2026-03-05' } }), { refund: 'voucher' }, 'day 31 is too late');
+
+  const strict = await withSources({ policy: { text: 'Within 14 days of order you get your money back, after that a coupon.' } });
+  assert.deepEqual(strict('rule'), { days: 14, countFrom: 'order', afterThat: 'coupon' });
+  assert.deepEqual([strict('period'), strict('decision')], [{ daysPassed: 35 }, { refund: 'coupon' }]);
+
+  const short = await withSources({ policy: { text: 'Within 7 days of delivery you get your money back, after that a voucher.' }, order: { price: 80 } });
+  assert.deepEqual(['rule', 'decision', 'payout', 'reply'].map(short), [
+    { days: 7, countFrom: 'delivery', afterThat: 'voucher' }, { refund: 'voucher' }, { method: 'voucher', amount: 80 },
+    { text: 'We send you a voucher for 80 euros.' },
+  ]);
+  const cheap = await withSources({ order: { price: 80 } });
+  assert.deepEqual(['payout', 'reply'].map(cheap), [{ method: 'card', amount: 80 }, { text: 'We pay 80 euros back to your card.' }]);
+  assert.deepEqual((await withSources({ limits: { perCase: 50 } }))('clearance'), { allowed: false });
+  assert.deepEqual((await withSources({ rule: { countFrom: 'somewhere' } }))('period'), { daysPassed: 0 }, 'an unknown day counts nothing');
+
+  const used = await withSources({ message: { text: 'I want to return my red chair. I used it once.' } });
+  assert.deepEqual(['request', 'restock', 'decision', 'amount', 'settlement', 'reply', 'books'].map(used), [
+    { item: 'red chair', unused: false }, { item: 'red chair', pieces: 0 }, { refund: 'nothing' }, { amount: 0 },
+    { method: 'nothing', amount: 0 }, { text: 'We cannot give a refund for this item.' }, { moneyOut: 0, vouchers: 0 },
+  ]);
+
+  assert.deepEqual((await withSources({ order: { price: 200 } }))('clearance'), { allowed: true });
+  const expensive = await withSources({ order: { price: 201 } });
+  assert.deepEqual(['clearance', 'settlement', 'reply', 'books'].map(expensive), [
+    { allowed: false }, { method: 'review', amount: 0 }, { text: 'A colleague will look at your case.' }, { moneyOut: 0, vouchers: 0 },
+  ]);
+
+  assert.deepEqual((await withSources({ order: { paidBy: 'bank account' } }))('reply'), { text: 'We pay 60 euros back to your bank account.' });
+  assert.deepEqual((await withSources({ survey: { stars: 3 } }))('rating'), { happy: false });
+});
+
+test('books never record money for a case without a payment', () => {
+  const books = steps().find(step => step.id === 'books')!;
+  for (const method of ['nothing', 'review']) {
+    assert.deepEqual(books.run({ settlement: { method, amount: 60 } }), { moneyOut: 0, vouchers: 0 });
+  }
+});
+
 test('the support case gives its expected values', async () => {
   const flight = await runCompany(steps());
   assert.equal(flight.log.length, 18);
@@ -36,6 +114,7 @@ test('the support case gives its expected values', async () => {
     step: 'rule', field: 'countFrom', expected: 'delivery', found: 'order', why: 'countFrom: expected delivery, found order',
   }]);
   assert.deepEqual(flight.places('rule', 'countFrom'), [{ step: 'policy', field: 'text' }]);
+  assert.ok(flight.places('period', 'daysPassed').some(({ step, field }) => step === 'rule' && field === 'countFrom'));
 
   assert.deepEqual(flight.plan('rule'), {
     affected: ['rule', 'period', 'decision', 'amount', 'clearance', 'settlement', 'payout', 'reply', 'books'],
