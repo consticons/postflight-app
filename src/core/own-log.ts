@@ -14,7 +14,7 @@ export interface Break { line: number; missing: boolean; why: string }
 export interface OwnLog {
   /**
    * The steps of the file. A step that ran more than once has a number from the second time on: `quote (2)`.
-   * `out` names the entry here, not the content, because a text and a record can share a hash.
+   * `out` names the entry here, not the content, because the hashes in the file may be missing or wrong.
    */
   steps: StepEntry[];
   rewinds: number;
@@ -35,6 +35,7 @@ export const logText = ({ log, blobs }: Postflight): string =>
 
 type Fields = Record<string, unknown>;
 interface Line { line: number; fields: Fields; entry: LogEntry; result: Json }
+type Chained = Pick<Line, 'line' | 'fields' | 'entry'>;
 
 const isRecord = (value: unknown): value is Fields => value !== null && typeof value === 'object' && !Array.isArray(value);
 const short = (text: string): string => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
@@ -89,7 +90,7 @@ function parse(text: string): Line[] {
 }
 
 /** Compares every hash in the file with what is really there. A hash that does not fit says more than a missing one. */
-async function findBreak(lines: Line[], outs: ReadonlyMap<number, string>): Promise<Break | undefined> {
+async function findBreak(lines: Chained[], outs: ReadonlyMap<number, string>): Promise<Break | undefined> {
   const differs = (written: unknown, real: string | undefined) => typeof written === 'string' && written !== real;
   /** What the next entry has to name as the one before it. Nothing if that cannot be known. */
   let link: string | undefined = '0', gap: Break | undefined;
@@ -108,6 +109,15 @@ async function findBreak(lines: Line[], outs: ReadonlyMap<number, string>): Prom
     link = typeof hash === 'string' ? hash : whole ? real : undefined;
   }
   return gap;
+}
+
+/** The first entry of a run that is not what was recorded, `line` counted from 1. Nothing if every hash fits. */
+export async function checkLog({ log, blobs }: Postflight): Promise<Break | undefined> {
+  const outs = new Map<number, string>();
+  for (const entry of log) {
+    if (entry.type !== 'rewind' && blobs.has(entry.out)) outs.set(entry.seq, await sha(blobs.get(entry.out)));
+  }
+  return findBreak(log.map((entry, i) => ({ line: i + 1, fields: { ...entry }, entry })), outs);
 }
 
 /** JavaScript rounds very large whole numbers. A rounded result would be shown as if it were the real one. */

@@ -1,7 +1,7 @@
 import type { Company, Fix } from '../companies/company.ts';
-import { canonical } from '../core/index.ts';
+import { canonical, checkLog, fixed, Postflight } from '../core/index.ts';
 import type {
-  Check, FindResult, Finding, Json, Postflight, RerunOptions, RerunResult, RewindPlan, StepEntry, StopEntry,
+  Break, Check, FindResult, Finding, Json, RerunOptions, RerunResult, RewindPlan, Snapshot, StepDef, StepEntry, StopEntry,
 } from '../core/index.ts';
 import { runCompany, stepEntries } from './run.ts';
 import { fieldName, fieldsOf, listed, quoted } from './text.ts';
@@ -21,6 +21,16 @@ export interface Mistake { step: string; result: Json }
 /** The two ways to fix a step: the agent gets another instruction, or a check stops its next wrong result. */
 export type Way = 'instruction' | 'check';
 
+/** What a saved visit keeps as it is. The rest is a map or comes from the log. */
+const KEPT = [
+  'phase', 'branch', 'open', 'reading', 'complaint', 'suspects', 'found', 'proposal', 'plan', 'again', 'mistake', 'fixes',
+] as const;
+/** Raise it when the shape below or the rules of a company change. Older visits then start from the beginning. */
+const VERSION = 1;
+type Saved = Pick<Story, typeof KEPT[number]> & {
+  version: number; flight: Snapshot; checks: [string, Check][]; drafts: [string, Json][]; intact?: [string, Json][];
+};
+
 /** Time after each step, so that people can follow. The work itself takes no noticeable time. */
 const PAUSE = { run: 160, search: 420, rerun: 260 };
 
@@ -38,6 +48,8 @@ export class Story {
   shown = 0;
   /** The step whose card is open. */
   open: string | undefined;
+  /** The log is open, in front of everything else. */
+  reading = false;
   /** The result somebody complained about. */
   complaint: string | undefined;
   suspects: string[] = [];
@@ -53,6 +65,8 @@ export class Story {
   drafts = new Map<string, Json>();
   /** The mistake the visitor built in. Only the screen reads it. The search is never told. */
   mistake: Mistake | undefined;
+  /** Every fix so far, in order. */
+  fixes: { step: string; way: Way }[] = [];
   busy = false;
   error = '';
 
@@ -60,7 +74,7 @@ export class Story {
   /** The visitor breaks a step of a company without a mistake. Otherwise the company brings its own mistake. */
   readonly own: boolean;
   /** The results before the visitor broke a step. */
-  private intact: Postflight | undefined;
+  private intact: ReadonlyMap<string, Json> | undefined;
   private readonly changed: () => void;
   private readonly signal: AbortSignal;
   private readonly pause: (ms: number) => Promise<void>;
@@ -93,8 +107,8 @@ export class Story {
   breakStep(step: string, result: Json): Promise<void> {
     if (!this.canBreak(step) || canonical(result) === canonical(this.output(step))) return Promise.resolve();
     return this.act('running', async () => {
-      const flight = await runCompany(this.company.steps.map(def => (def.id === step ? { ...def, run: () => result } : def)));
-      this.intact = this.flight;
+      const flight = await runCompany(this.stepsWith({ step, result }));
+      this.intact = new Map(this.entries.map(entry => [entry.step, this.output(entry.step)!]));
       this.mistake = { step, result };
       this.open = undefined;
       await this.play(flight);
@@ -109,8 +123,22 @@ export class Story {
     if (!this.canOpen) return;
     if (step && this.output(step) === undefined) return;
     this.open = step === this.cause?.step && this.phase === 'found' ? undefined : step;
+    this.reading = false;
     this.changed();
   }
+
+  /** Can the visitor open the log right now? */
+  get canRead(): boolean { return !this.busy && !!this.flight; }
+
+  /** Opens the log or closes it. Everything else stays as it was. */
+  read(on: boolean): void {
+    if (!this.canRead) return;
+    this.reading = on;
+    this.changed();
+  }
+
+  /** "Check that nothing was changed." The first entry that is not what was recorded, or nothing. */
+  inspect(): Promise<Break | undefined> { return checkLog(this.core); }
 
   /** "This looks wrong." */
   search(step: string): Promise<void> {
@@ -175,8 +203,9 @@ export class Story {
       this.again = { ran: [], reused: [], held: [] };
       this.drafts = new Map();
       await this.beat(PAUSE.rerun);
-      const { run } = this.fix!;
-      await this.core.rerun(this.cause!.step, this.branch, way === 'check' ? { retry: run } : { run }, this.options());
+      const { step } = this.cause!, change = this.change(step, way);
+      this.fixes.push({ step, way });
+      await this.core.rerun(step, this.branch, change, this.options());
       await this.finish();
     });
   }
@@ -202,14 +231,14 @@ export class Story {
 
   /** The first wrong step. */
   get cause(): Finding | undefined { return this.found?.first[0]; }
-  get fix(): Fix | undefined {
-    const { cause, company, mistake } = this;
-    if (!cause) return undefined;
-    if (mistake?.step !== cause.step) return company.fixes[cause.step];
+  get fix(): Fix | undefined { return this.cause && this.fixFor(this.cause.step); }
+  private fixFor(step: string): Fix | undefined {
+    const { company, mistake } = this;
+    if (mistake?.step !== step) return company.fixes[step];
     // The company itself has no mistake, so its own way to run the step is the right one.
-    const now = company.instructions[cause.step], def = company.steps.find(({ id }) => id === cause.step);
+    const now = company.instructions[step], def = company.steps.find(({ id }) => id === step);
     if (!now || !def) return undefined;
-    const right = new Map(fieldsOf(this.intact?.output(cause.step)));
+    const right = new Map(fieldsOf(this.intact?.get(step)));
     const typed = fieldsOf(mistake.result).filter(([key, value]) => right.get(key) !== value);
     const was = `Whatever you read, write ${listed(typed.map(([key, value]) => `${fieldName(key)} ${quoted(value)}`.trim()))}`;
     return { was: /[.!?]”$/.test(was) ? was : `${was}.`, now, run: def.run };
@@ -238,7 +267,7 @@ export class Story {
     const { intact, mistake } = this;
     if (!intact || !mistake) return [];
     return this.entries.map(entry => entry.step)
-      .filter(step => step !== mistake.step && canonical(this.output(step)) !== canonical(intact.output(step)));
+      .filter(step => step !== mistake.step && canonical(this.output(step)) !== canonical(intact.get(step)));
   }
   output(step: string): Json | undefined { return this.flight?.output(step, this.branch); }
   /** What the step had written before the last rewind. */
@@ -292,7 +321,56 @@ export class Story {
     return { mark: 'unsure', label: 'not sure' };
   }
 
+  /* ---------- Save and go on later ---------- */
+
+  /** The visit as text. Nothing while something runs: an action is kept as a whole or not at all. */
+  save(): string | undefined {
+    if (this.busy || !this.flight) return undefined;
+    const kept = Object.fromEntries(KEPT.map(key => [key, this[key]])) as Pick<Story, typeof KEPT[number]>;
+    const saved: Saved = {
+      version: VERSION, ...kept, flight: this.flight.snapshot(), checks: [...this.checks], drafts: [...this.drafts],
+      ...(this.intact ? { intact: [...this.intact] } : {}),
+    };
+    return JSON.stringify(saved);
+  }
+
+  /**
+   * Goes on where a saved visit ended. Throws if the text does not fit this company, and must not be used after that.
+   * If somebody changed the saved log, the visit still opens and says so.
+   */
+  async restore(text: string): Promise<void> {
+    const { version, flight, checks, drafts, intact, ...kept } = JSON.parse(text) as Saved;
+    if (version !== VERSION) throw new Error(`saved by version ${version}`);
+    for (const key of KEPT) if (key in kept) Object.assign(this, { [key]: kept[key] });
+    this.checks = new Map(checks);
+    this.drafts = new Map(drafts);
+    this.intact = intact && new Map(intact);
+
+    const ways = new Map(this.stepsWith(this.mistake).map(def => [def.id, [def]]));
+    for (const { step, way } of this.fixes) {
+      const all = ways.get(step)!;
+      all.push(fixed(all.at(-1)!, this.change(step, way)));
+    }
+    this.flight = Postflight.restore(flight, ways);
+    this.entries = stepEntries(this.flight).filter(entry => entry.branch === 'main');
+    this.shown = this.entries.length;
+    if (this.entries.map(entry => entry.step).join() !== this.company.steps.map(def => def.id).join()) throw new Error('other steps');
+    if (await this.inspect()) this.error = 'Somebody changed the saved log. Open the log and check it to see where.';
+  }
+
   /* ---------- Inside ---------- */
+
+  /** The steps of the company, one of them with the mistake of the visitor. */
+  private stepsWith(mistake: Mistake | undefined): StepDef[] {
+    return this.company.steps.map(def => (def.id === mistake?.step ? { ...def, run: () => mistake.result } : def));
+  }
+
+  /** What a fix changes in a step. */
+  private change(step: string, way: Way) {
+    const fix = this.fixFor(step);
+    if (!fix) throw new Error(`no fix for ${step}`);
+    return way === 'check' ? { retry: fix.run } : { run: fix.run };
+  }
 
   private get core(): Postflight {
     if (!this.flight) throw new Error('nothing has run yet');

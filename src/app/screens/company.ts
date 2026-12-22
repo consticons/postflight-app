@@ -2,7 +2,9 @@ import { orderCompany } from '../../companies/order.ts';
 import { el } from '../dom.ts';
 import { wayBack } from '../netlayout.ts';
 import { netMap, small } from '../netmap.ts';
+import { keep } from '../keep.ts';
 import { againPanel } from '../panels/again.ts';
+import { logPanel } from '../panels/log.ts';
 import type { DrawPanel } from '../panels/panel.ts';
 import { fixPanel, previewPanel } from '../panels/rewind.ts';
 import { foundPanel, searchPanel } from '../panels/search.ts';
@@ -18,6 +20,7 @@ const PANELS: Record<Phase, DrawPanel> = {
 };
 
 const title = (story: Story): string => {
+  if (story.reading) return 'The log.';
   switch (story.phase) {
     case 'searching': return 'So it walks back.';
     case 'found': return story.cause ? 'The first wrong step.' : 'Nothing wrong here.';
@@ -45,6 +48,7 @@ const near = (story: Story): string | undefined => story.open
 /** The number beside the title. It always comes from the core. */
 const figure = (story: Story): [number, string] => {
   const { ran, reused } = story.again, all = story.company.steps.length;
+  if (story.reading) return [story.flight!.log.length, 'entries'];
   switch (story.phase) {
     case 'searching': return [story.possible, story.possible === 1 ? 'possible cause' : 'possible causes'];
     case 'found': { const n = story.found!.first.length; return [n, n === 1 ? 'cause' : 'causes']; }
@@ -59,13 +63,15 @@ const figure = (story: Story): [number, string] => {
  * Run the company, find the first wrong step, rewind, fix, run again. The net stays, the panel beside it changes.
  * With `own` the visitor breaks a step first, without it the company brings its own mistake.
  */
-export const companyScreen = (own: boolean): Screen => (root, leaving) => {
+export const companyScreen = (own: boolean): Screen => async (root, leaving) => {
   const heading = el('h1'), status = el('p', { class: 'count', role: 'status' });
   const start = el('button', { class: 'btn', type: 'button' });
+  const log = el('button', { class: 'btn quiet log', type: 'button' }, 'Log'), honest = el('p', { class: 'honest wrap' }, HONEST);
   const body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
   const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
   let story: Story, visit: AbortController, shown = '', settled = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const saved = keep(own ? 'break' : 'run', () => { honest.textContent = `${HONEST} This browser cannot save, so a reload starts from the beginning.`; });
 
   const company = orderCompany({ mistake: !own }), map = netMap({
     departments: company.departments, empty: 'Nothing has run yet.', crowded: 'This company is too large for the map. All steps are in the list.',
@@ -102,21 +108,25 @@ export const companyScreen = (own: boolean): Screen => (root, leaving) => {
   }, true);
 
   const render = () => {
-    const [number, unit] = figure(story), page = `${story.phase} ${story.open ?? ''}`;
+    const [number, unit] = figure(story), page = `${story.phase} ${story.open ?? ''} ${story.reading}`;
     heading.textContent = title(story);
-    heading.classList.toggle('right', story.allRight);
-    status.replaceChildren(el('b', { class: story.phase === 'found' && story.cause ? 'wrong' : '' }, String(number)), ` ${unit}`);
+    heading.classList.toggle('right', story.allRight && !story.reading);
+    status.replaceChildren(el('b', { class: story.phase === 'found' && story.cause && !story.reading ? 'wrong' : '' }, String(number)), ` ${unit}`);
 
     start.className = story.phase === 'ready' || story.phase === 'running' ? 'btn' : 'btn quiet';
     start.textContent = story.phase === 'ready' ? 'Run the company' : story.phase === 'running' ? 'Running' : 'Start over';
     start.toggleAttribute('aria-disabled', story.phase === 'running');
+    log.hidden = story.phase === 'ready' || story.phase === 'running';
+    log.toggleAttribute('aria-disabled', !story.canRead);
+    log.setAttribute('aria-pressed', String(story.reading));
+    screen.classList.toggle('reading', story.reading);
 
     map.update(story.entries, {
       looks: story.looks(), shown: story.shown, open: story.open, focus: near(story), pick: story.canOpen,
       way: story.phase === 'found' && story.cause ? wayBack(story.entries, story.complaint!, story.cause.step) : [],
     });
 
-    const panel = (story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
+    const panel = (story.reading ? logPanel : story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
     const top = body.scrollTop;
     body.replaceChildren(...(story.error ? [el('p', { class: 'error', role: 'alert' }, story.error)] : []), ...panel.body);
     actions.replaceChildren(...panel.actions ?? []);
@@ -128,23 +138,48 @@ export const companyScreen = (own: boolean): Screen => (root, leaving) => {
     if (page !== shown) wait();
     else settle();
     shown = page;
+    const text = story.save();
+    if (text) saved.save(text);
   };
 
-  const begin = () => {
+  const fresh = () => {
     visit?.abort();
     visit = new AbortController();
     story = new Story(company, render, AbortSignal.any([leaving, visit.signal]), undefined, own);
+  };
+  const begin = () => {
+    fresh();
     render();
     map.prepare(company.steps.map(({ id, agent, reads }) => ({ step: id, agent, reads: reads.map(step => ({ step })) })));
   };
 
   start.addEventListener('click', () => {
     if (story.phase === 'ready') void story.run();
-    else if (story.phase !== 'running') begin();
+    else if (story.phase !== 'running') {
+      saved.clear();
+      begin();
+    }
   });
-  root.append(el('section', { class: 'company' },
-    el('div', { class: 'bar wrap' }, heading, status, start),
+  log.addEventListener('click', () => story.read(!story.reading));
+  const screen = el('section', { class: 'company' },
+    el('div', { class: 'bar wrap' }, heading, status, log, start),
     el('div', { class: 'stage' }, map.element, side),
-    el('p', { class: 'honest wrap' }, HONEST)));
-  begin();
+    honest);
+
+  const text = await saved.load();
+  if (leaving.aborted) return;
+  root.append(screen);
+  if (!text) return begin();
+  try {
+    fresh();
+    await story!.restore(text);
+    if (leaving.aborted) return;
+    render();
+  } catch {
+    if (leaving.aborted) return;
+    saved.clear();
+    begin();
+    story!.error = 'The last run could not be opened again, so this is a new one.';
+    render();
+  }
 };

@@ -27,6 +27,7 @@ test('from the first screen to a finished run, without an account', async ({ pag
   await page.screenshot({ path: info.outputPath('run.png') });
 
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your company');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Break any step.');
+  await expect(page.getByRole('status')).toHaveText('19 of 19 steps');
   expect(problems).toEqual([]);
 });
