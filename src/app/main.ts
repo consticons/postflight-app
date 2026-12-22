@@ -3,6 +3,7 @@ import '@fontsource/barlow/latin-500.css';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow-condensed/latin-600.css';
 import './styles.css';
+import './story.css';
 import { startRouter } from './router.ts';
 import { companyScreen } from './screens/company.ts';
 import { startScreen } from './screens/start.ts';

@@ -10,6 +10,15 @@ export interface Verdict {
   /** The first field that does not match. */
   field?: string;
   why?: string;
+  /** What this field should be, and what it is. */
+  expected?: Json;
+  found?: Json;
+}
+
+/** One field in the result of a step. */
+export interface Place {
+  step: string;
+  field: string;
 }
 
 /**
@@ -24,6 +33,8 @@ export interface StepDef<I = Inputs, O = Json> {
   run(inputs: I): O | Promise<O>;
   /** Looks only at the inputs and the result of this step, never at the truth. */
   check?(inputs: I, output: O): Verdict | Promise<Verdict>;
+  /** Which fields of the inputs decide this field of the result. Shows people where to look. */
+  places?(inputs: I, field: string): Place[];
   /** The result leaves the company, for example an email. */
   external?: boolean;
   /** A person did this. People are not replayed. */
@@ -73,6 +84,13 @@ export interface Finding {
   step: string;
   why: string;
   field?: string;
+  expected?: Json;
+  found?: Json;
+}
+
+/** One step checked against its own inputs. */
+export interface Check extends Finding {
+  result: 'cleared' | 'wrong' | 'unsure';
 }
 
 export interface FindResult {
@@ -87,8 +105,8 @@ export interface FindResult {
   unsure: Finding[];
 }
 
-export interface RewindResult {
-  branch: string;
+/** What a rewind would do. Nothing is written for it. */
+export interface RewindPlan {
   /** The rewound step and everything built on it. */
   affected: string[];
   untouched: string[];
@@ -96,11 +114,17 @@ export interface RewindResult {
   alreadySent: string[];
 }
 
+export interface RewindResult extends RewindPlan {
+  branch: string;
+}
+
 export interface RerunOptions {
   by?: string;
   from?: string;
   /** Asked for every step that leaves the company. Without a yes it is held. */
   approve?: (step: string) => boolean;
+  /** Hears about every step as soon as it is decided. The next one waits for it. */
+  onStep?: (step: string, what: keyof RerunResult) => void | Promise<void>;
 }
 
 export interface RerunResult {

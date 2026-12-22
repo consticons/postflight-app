@@ -1,6 +1,7 @@
 import { sha } from './hash.ts';
 import type {
-  Finding, FindResult, Inputs, Json, LogEntry, NewEntry, RerunOptions, RerunResult, RewindResult, StepDef, StepEntry,
+  Check, Finding, FindResult, Inputs, Json, LogEntry, NewEntry, Place, RerunOptions, RerunResult, RewindPlan, RewindResult,
+  StepDef, StepEntry,
 } from './types.ts';
 
 /** Step id -> the log entry that currently counts on a branch. */
@@ -40,12 +41,7 @@ export class Postflight {
   }
 
   private async execute(def: StepDef, branch: string, run: StepDef['run'], note?: string): Promise<StepEntry> {
-    const head = this.head(branch);
-    const reads = def.reads.map(id => {
-      const entry = head.get(id);
-      if (!entry) throw new Error(`${def.id} reads ${id}, which has no result on ${branch}`);
-      return { step: id, seq: entry.seq, out: entry.out };
-    });
+    const reads = this.reads(def, branch);
     // A copy, so that a step cannot change what another step wrote.
     const inputs = structuredClone(this.inputsOf({ reads }));
     const out = await this.put(await run(inputs));
@@ -53,8 +49,18 @@ export class Postflight {
       type: 'step' as const, step: def.id, agent: def.agent, branch, reads, out, external: !!def.external,
       ...(note ? { note } : {}),
     });
-    head.set(def.id, entry);
+    this.head(branch).set(def.id, entry);
     return entry;
+  }
+
+  /** The results a step has in front of it on a branch. */
+  private reads(def: StepDef, branch: string): StepEntry['reads'] {
+    const head = this.head(branch);
+    return def.reads.map(id => {
+      const entry = head.get(id);
+      if (!entry) throw new Error(`${def.id} reads ${id}, which has no result on ${branch}`);
+      return { step: id, seq: entry.seq, out: entry.out };
+    });
   }
 
   output(id: string, branch = 'main'): Json | undefined {
@@ -103,71 +109,114 @@ export class Postflight {
 
   /* ---------- 3. Find: check every step against its own inputs, not against the truth ---------- */
 
-  async find(id: string, branch = 'main'): Promise<FindResult> {
-    const suspects = this.ordered([...this.ancestors(id, branch), id], branch);
-    const wrong: Finding[] = [], cleared: Finding[] = [], unsure: Finding[] = [];
-    for (const step of suspects) {
-      const entry = this.entry(step, branch), def = this.defs.get(step);
-      if (!def?.check) {
-        unsure.push({ step, why: 'no check for this step' });
-        continue;
-      }
-      const verdict = await def.check(this.inputsOf(entry), this.blobs.get(entry.out) as Json);
-      const list = verdict.ok === true ? cleared : verdict.ok === false ? wrong : unsure;
-      list.push({ step, why: verdict.why ?? '', ...(verdict.field === undefined ? {} : { field: verdict.field }) });
+  /** Everything a result builds on, itself included, in the order it ran. */
+  suspects(id: string, branch = 'main'): string[] {
+    return this.ordered([...this.ancestors(id, branch), id], branch);
+  }
+
+  /** Checks one step. Without a check, or without a clear answer, the result is "unsure". */
+  async check(step: string, branch = 'main'): Promise<Check> {
+    const entry = this.entry(step, branch), def = this.defs.get(step);
+    if (!def?.check) return { step, result: 'unsure', why: 'no check for this step' };
+    const { ok, why = '', ...where } = await def.check(this.inputsOf(entry), this.blobs.get(entry.out) as Json);
+    return { step, result: ok === true ? 'cleared' : ok === false ? 'wrong' : 'unsure', why, ...where };
+  }
+
+  /** Walks back from the wrong result. `onCheck` hears about every check, and the next one waits for it. */
+  async find(id: string, branch = 'main', onCheck?: (check: Check) => void | Promise<void>): Promise<FindResult> {
+    const suspects = this.suspects(id, branch);
+    const found: Record<Check['result'], Finding[]> = { wrong: [], cleared: [], unsure: [] };
+    for (const step of [...suspects].reverse()) {
+      const check = await this.check(step, branch), { result, ...finding } = check;
+      found[result].unshift(finding);
+      await onCheck?.(check);
     }
     // A wrong step with another wrong step before it is not the first one.
-    const bad = new Set(wrong.map(w => w.step));
-    const first = wrong.filter(w => ![...this.ancestors(w.step, branch)].some(a => bad.has(a)));
-    return { suspects, cleared, wrong, first, unsure };
+    const bad = new Set(found.wrong.map(w => w.step));
+    const first = found.wrong.filter(w => ![...this.ancestors(w.step, branch)].some(a => bad.has(a)));
+    return { suspects, ...found, first };
+  }
+
+  /** The fields a step had in front of it that decide one field of its result. */
+  places(step: string, field: string, branch = 'main'): Place[] {
+    return this.defs.get(step)?.places?.(this.inputsOf(this.entry(step, branch)), field) ?? [];
   }
 
   /* ---------- 4. Rewind: a new branch without the wrong step and everything built on it ---------- */
 
+  /** What a rewind would do, without doing it. */
+  plan(id: string, branch = 'main'): RewindPlan {
+    const head = this.head(branch), affected = this.ordered([id, ...this.descendants(id, branch)], branch);
+    return {
+      affected, untouched: [...head.keys()].filter(step => !affected.includes(step)),
+      alreadySent: affected.filter(step => head.get(step)?.external),
+    };
+  }
+
   async rewind(id: string, name: string, branch = 'main'): Promise<RewindResult> {
     if (this.branches.has(name)) throw new Error(`branch ${name} exists`);
-    const old = this.head(branch);
     this.entry(id, branch); // before anything is written
-    const affected = this.ordered([id, ...this.descendants(id, branch)], branch);
-    const head: Head = new Map(old);
-    affected.forEach(step => head.delete(step));
+    const plan = this.plan(id, branch), head: Head = new Map(this.head(branch));
+    plan.affected.forEach(step => head.delete(step));
     this.branches.set(name, head);
-    await this.append({ type: 'rewind' as const, step: id, from: branch, branch: name, affected });
-    return {
-      branch: name, affected, untouched: [...head.keys()],
-      alreadySent: affected.filter(step => old.get(step)?.external),
-    };
+    await this.append({ type: 'rewind' as const, step: id, from: branch, branch: name, affected: plan.affected });
+    return { branch: name, ...plan };
   }
 
   /* ---------- 5. Run again: only what depends on the fix, and only if its inputs really changed ---------- */
 
-  async rerun(
-    id: string, name: string, fix: StepDef['run'],
-    { by = 'a person', from = 'main', approve = () => false }: RerunOptions = {},
+  /** Runs the fixed step and everything built on it. From now on the step always runs with the fix. */
+  async rerun(id: string, name: string, fix: StepDef['run'], options: RerunOptions = {}): Promise<RerunResult> {
+    const def = this.defs.get(id), { by = 'a person', from = 'main' } = options;
+    if (!def) throw new Error(`no way to run ${id}`);
+    this.defs.set(id, { ...def, run: fix });
+    return this.replay(this.ordered([id, ...this.descendants(id, from)], from), name, options, { [id]: `fixed by ${by}` });
+  }
+
+  /** What a held step would send. Nothing is recorded and nothing leaves. */
+  async draft(step: string, branch: string): Promise<Json> {
+    const def = this.defs.get(step);
+    if (!def) throw new Error(`no way to run ${step}`);
+    return def.run(structuredClone(this.inputsOf({ reads: this.reads(def, branch) })));
+  }
+
+  /** A person said yes to exactly this content. It is recorded, then whatever waited for it runs. */
+  async approve(step: string, name: string, content: Json, options: RerunOptions = {}): Promise<RerunResult> {
+    const def = this.defs.get(step), { by = 'a person', from = 'main', onStep } = options;
+    if (!def) throw new Error(`no way to run ${step}`);
+    if (this.head(name).has(step)) throw new Error(`${step} already has a result on ${name}`);
+    await this.execute(def, name, () => content, `approved by ${by}`);
+    await onStep?.(step, 'ran');
+    const rest = await this.replay(this.ordered(this.head(from).keys(), from), name, options);
+    return { ...rest, ran: [step, ...rest.ran] };
+  }
+
+  /** Goes through `order` and gives every step that has no result on the branch yet its turn. */
+  private async replay(
+    order: string[], name: string, { from = 'main', approve = () => false, onStep }: RerunOptions,
+    fixed: Record<string, string> = {},
   ): Promise<RerunResult> {
-    const head = this.head(name), order = this.ordered([id, ...this.descendants(id, from)], from);
-    const ran: string[] = [], reused: string[] = [], held: string[] = [];
+    const head = this.head(name), result: RerunResult = { ran: [], reused: [], held: [] };
     for (const step of order) {
-      const def = this.defs.get(step), before = this.entry(step, from);
+      if (head.has(step)) continue;
+      const def = this.defs.get(step), before = this.entry(step, from), note = fixed[step];
       if (!def) throw new Error(`no way to run ${step}`);
-      if (def.human && step !== id) continue; // people are not replayed
+      if (def.human && !note) continue; // people are not replayed
+      let what: keyof RerunResult = 'ran';
       if (def.reads.some(read => !head.has(read))) { // something it needs is still on hold
-        held.push(step);
-        continue;
-      }
-      if (step !== id && before.reads.every(read => head.get(read.step)?.out === read.out)) {
+        what = 'held';
+      } else if (!note && before.reads.every(read => head.get(read.step)?.out === read.out)) {
         head.set(step, before);
-        reused.push(step);
-        continue;
+        what = 'reused';
+      } else if (def.external && !approve(step)) { // nothing leaves the company without a yes
+        what = 'held';
+      } else {
+        await this.execute(def, name, def.run, note ?? 'run again');
       }
-      if (def.external && !approve(step)) { // nothing leaves the company without a yes
-        held.push(step);
-        continue;
-      }
-      await this.execute(def, name, step === id ? fix : def.run, step === id ? `fixed by ${by}` : 'run again');
-      ran.push(step);
+      result[what].push(step);
+      await onStep?.(step, what);
     }
-    return { ran, reused, held };
+    return result;
   }
 
   /* ---------- Lookups that fail loudly ---------- */

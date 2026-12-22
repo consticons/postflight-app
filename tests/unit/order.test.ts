@@ -12,7 +12,7 @@ test('the order case gives the numbers in docs/SPEC.md', async () => {
   assert.equal(found.suspects.length, 10);
   assert.equal(found.cleared.length, 9);
   assert.deepEqual(found.first, [{
-    step: 'quote', field: 'pieces', why: '12 box, 10 pieces each: pieces: expected 120, found 12',
+    step: 'quote', field: 'pieces', expected: 120, found: 12, why: '12 box, 10 pieces each: pieces: expected 120, found 12',
   }]);
 
   const back = await flight.rewind('quote', 'fix');
