@@ -2,7 +2,7 @@ import exampleUrl from '../../../kern/example-log.jsonl?url';
 import { type Json, LIMIT, LogError, type OwnLog, readLog } from '../../core/index.ts';
 import '../own-log.css';
 import { el } from '../dom.ts';
-import { drawNet, type Net } from '../net.ts';
+import { netMap, small } from '../netmap.ts';
 import { button, fields, type Panel } from '../panels/panel.ts';
 import type { Screen } from '../router.ts';
 import type { Look } from '../story.ts';
@@ -29,16 +29,6 @@ function content(result: Json | undefined): HTMLElement {
   return box;
 }
 
-/** Long names do not fit into every map. Steps on top of each other or beyond the edge help nobody. */
-function crowded(map: SVGSVGElement): boolean {
-  const at = (rect: Element, name: string) => Number(rect.getAttribute(name));
-  const pills = [...map.querySelectorAll('.pills rect')].map(rect => {
-    const x = at(rect, 'x'), y = at(rect, 'y');
-    return { x, y, right: x + at(rect, 'width'), bottom: y + at(rect, 'height') };
-  });
-  const { x, width } = map.viewBox.baseVal;
-  return pills.some((a, i) => a.x < x || a.right > x + width || pills.slice(i + 1).some(b => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom));
-}
 const names = (steps: string[]): string =>
   steps.slice(0, 5).map(stepName).join(', ') + (steps.length > 5 ? ` and ${steps.length - 5} more` : '');
 
@@ -118,11 +108,14 @@ const look = ({ complaint, suspects }: View, step: string): Look => !complaint ?
   : suspects.includes(step) ? { mark: 'unsure', label: 'not sure' } : { mark: 'out' };
 
 /** The map with the details beside it. */
-function drawLog(log: OwnLog, another: () => void): HTMLElement {
+function drawLog(log: OwnLog, another: () => void, signal: AbortSignal): HTMLElement {
   const heading = el('h1', { tabindex: '-1' }), status = el('p', { class: 'count', role: 'status' });
-  const map = el('div', { class: 'map pick' }), body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
+  const body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
   const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
-  let view: View = { log, suspects: [] }, net: Net | undefined, listTop = 0;
+  let view: View = { log, suspects: [] }, listTop = 0;
+
+  const crowded = `This log is too large for the map. All ${count(log.steps.length, 'step')} are in the list.`;
+  const map = netMap({ empty: crowded, crowded, signal, onPick: step => go({ open: step }) }), drawable = log.steps.length <= MAP_LIMIT ? log.steps : [];
 
   const go: Go = change => {
     const top = body.scrollTop || scrollY, opening = !view.open && !!change.open;
@@ -131,8 +124,7 @@ function drawLog(log: OwnLog, another: () => void): HTMLElement {
     view = { ...view, ...change };
     render();
     side.focus({ preventScroll: true }); // the button that was pressed is gone
-    const narrow = getComputedStyle(map).display === 'none';
-    (narrow ? document.documentElement : body).scrollTop = closing ? listTop : 0;
+    (small.matches ? document.documentElement : body).scrollTop = closing ? listTop : 0;
   };
   const render = () => {
     const { open, complaint, suspects } = view;
@@ -140,19 +132,16 @@ function drawLog(log: OwnLog, another: () => void): HTMLElement {
     const [n, unit] = complaint ? [suspects.length, suspects.length === 1 ? 'possible cause' : 'possible causes']
       : [log.steps.length, log.steps.length === 1 ? 'step' : 'steps'];
     status.replaceChildren(el('b', {}, String(n)), ` ${unit}`);
-    net?.paint(new Map(log.steps.map(({ step }) => [step, look(view, step)])), open ?? complaint);
+    map.update(drawable, { looks: new Map(log.steps.map(({ step }) => [step, look(view, step)])), open: open ?? complaint, focus: open, pick: true });
     const panel = (open ? oneStep : complaint ? causes : allSteps)(view, go);
     body.replaceChildren(...panel.body);
     actions.replaceChildren(...panel.actions ?? []);
   };
 
-  if (log.steps.length <= MAP_LIMIT) net = drawNet(log.steps, step => go({ open: step }));
-  if (net && crowded(net.element)) net = undefined;
-  map.append(net?.element ?? el('p', { class: 'empty' }, `This log is too wide for the map. All ${count(log.steps.length, 'step')} are in the list.`));
   render();
   return el('section', { class: 'company own-log' },
     el('div', { class: 'bar wrap' }, heading, status, button('Load another', another, 'quiet')),
-    el('div', { class: 'stage' }, map, side),
+    el('div', { class: 'stage' }, map.element, side),
     el('p', { class: 'honest wrap' }, PRIVATE));
 }
 
@@ -169,7 +158,7 @@ export const ownLogScreen: Screen = (root, leaving) => {
       const screen = drawLog(log, () => {
         choose();
         root.querySelector('h1')!.focus();
-      });
+      }, leaving);
       root.replaceChildren(screen);
       scrollTo(0, 0);
       screen.querySelector('h1')!.focus({ preventScroll: true });

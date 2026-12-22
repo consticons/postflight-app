@@ -17,7 +17,6 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Routes:** `#/` first screen, `#/run` the company. An unknown route shows the first screen. Change in `src/app/main.ts`.
 - **The run is computed first, then shown step by step** with a short pause, because the net needs all places before the first step appears. Every row and line comes from the log. Change in `src/app/screens/company.ts`.
 - **Steps are grey after a run, not blue.** Blue means right, and nothing has been checked at that point.
-- **On a phone the list replaces the net** until task 4.
 - **Fonts** come from the npm packages `@fontsource/barlow` and `@fontsource/barlow-condensed`, served by the app itself.
 
 ## Task 2, whole story (22 December 2026)
@@ -39,7 +38,18 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **One mistake per run,** but it may cover several fields of the step. "Start over" gives the next try. Only the first wrong field is named, as the check in `src/companies/rules.ts` stops there.
 - **The app suggests where to complain:** the last result that came out different. Any other result works too. The search never gets to know the change.
 - **Limits:** numbers between minus and plus 1,000,000, texts up to 120 characters and never empty. Change `src/app/panels/break.ts`.
-- **No rewind without a fix.** Until task 5 the preview of your own mistake ends there, instead of leading to an empty panel.
+- **No rewind without a fix.** If a step has no prepared fix, the preview ends there, instead of leading to an empty panel. Since task 5 every step with a rule has one.
+
+## Task 4, the net (22 December 2026)
+
+- **What is a pill, what is a dot:** every piece of work by an agent is a pill with the name of the agent, the file it wrote is the small dot below. Lines start at the file and end at the agent that read it. Sources have no agent at work, so they are only a dot. An agent that worked three times (Finance agent) has three pills, because each can be right or wrong on its own.
+- **Departments** are not in the log. Every company brings a list from agent to department (`departments` in `src/companies/order.ts`). An agent without one stands on the open map, so a foreign log can be drawn too.
+- **The places are computed** in the browser from the log and the size of the window (`src/app/netlayout.ts`), not drawn by hand. The same log and size always give the same map. To change the look of the arrangement: the weights in `behind`, `clash`, `stretch` and `borders`.
+- **The way back** from the complaint to the cause is a strong white line, as in the film. It is the shortest way along what was really read.
+- **On a phone** the whole map stands above the list. When the panel is about one step, or asks for a yes, the map shrinks to a strip around that step, so that the panel can be read. The words "did its job" are left out on small maps, the colour and the panel say it. Change `near` in `src/app/screens/company.ts`.
+- **The places are found in the background** (`src/app/networker.ts`), so that the page does not stop. If it is too tight, everything gets a little smaller until nothing overlaps and no line runs behind the pill of a step it has nothing to do with. On screens narrower than 1100 pixels the first screen has no picture and does not compute one.
+- **Own logs use the same map,** without departments. Long names are cut after 21 characters in the map, the card shows them in full. Logs with more than 60 steps stay a list, on a phone already from about 30 to 40 steps, when they no longer fit.
+- **No dots that travel along the lines all the time,** as in the film. Lines draw themselves once when a step runs. Reason: SPEC.md asks for no drama and not the same animation twice.
 
 ## Task 5, both fixes (23 December 2026)
 

@@ -44,16 +44,25 @@ mark{background:var(--ink);color:#fff;border-radius:4px;padding:0 6px;margin-inl
 .changes li{padding:9px 22px 11px;border-bottom:1px solid var(--rim)}.changes button{border:0;padding:0;background:none;font-weight:600;text-decoration:underline;text-decoration-color:var(--node-line);text-underline-offset:4px}
 .changes [aria-disabled]{cursor:default}.change{font-size:16px;line-height:1.35;overflow-wrap:anywhere}.change .field,.same{color:var(--dim)}.same{font-size:16px}.change .was{color:#ff8a73}.change .now{font-weight:600}.change .now.right{color:#9fb5ff}
 
-.net rect,.net path{transition:fill .25s,stroke .25s}.net text{pointer-events:none;transition:fill .25s}
-.pick .pills>g{cursor:pointer}.pick .pills>g:hover rect{stroke:#fff}.net .open rect{stroke:#fff;stroke-width:3.5}
-.net .label{font-size:14px;font-weight:500;fill:#c3cde2;paint-order:stroke;stroke:var(--land);stroke-width:6px;stroke-linejoin:round}
-.net [data-mark=out] rect{fill:var(--land);stroke:var(--node)}.net [data-mark=out] text{fill:#6b7893}
-.net [data-mark=suspect] rect,.net [data-mark=back] rect{fill:#fff;stroke:#fff}.net [data-mark=suspect] text,.net [data-mark=back] text:not(.label){fill:var(--ink)}
-.net [data-mark=cleared] rect,.net [data-mark=held] rect,.net [data-mark=unsure] rect{stroke:#fff;stroke-width:2}.net [data-mark=unsure] rect{stroke-dasharray:5 4}
-.net [data-mark=gone] rect{fill:none;stroke:var(--node-line);stroke-dasharray:5 4}.net [data-mark=gone] text{fill:var(--dim)}
-.net [data-mark=wrong] rect{fill:var(--red);stroke:#fff;stroke-width:3}.net [data-mark=wrong] text:not(.label){fill:#250500}
-.net [data-mark=right] rect{fill:var(--blue-dark);stroke:var(--blue-dark)}.net [data-mark=right] text:not(.label){fill:#fff}
-.net [data-line=out]{stroke:#222b41}.net [data-line=lit]{stroke:#c3cde2}.net [data-line=right]{stroke:var(--blue-dark)}
+.net text{font:600 16px Barlow,sans-serif;fill:#edf1f9;pointer-events:none}.net .hit{fill:transparent}
+.net .land{fill:var(--land);stroke:var(--land);stroke-width:36;stroke-linejoin:round}.net .title{font:600 25px var(--disp);fill:#56658a;text-anchor:middle;paint-order:stroke;stroke:var(--land);stroke-width:7px;stroke-linejoin:round}
+.net .lands>g,.net .titles>g,.net .pills>g{transition:opacity .3s}.net .off{opacity:0;pointer-events:none}
+.net .line{fill:none;stroke:var(--edge);stroke-width:2;stroke-linecap:round;stroke-dasharray:1;transition:stroke-dashoffset .45s ease-out,stroke .25s,stroke-width .25s}
+.net .lines .off path{stroke-dashoffset:1}
+.net .pill,.net .dot{fill:var(--node);stroke:var(--node-line);stroke-width:1.5;transition:fill .25s,stroke .25s}.net .glyph{fill:#edf1f9}
+.net .ring{fill:none;stroke:#fff;stroke-width:3.5;opacity:0;transition:opacity .2s}.net .file{font-size:14px;font-weight:500;fill:#b4c0d8}
+.net .file,.net .label{paint-order:stroke;stroke:var(--land);stroke-width:5px;stroke-linejoin:round}.net .label{font-size:14px;fill:#fff;text-anchor:middle}.net .alone :is(.file,.label){stroke:var(--black)}
+.pick .pills>g:not([data-mark=gone]){cursor:pointer}@media(hover:hover){.pick .pills>g:not([data-mark=gone]):hover :is(.pill,.dot){stroke:#fff}}.net .open .ring,.net [data-mark=wrong] .ring{opacity:1}
+
+.net [data-mark=out] :is(.pill,.dot){fill:#1b2336;stroke:#2b3650}.net [data-mark=out] text{fill:#66738f}.net [data-mark=out] .glyph{fill:#66738f}
+.net :is([data-mark=suspect],[data-mark=back]) :is(.pill,.dot){fill:#fff;stroke:#fff}.net :is([data-mark=suspect],[data-mark=back]) :is(.name,.glyph){fill:var(--ink)}
+.net :is([data-mark=suspect],[data-mark=back]) .file{fill:#fff}
+.net :is([data-mark=cleared],[data-mark=held],[data-mark=unsure]) :is(.pill,.dot){stroke:#fff;stroke-width:2.2}.net [data-mark=unsure] .pill{stroke-dasharray:5 4}
+.net [data-mark=gone] :is(.pill,.dot){fill:var(--land)}.net [data-mark=gone] .pill{stroke-dasharray:5 4}.net [data-mark=gone] text{fill:var(--dim)}.net [data-mark=gone] .glyph{fill:var(--dim)}
+.net [data-mark=wrong] :is(.pill,.dot){fill:var(--red);stroke:var(--red)}.net [data-mark=wrong] :is(.name,.glyph){fill:#250500}.net [data-mark=wrong] .file{fill:#fff}
+.net [data-mark=right] :is(.pill,.dot){fill:var(--blue-dark);stroke:var(--blue-dark)}.net [data-mark=right] :is(.name,.glyph){fill:#fff}
+.net [data-line=out]{stroke:#222b41}.net [data-line=lit]{stroke:#7484a8}.net [data-line=walked]{stroke:#fff;stroke-width:2.6}.net [data-line=way]{stroke:#fff;stroke-width:6}
+.net [data-line=right]{stroke:var(--blue-dark);stroke-width:2.6}
 
 @media(max-width:1100px){
   .side{height:auto;min-height:0;border-left:0;border-top:1px solid var(--rim)}.side .body{overflow:visible}

@@ -37,8 +37,7 @@ test('load a log, open a step, see what a result builds on', async ({ page }, in
   await expect(page.getByRole('button', { name: 'This looks wrong' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Back' }).click();
 
-  if (desktop) await page.locator('.map [data-step=shipping]').click();
-  else await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /^Shipping/ }).click();
+  await page.locator('.map [data-step=shipping]').click();
   await expect(page.getByText('Already left the company: Shipping.')).toBeVisible();
   await shot('3-step');
   await page.getByRole('button', { name: 'This looks wrong' }).click();
@@ -46,7 +45,7 @@ test('load a log, open a step, see what a result builds on', async ({ page }, in
   await expect(status).toHaveText('10 possible causes');
   await expect(page.getByText('9 other steps ruled out at once.')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Possible causes' }).getByText('not sure')).toHaveCount(10);
-  if (desktop) await expect(page.locator('.map [data-mark=unsure]')).toHaveCount(10);
+  await expect(page.locator('.map [data-mark=unsure]')).toHaveCount(10);
   await shot('4-causes');
   await page.getByRole('list', { name: 'Possible causes' }).getByRole('button', { name: /^Quote/ }).click();
   await expect(page.getByText('What the Quote agent did')).toBeVisible();
@@ -94,7 +93,8 @@ test('a long log with long names and texts stays usable', async ({ page }, info)
   for (const n of [12, 500]) {
     await give(page, long(n));
     await expect(page.getByRole('status')).toHaveText(`${n} steps`);
-    if (info.project.name === 'desktop') await expect(page.getByText('too wide for the map')).toBeVisible();
+    if (n === 500) await expect(page.getByText('too large for the map')).toBeVisible();
+    else await expect(page.locator('.map .pills > g')).toHaveCount(n);
     await page.screenshot({ path: info.outputPath(`long-${n}.png`) });
     await page.getByRole('list', { name: 'Steps' }).getByRole('button').nth(4).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -105,7 +105,7 @@ test('a long log with long names and texts stays usable', async ({ page }, info)
   }
 });
 
-test('names that would leave the map are shown in the list only', async ({ page }) => {
+test('long names stay inside the map', async ({ page }) => {
   const steps = ['customer_request', 'research_competitors', 'write_final_report'];
   await page.goto('./#/log');
   await give(page, steps.map((step, seq) => JSON.stringify({
@@ -113,7 +113,12 @@ test('names that would leave the map are shown in the list only', async ({ page 
     reads: seq ? [{ step: steps[seq - 1], seq: seq - 1 }] : [],
   })).join('\n'));
   await expect(page.getByRole('status')).toHaveText('3 steps');
-  await expect(page.locator('.map svg')).toHaveCount(0);
+  await expect(page.locator('.map .pills > g')).toHaveCount(3);
+  const outside = await page.locator('.map').evaluate(map => {
+    const { left, right } = map.getBoundingClientRect();
+    return [...map.querySelectorAll('.pills text')].map(text => text.getBoundingClientRect()).filter(box => box.left < left || box.right > right).length;
+  });
+  expect(outside).toBe(0);
   await expect(page.getByRole('listitem').first()).toContainText('empty');
   await expect(page.getByRole('listitem').last()).toContainText('user id 2');
 });

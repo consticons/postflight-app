@@ -17,10 +17,12 @@ test('the whole order story', async ({ page }, info) => {
   await expect(page.getByText('We ordered 12 boxes. Only 2 arrived.')).toBeVisible();
   await shot('1-ran');
 
-  if (desktop) await page.locator('.map [data-step=email]').click();
-  else await page.getByRole('listitem').filter({ hasText: 'Hello, please' }).getByRole('button').click();
+  await page.locator('.map [data-step=email]').click();
   await expect(page.getByText('nothing to check it against')).toBeVisible();
   await expect(page.getByRole('button', { name: 'This looks wrong' })).toHaveCount(0);
+  await press('Back');
+  await page.getByRole('listitem').filter({ hasText: 'Hello, please' }).getByRole('button').click();
+  await expect(page.locator('.map .open')).toHaveAttribute('data-step', 'email');
   await press('Back');
 
   await press('Open Shipping');
@@ -32,6 +34,8 @@ test('the whole order story', async ({ page }, info) => {
   await expect(title).toHaveText('The first wrong step.');
   await expect(status).toHaveText('1 cause');
   await expect(page.getByText('Pieces should be 120, not 12.')).toBeVisible();
+  await expect(page.locator('.map [data-mark=wrong]')).toHaveAttribute('data-step', 'quote');
+  await expect(page.locator('.map [data-line=way]'), 'shipping, picking, order, quote').toHaveCount(3);
   await expect(page.locator('blockquote mark')).toHaveText('12 boxes');
   await shot('4-cause');
 
@@ -50,7 +54,7 @@ test('the whole order story', async ({ page }, info) => {
   await press('Approve shipping');
   await expect(title).toHaveText('Everything is right again.');
   await expect(page.getByText('11 steps ran again, 1 reused, 0 waiting. 7 steps never touched.')).toBeVisible();
-  if (desktop) await expect(page.locator('.map [data-mark=right]')).toHaveCount(12);
+  await expect(page.locator('.map [data-mark=right]')).toHaveCount(12);
   await shot('8-done');
 
   await page.getByRole('listitem').getByRole('button', { name: 'Shipping' }).click();
@@ -89,3 +93,44 @@ test('a double or triple click never confirms the next panel', async ({ page }) 
   await page.getByRole('button', { name: 'Change it and run again' }).click();
   await expect(title).toHaveText('2 steps wait for you.');
 });
+
+test('the map fits again after the window changes, and a waiting step leads to its question', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./#/run');
+  await page.getByRole('button', { name: 'Run the company' }).click();
+  await page.getByRole('button', { name: 'Open Shipping' }).click();
+  const visible = () => page.locator('.map').evaluate(map => {
+    const { left, right, top, bottom } = map.getBoundingClientRect();
+    return [...map.querySelectorAll('.pills > g')].map(pill => pill.getBoundingClientRect())
+      .filter(box => box.left >= left - 1 && box.right <= right + 1 && box.top >= top - 1 && box.bottom <= bottom + 1).length;
+  });
+  expect(await visible(), 'only a strip beside the card').toBeLessThan(19);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(visible, 'the whole map').toBe(19);
+  await page.setViewportSize({ width: 1090, height: 900 });
+  await expect.poll(visible, 'a strip again').toBeLessThan(19);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(visible).toBe(19);
+
+  for (const name of ['This looks wrong', 'See what goes back', 'Rewind 12 steps', 'Change it and run again']) {
+    await page.getByRole('button', { name, disabled: false }).click();
+  }
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('2 steps wait for you.');
+  await expect(page.locator('.pick')).toHaveCount(1);
+  await page.locator('.map [data-step=shipping]').click();
+  await expect(page.getByRole('button', { name: 'Approve shipping' })).toBeInViewport({ ratio: 1 });
+  expect(await page.locator('[data-asks=shipping]').evaluate(card => card.getAnimations().length), 'the card lights up').toBe(1);
+});
+
+for (const [what, breakIt] of [
+  ['no workers', () => { delete (window as Partial<typeof globalThis>).Worker; }],
+  ['workers that are not allowed', () => { window.Worker = class { constructor() { throw new Error('not allowed'); } } as unknown as typeof Worker; }],
+] as const) {
+  test(`the map is drawn in a browser with ${what}`, async ({ page }) => {
+    await page.addInitScript(breakIt);
+    await page.goto('./#/run');
+    await page.getByRole('button', { name: 'Run the company' }).click();
+    await expect(page.locator('.map .pills > g:not(.off)')).toHaveCount(19);
+  });
+}

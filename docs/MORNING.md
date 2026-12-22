@@ -1,6 +1,6 @@
 # Morgenbericht Postflight
 
-Stand: Aufgabe 2 von 12. Diese Datei wird in der Nacht weitergeführt.
+Stand: Aufgaben 2, 3, 4, 5 und 8 sind fertig. Diese Datei wird in der Nacht weitergeführt.
 
 ## Was geht
 
@@ -10,19 +10,19 @@ Stand: Aufgabe 2 von 12. Diese Datei wird in der Nacht weitergeführt.
 - Nichts geht zurück und nichts verlässt die Firma ohne deine Bestätigung.
 - Du kannst auch jedes andere Ergebnis beanstanden. Auf Quellen wie den Katalog geht das nicht, und die App sagt warum.
 - **Selbst einen Fehler einbauen** (Aufgabe 3): Die Startseite führt jetzt direkt dorthin. Die Firma läuft fehlerfrei, du änderst das Ergebnis eines beliebigen Schritts mit Regel, und die Suche findet ihn, ohne dass sie deine Änderung kennt. Automatisch geprüft für jedes Feld aller 26 Schritte mit Regel, in beiden Firmen. Die zweite Firma ist in der App noch nicht wählbar.
+- **Die große Karte** (Aufgabe 4): Abteilungen als Flächen, Agenten als Kästchen, ihre Dateien als kleine Punkte. Jede Linie steht für etwas, das ein Schritt wirklich gelesen hat. Ein Klick öffnet die Karte daneben, der Weg zurück zur Ursache ist eine dicke weiße Linie. Auf dem Handy steht die Karte über den Details. Eigene Logs erscheinen auf derselben Karte, ohne Abteilungen.
+- **Zwei Wege zu beheben** (Aufgabe 5): die Anweisung des Agenten ändern oder eine Prüfung einbauen. Die Prüfung hält das falsche Ergebnis an, bevor es jemand liest, und der Agent versucht es noch einmal. Beides läuft bis „Everything is right again“, auch bei deinen eigenen Fehlern. Automatisch geprüft für alle 26 Schritte mit Regel, in beiden Firmen.
 - **Eigenes Log laden** (Aufgabe 8): Startseite, „Load your own log“, dann „Open the example“ oder eine eigene Datei. Du siehst, worauf jedes Ergebnis aufbaut und ob die Prüfsummen passen. Ohne Regeln steht überall „not sure“, und neu ausführen geht bei fremden Logs nicht. Beides sagt die App. Nach dem Neuladen der Seite ist das Log weg. Mit einem Log aus einem echten fremden System ist es nicht geprüft.
 
 ## So probierst du es aus
 
-`npm ci`, dann `npm run dev`, dann die angezeigte Adresse öffnen. **Eigener Fehler:** „Try it without an account“, „Run the company“, einen Schritt öffnen, einen Wert ändern, „Run with this mistake“, dann „Open …“ und „This looks wrong“.
+`npm ci`, dann `npm run dev`, dann die angezeigte Adresse öffnen. **Eigener Fehler:** „Try it without an account“, „Run the company“, einen Schritt öffnen, einen Wert ändern, „Run with this mistake“, dann „Open …“ und „This looks wrong“. Danach „See what goes back“, „Rewind …“ und einen der zwei Wege wählen.
 
-**Geführte Geschichte:** „See an example first“, „Run the company“, „Open Shipping“, „This looks wrong“, dann immer der weiße Knopf unten rechts.
+**Geführte Geschichte:** „See an example first“, „Run the company“, „Open Shipping“, „This looks wrong“, dann der weiße Knopf unten rechts. Bei „Fix it once.“ wählst du einen der zwei Wege, danach gibst du den Versand frei.
 
 ## Was noch nicht geht
 
-- Einen selbst eingebauten Fehler beheben (Aufgabe 5). Er wird gefunden, und du siehst, was zurückginge. Dort endet es, und die App sagt das.
-- Die große Karte mit Abteilungen (4), eine Prüfung als zweiter Weg zu beheben (5), Log-Ansicht und Neuladen ohne Verlust (6), zweite Firma (7), Anmelden und Speichern (9).
-- Auf dem Handy siehst du Listen, noch kein Netz.
+- Log-Ansicht und Neuladen ohne Verlust (6), zweite Firma (7), Anmelden und Speichern (9).
 
 ## Nicht geprüft
 
@@ -32,8 +32,12 @@ Andere Browser als Chromium, ein echtes Handy, Vorleseprogramme und die Geschwin
 
 - Verdächtige Schritte sind weiß, nicht rot wie im Film. Rot heißt laut Spezifikation „falsch“, und das ist vor der Prüfung noch offen.
 - Zuerst wird zurückgespult, dann behoben, wie es in der Spezifikation steht.
+- Die Finance agent-Schritte stehen als drei Kästchen auf der Karte, weil jeder für sich richtig oder falsch sein kann.
+- Es wandern keine Punkte dauernd über die Linien wie im Film.
+- Nach einer angehaltenen Ausgabe klappt der zweite Versuch in der Demo immer, weil die Agenten festen Regeln folgen. Ein echtes KI-Modell kann auch beim zweiten Mal falsch liegen.
 - Alle weiteren stehen in `docs/DECISIONS.md`.
 
 ## Was du entscheiden solltest
 
+- Ist die Schrift auf der Karte am Handy groß genug? Sie ist dort nur 10 bis 11 Pixel groß, damit die ganze Firma zu sehen ist. Die Liste darunter ist normal lesbar.
 - Sollen Verdächtige doch rot sein wie im Film? Das ist eine kleine Änderung in `src/app/story.css`.

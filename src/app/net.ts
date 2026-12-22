@@ -1,114 +1,93 @@
-import type { StepEntry } from '../core/index.ts';
 import { svg } from './dom.ts';
-import type { Look } from './story.ts';
+import { curve, type Item } from './netlayout.ts';
+import { DOT, type NetPlan, PILL, pillWidth, short } from './netsize.ts';
+import type { Look, Mark } from './story.ts';
 import { stepName } from './text.ts';
-
-const WIDTH = 1000, HEIGHT = 640, PILL = 40;
-
-interface Place { x: number; y: number; width: number }
-
-/** A step, or the free lane that a long line needs to pass a column without running behind another step. */
-interface Slot { step: string; lane: boolean; from: string[]; row: number }
-
-const key = (step: string, column: number) => `${column} ${step}`;
-
-/**
- * Places every step in the column after the last step it read. Only what the log says counts, no drawn process.
- * This is the simple first version. The large map with departments comes later.
- */
-function layout(entries: readonly StepEntry[]) {
-  const column = new Map<string, number>(), columns: Map<string, Slot>[] = [];
-  const add = (at: number, slot: Slot) => {
-    const slots = (columns[at] ??= new Map<string, Slot>());
-    if (!slots.has(slot.step)) slots.set(slot.step, slot);
-  };
-  for (const entry of entries) {
-    const reads = entry.reads.map(read => read.step).filter(step => column.has(step));
-    const at = Math.max(-1, ...reads.map(step => column.get(step)!)) + 1;
-    column.set(entry.step, at);
-    add(at, { step: entry.step, lane: false, from: reads, row: 0 });
-    for (const step of reads) {
-      for (let between = column.get(step)! + 1; between < at; between++) add(between, { step, lane: true, from: [step], row: 0 });
-    }
-  }
-
-  // Each step moves towards the middle of what it is connected to, a few times back and forth, to avoid crossings.
-  const rows = columns.map(slots => [...slots.values()]);
-  const settle = (slots: Slot[], near: (slot: Slot) => Slot[]) => {
-    const pull = new Map(slots.map(slot => {
-      const all = near(slot);
-      return [slot, all.length ? all.reduce((sum, other) => sum + other.row, 0) / all.length : slot.row];
-    }));
-    slots.sort((a, b) => pull.get(a)! - pull.get(b)!).forEach((slot, i) => { slot.row = (i + .5) / slots.length; });
-  };
-  const linked = (left: Slot, right: Slot) => right.from.includes(left.step);
-  rows.forEach(slots => settle(slots, () => []));
-  for (let round = 0; round < 8; round++) {
-    rows.forEach((slots, at) => at && settle(slots, slot => rows[at - 1]!.filter(left => linked(left, slot))));
-    [...rows.keys()].reverse().forEach(at => rows[at + 1]
-      && settle(rows[at]!, slot => rows[at + 1]!.filter(right => linked(slot, right))));
-  }
-
-  const places = new Map<string, Place>();
-  rows.forEach((slots, at) => slots.forEach(slot => places.set(key(slot.step, at), {
-    x: 66 + at * (WIDTH - 132) / Math.max(1, rows.length - 1),
-    y: HEIGHT * slot.row,
-    width: slot.lane ? 90 : stepName(slot.step).length * 8.6 + 26,
-  })));
-  return { column, places };
-}
-
-/** The line from a step to one that read it, through the free lanes in between. */
-function linePath(from: string, to: string, { column, places }: ReturnType<typeof layout>): string {
-  const start = column.get(from)!, end = column.get(to)!;
-  let last = places.get(key(from, start))!, path = `M${last.x + last.width / 2} ${last.y}`;
-  for (let at = start + 1; at <= end; at++) {
-    const next = places.get(key(at === end ? to : from, at))!;
-    const x1 = last.x + last.width / 2, x2 = next.x - next.width / 2, middle = (x1 + x2) / 2;
-    path += `C${middle} ${last.y} ${middle} ${next.y} ${x2} ${next.y}`;
-    if (at < end) path += `H${next.x + next.width / 2}`;
-    last = next;
-  }
-  return path;
-}
 
 export interface Net {
   element: SVGSVGElement;
   /** Reveals the first steps, so the net can build itself while the company runs. */
   show(count: number): void;
-  /** Gives every step its look. The open step gets a ring. */
-  paint(looks: ReadonlyMap<string, Look>, open?: string): void;
+  /** Gives every step its look. The open step gets a ring, the way back to the cause a strong line. */
+  paint(looks: ReadonlyMap<string, Look>, more?: { open?: string | undefined; way?: readonly string[] }): void;
+  /** Shows only the surroundings of one step in a strip of this size, or the whole map again. */
+  look(step?: string, width?: number, height?: number): void;
 }
 
-/** Draws the finished net. A click on a step calls `onPick`. The list beside it does the same for the keyboard. */
-export function drawNet(entries: readonly StepEntry[], onPick?: (step: string) => void): Net {
-  const plan = layout(entries), parts: SVGGElement[] = [];
-  const lines = svg('g', { class: 'lines' }), pills = svg('g', { class: 'pills' });
+const lineLook = (from: Mark, to: Mark) => {
+  const either = (...marks: Mark[]) => marks.includes(from) || marks.includes(to);
+  if (either('out', 'gone')) return 'out';
+  if (to === 'right') return 'right';
+  // The search has looked at the reader and goes on to what it read.
+  if (from !== 'plain' && (to === 'cleared' || to === 'wrong' || to === 'unsure')) return 'walked';
+  return to === 'held' || (from === 'plain' && to === 'plain') ? 'plain' : 'lit';
+};
+
+/** Draws the finished net as a map: departments as areas, agents as pills, the files they wrote as small dots. */
+export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step: string) => void): Net {
+  const { scale, words } = plan;
+  const lands = svg('g', { class: 'lands' }), lines = svg('g', { class: 'lines' }), titles = svg('g', { class: 'titles' }), pills = svg('g', { class: 'pills' });
   const paths: { from: string; to: string; path: SVGPathElement }[] = [];
   const steps = new Map<string, { pill: SVGGElement; label: SVGTextElement }>();
-  for (const entry of entries) {
-    const to = plan.places.get(key(entry.step, plan.column.get(entry.step)!))!, line = svg('g'), name = stepName(entry.step);
-    for (const { step } of entry.reads) {
-      if (!plan.column.has(step)) continue;
-      const path = svg('path', { d: linePath(step, entry.step, plan) });
-      paths.push({ from: step, to: entry.step, path });
+  /** Everything that appears with a step, by its place in the log. */
+  const parts: [SVGGElement, number][] = [];
+
+  const order = new Map(entries.map((entry, i) => [entry.step, i]));
+  for (const { name, spots, box } of plan.lands) {
+    const inset = 18; // half of the thick round border that belongs to the area
+    const corners = spots.flatMap(({ x, y, width: w, height: h }) => [-1, 1].flatMap(side => [-1, 1].map((up): [number, number] =>
+      [x + side * (w / 2 - 6), y + up * (h / 2 - 6)])));
+    const middle = (box.left + box.right) / 2, half = Math.min((box.right - box.left) / 2 - inset, name.length * 5.75);
+    corners.push([middle - half, box.top + inset], [middle + half, box.top + inset]);
+    const land = svg('g', {}, svg('path', { class: 'land', d: `M${hull(corners).map(point => point.join(' ')).join('L')}Z` }));
+    const title = svg('g', {}, svg('text', { class: 'title', x: middle, y: box.top + 25 }, name));
+    const first = Math.min(...spots.map(spot => order.get(spot.step)!));
+    lands.append(land);
+    titles.append(title);
+    parts.push([land, first], [title, first]);
+  }
+
+  entries.forEach(({ step, agent, reads }, i) => {
+    const spot = plan.spots.get(step)!, line = svg('g'), file = short(stepName(step)), top = spot.y + spot.head;
+    for (const link of plan.links) {
+      if (link.to !== spot) continue;
+      const [x1, y1, cx, cy, x2, y2] = curve(link);
+      const path = svg('path', { class: 'line', pathLength: 1, d: `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}` });
+      paths.push({ from: link.from.step, to: step, path });
       line.append(path);
     }
-    const label = svg('text', { class: 'label', x: to.x, y: to.y + 38 });
-    const pill = svg('g', { 'data-step': entry.step },
-      svg('rect', { x: to.x - to.width / 2, y: to.y - PILL / 2, width: to.width, height: PILL, rx: PILL / 2 }),
-      svg('text', { x: to.x, y: to.y + 5.5 }, name), label);
-    if (onPick) pill.addEventListener('click', () => onPick(entry.step));
-    steps.set(entry.step, { pill, label });
+    const label = svg('text', { class: 'label', x: spot.x, y: spot.y + spot.height / 2 - 3 });
+    const pill = svg('g', { 'data-step': step, class: !spot.land && 'alone' }, svg('rect', {
+      class: 'hit', x: spot.x - spot.width / 2, y: spot.y - spot.height / 2, width: spot.width, height: spot.height,
+    }));
+    if (reads.length) {
+      const name = pillWidth(agent), left = spot.x - name / 2, dot = spot.y + spot.fileY;
+      const box = (grow: number, kind: string) => svg('rect', {
+        class: kind, x: left - grow, y: top - PILL / 2 - grow, width: name + grow * 2, height: PILL + grow * 2, rx: PILL / 2 + grow,
+      });
+      pill.append(box(4, 'ring'), box(0, 'pill'),
+        svg('path', { class: 'glyph', d: `M${left + 13.5} ${top + .5}a5.8 5.8 0 1 1 9 0l-4.500 7.500z` }),
+        svg('text', { class: 'name', x: left + 31, y: top + 5.5 }, short(agent)),
+        svg('circle', { class: 'dot', cx: spot.x + spot.fileX, cy: dot, r: 4.5 }),
+        svg('text', { class: 'file', x: spot.x + spot.fileX + 10, y: dot + 5 }, file));
+    } else {
+      pill.append(svg('circle', { class: 'ring', cx: spot.x, cy: top, r: DOT + 4 }), svg('circle', { class: 'dot', cx: spot.x, cy: top, r: DOT }),
+        svg('text', { class: 'file', x: spot.x, y: top + DOT + 16, 'text-anchor': 'middle' }, file));
+    }
+    if (words) pill.append(label);
+    if (onPick) pill.addEventListener('click', () => onPick(step));
+    steps.set(step, { pill, label });
     lines.append(line);
     pills.append(pill);
-    parts.push(line, pill);
-  }
-  const element = svg('svg', { class: 'net', viewBox: `0 0 ${WIDTH} ${HEIGHT}`, 'aria-hidden': 'true' }, lines, pills);
+    parts.push([line, i], [pill, i]);
+  });
+
+  const whole = `0 0 ${plan.width} ${plan.height}`;
+  const element = svg('svg', { class: 'net', viewBox: whole, 'aria-hidden': 'true' }, lands, lines, titles, pills);
   return {
     element,
-    show: count => parts.forEach((part, i) => part.classList.toggle('off', i >= count * 2)),
-    paint(looks, open) {
+    show: count => parts.forEach(([part, at]) => part.classList.toggle('off', at >= count)),
+    paint(looks, { open, way = [] } = {}) {
       for (const [step, { pill, label }] of steps) {
         const { mark, label: text = '' } = looks.get(step) ?? { mark: 'plain' };
         pill.setAttribute('data-mark', mark);
@@ -117,10 +96,34 @@ export function drawNet(entries: readonly StepEntry[], onPick?: (step: string) =
       }
       const mark = (step: string) => looks.get(step)?.mark ?? 'plain';
       for (const { from, to, path } of paths) {
-        const both = [mark(from), mark(to)];
-        path.setAttribute('data-line', both.includes('out') || both.includes('gone') ? 'out'
-          : mark(to) === 'right' ? 'right' : both.every(one => one === 'plain') || mark(to) === 'held' ? 'plain' : 'lit');
+        const at = way.indexOf(to), onWay = at >= 0 && way[at + 1] === from;
+        path.setAttribute('data-line', onWay ? 'way' : lineLook(mark(from), mark(to)));
       }
     },
+    look(step, w = 0, h = 0) {
+      const spot = step === undefined ? undefined : plan.spots.get(step);
+      if (!spot) { element.setAttribute('viewBox', whole); return; }
+      const across = Math.min(plan.width, w / scale), down = Math.min(plan.height, h / scale);
+      const x = Math.min(plan.width - across, Math.max(0, spot.x - across / 2)), y = Math.min(plan.height - down, Math.max(0, spot.y - down / 2));
+      element.setAttribute('viewBox', `${x} ${y} ${across} ${down}`);
+    },
   };
+}
+
+/** The outline around some points. */
+function hull(points: [number, number][]): [number, number][] {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (all: [number, number][]) => {
+    const line: [number, number][] = [];
+    for (const p of all) {
+      while (line.length > 1) {
+        const [a, b] = line.slice(-2) as [[number, number], [number, number]];
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+        line.pop();
+      }
+      line.push(p);
+    }
+    return line.slice(0, -1);
+  };
+  return [...half(sorted), ...half(sorted.reverse())];
 }

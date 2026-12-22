@@ -1,6 +1,7 @@
 import { orderCompany } from '../../companies/order.ts';
 import { el } from '../dom.ts';
-import { drawNet, type Net } from '../net.ts';
+import { wayBack } from '../netlayout.ts';
+import { netMap, small } from '../netmap.ts';
 import { againPanel } from '../panels/again.ts';
 import type { DrawPanel } from '../panels/panel.ts';
 import { fixPanel, previewPanel } from '../panels/rewind.ts';
@@ -37,6 +38,10 @@ const title = (story: Story): string => {
  */
 const SETTLE = 600;
 
+/** The step a panel is about, or the first one that waits for a yes. */
+const near = (story: Story): string | undefined => story.open
+  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step : story.phase === 'done' ? story.drafts.keys().next().value : undefined);
+
 /** The number beside the title. It always comes from the core. */
 const figure = (story: Story): [number, string] => {
   const { ran, reused } = story.again, all = story.company.steps.length;
@@ -57,10 +62,23 @@ const figure = (story: Story): [number, string] => {
 export const companyScreen = (own: boolean): Screen => (root, leaving) => {
   const heading = el('h1'), status = el('p', { class: 'count', role: 'status' });
   const start = el('button', { class: 'btn', type: 'button' });
-  const map = el('div', { class: 'map' }), body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
+  const body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
   const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
-  let story: Story, net: Net | undefined, visit: AbortController, shown = '', settled = 0;
+  let story: Story, visit: AbortController, shown = '', settled = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const company = orderCompany({ mistake: !own }), map = netMap({
+    departments: company.departments, empty: 'Nothing has run yet.', crowded: 'This company is too large for the map. All steps are in the list.',
+    signal: leaving,
+    onPick: step => {
+      if (!story.drafts.has(step) || story.output(step) !== undefined) story.show(step);
+      else if (story.canOpen) {
+        const card = side.querySelector(`[data-asks="${CSS.escape(step)}"]`);
+        card?.scrollIntoView({ block: 'nearest' });
+        card?.animate({ outline: ['4px solid #a9bfff', '4px solid #a9bfff', '4px solid transparent'], outlineOffset: '2px' }, 1200);
+      }
+    },
+  });
 
   const settle = () => {
     const left = settled - performance.now();
@@ -93,13 +111,10 @@ export const companyScreen = (own: boolean): Screen => (root, leaving) => {
     start.textContent = story.phase === 'ready' ? 'Run the company' : story.phase === 'running' ? 'Running' : 'Start over';
     start.toggleAttribute('aria-disabled', story.phase === 'running');
 
-    if (!story.entries.length) map.replaceChildren(el('p', { class: 'empty' }, 'Nothing has run yet.'));
-    else {
-      if (!net) map.replaceChildren((net = drawNet(story.entries, step => story.show(step))).element);
-      map.classList.toggle('pick', story.canOpen);
-      net.show(story.shown);
-      net.paint(story.looks(), story.open);
-    }
+    map.update(story.entries, {
+      looks: story.looks(), shown: story.shown, open: story.open, focus: near(story), pick: story.canOpen,
+      way: story.phase === 'found' && story.cause ? wayBack(story.entries, story.complaint!, story.cause.step) : [],
+    });
 
     const panel = (story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
     const top = body.scrollTop;
@@ -109,7 +124,7 @@ export const companyScreen = (own: boolean): Screen => (root, leaving) => {
     body.scrollTop = growing ? body.scrollHeight : page === shown ? top : 0;
     // The button that was pressed is gone, so the keyboard goes on from the new panel.
     if (focused && document.activeElement === document.body) side.focus({ preventScroll: true });
-    if (page !== shown && shown && getComputedStyle(map).display === 'none') scrollTo(0, 0);
+    if (page !== shown && shown && small.matches) scrollTo(0, 0);
     if (page !== shown) wait();
     else settle();
     shown = page;
@@ -118,9 +133,9 @@ export const companyScreen = (own: boolean): Screen => (root, leaving) => {
   const begin = () => {
     visit?.abort();
     visit = new AbortController();
-    net = undefined;
-    story = new Story(orderCompany({ mistake: !own }), render, AbortSignal.any([leaving, visit.signal]), undefined, own);
+    story = new Story(company, render, AbortSignal.any([leaving, visit.signal]), undefined, own);
     render();
+    map.prepare(company.steps.map(({ id, agent, reads }) => ({ step: id, agent, reads: reads.map(step => ({ step })) })));
   };
 
   start.addEventListener('click', () => {
@@ -129,7 +144,7 @@ export const companyScreen = (own: boolean): Screen => (root, leaving) => {
   });
   root.append(el('section', { class: 'company' },
     el('div', { class: 'bar wrap' }, heading, status, start),
-    el('div', { class: 'stage' }, map, side),
+    el('div', { class: 'stage' }, map.element, side),
     el('p', { class: 'honest wrap' }, HONEST)));
   begin();
 };

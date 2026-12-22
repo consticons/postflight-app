@@ -13,6 +13,8 @@ export interface Fix {
 /** Everything the app needs to know about one company. */
 export interface Company {
   steps: readonly StepDef[];
+  /** The department of every agent, by the name of the agent. An agent without one stands on the open map. */
+  departments?: Readonly<Record<string, string>>;
   /** The guided way in: somebody notices that a result is wrong. The text is built from the results of the run. */
   complaint: { step: string; from: string; text(output: (step: string) => Json | undefined): string };
   /** The right instruction for every step that has a rule. */
