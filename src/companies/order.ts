@@ -1,0 +1,81 @@
+/* The order case: a customer orders 12 boxes. The quote agent writes 12 pieces. Every later agent does its job
+   correctly with the wrong number. Pass { mistake: false } for the clean run. */
+import type { StepDef } from '../core/index.ts';
+import { jobs, source } from './rules.ts';
+
+type Quote = { item: string; pieces: number; unitPrice: number; total: number };
+
+type Results = {
+  email: { from: string; text: string };
+  catalogue: { item: string; piecesPerBox: number; unitPrice: number };
+  customer: { name: string; creditLimit: number };
+  stocklist: { item: string; free: number };
+  campaign: { subject: string };
+  newsletter: { title: string };
+  request: { item: string; quantity: number; unit: string };
+  quote: Quote;
+  contract: { party: string; pieces: number; total: number };
+  order: { item: string; pieces: number; total: number };
+  credit: { approved: boolean };
+  release: { release: boolean };
+  confirmation: { text: string };
+  purchase: { buy: number };
+  picking: { pieces: number; boxes: number };
+  shipping: { to: string; pieces: number; boxes: number };
+  invoice: { total: number };
+  books: { booked: number };
+  report: { revenue: number };
+};
+
+const job = jobs<Results>();
+const given = <Id extends keyof Results>(id: Id, agent: string, value: Results[Id]) => source(id, agent, value);
+
+const quoteFor = (pieces: number, i: Pick<Results, 'request' | 'catalogue'>): Quote =>
+  ({ item: i.request.item, pieces, unitPrice: i.catalogue.unitPrice, total: pieces * i.catalogue.unitPrice });
+
+/** The rule of the quote agent: boxes have to be turned into pieces. */
+export const quoteFix = (i: Pick<Results, 'request' | 'catalogue'>): Quote =>
+  quoteFor(i.request.unit === 'box' ? i.request.quantity * i.catalogue.piecesPerBox : i.request.quantity, i);
+
+/** The mistake: the unit is overlooked. */
+const quoteWrong = (i: Pick<Results, 'request' | 'catalogue'>): Quote => quoteFor(i.request.quantity, i);
+
+const readRequest = (text: string): Results['request'] => {
+  const match = text.match(/(\d+) (box|piece)\w* of the ([^.]+)\./);
+  if (!match) throw new Error('no order in this email');
+  const [, quantity, unit, item] = match as unknown as [string, string, string, string];
+  return { item, quantity: +quantity, unit };
+};
+
+export const steps = ({ mistake = true }: { mistake?: boolean } = {}): StepDef[] => [
+  given('email', 'Customer', { from: 'customer', text: 'Hello, please send us 12 boxes of the M8 bracket.' }),
+  given('catalogue', 'Catalogue', { item: 'M8 bracket', piecesPerBox: 10, unitPrice: 4 }),
+  given('customer', 'CRM', { name: 'Example customer', creditLimit: 5000 }),
+  given('stocklist', 'Inventory', { item: 'M8 bracket', free: 100 }),
+  given('campaign', 'Campaign agent', { subject: 'Spring news' }),
+  job('newsletter', 'Content agent', ['campaign'], i => ({ title: i.campaign.subject })),
+  job('request', 'Inbox agent', ['email'], i => readRequest(i.email.text)),
+  job('quote', 'Quote agent', ['request', 'catalogue'], quoteFix, {
+    note: i => `${i.request.quantity} ${i.request.unit}, ${i.catalogue.piecesPerBox} pieces each`,
+    run: mistake ? quoteWrong : quoteFix,
+  }),
+  job('contract', 'Contract agent', ['quote', 'customer'],
+    i => ({ party: i.customer.name, pieces: i.quote.pieces, total: i.quote.total })),
+  job('order', 'Order agent', ['quote'],
+    i => ({ item: i.quote.item, pieces: i.quote.pieces, total: i.quote.total })),
+  job('credit', 'Finance agent', ['order', 'customer'],
+    i => ({ approved: i.order.total <= i.customer.creditLimit })),
+  job('release', 'Finance agent', ['credit'], i => ({ release: i.credit.approved })),
+  job('confirmation', 'Mail agent', ['order'], i => ({ text: `We confirm ${i.order.pieces} pieces.` }),
+    { external: true }),
+  job('purchase', 'Purchase agent', ['order', 'stocklist'],
+    i => ({ buy: Math.max(0, i.order.pieces - i.stocklist.free) })),
+  job('picking', 'Picking agent', ['order', 'release', 'catalogue'], i => (i.release.release
+    ? { pieces: i.order.pieces, boxes: Math.ceil(i.order.pieces / i.catalogue.piecesPerBox) }
+    : { pieces: 0, boxes: 0 })),
+  job('shipping', 'Route agent', ['picking', 'customer'],
+    i => ({ to: i.customer.name, pieces: i.picking.pieces, boxes: i.picking.boxes }), { external: true }),
+  job('invoice', 'Invoice agent', ['order'], i => ({ total: i.order.total })),
+  job('books', 'Finance agent', ['invoice'], i => ({ booked: i.invoice.total })),
+  job('report', 'Reporting agent', ['books'], i => ({ revenue: i.books.booked })),
+];

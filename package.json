@@ -4,6 +4,24 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "test": "node --test kern/test.mjs"
+    "dev": "vite",
+    "typecheck": "tsc && tsc -p tsconfig.core.json",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "test": "node --test kern/test.mjs \"tests/unit/**/*.test.ts\"",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }
