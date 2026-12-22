@@ -41,6 +41,16 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Limits:** numbers between minus and plus 1,000,000, texts up to 120 characters and never empty. Change `src/app/panels/break.ts`.
 - **No rewind without a fix.** Until task 5 the preview of your own mistake ends there, instead of leading to an empty panel.
 
+## Task 5, both fixes (23 December 2026)
+
+- **The built-in check is the check that found the mistake.** It moves from the search to the place right behind the agent. No second set of rules. Change `write` in `src/core/postflight.ts`.
+- **A stopped agent tries again, once.** Only stopping would leave everything after it without a result, and correcting by hand is not offered. If the second try is wrong too, it is stopped as well and the run ends there with an error.
+- **In the demo the second try is always right,** because the agents follow fixed rules. A real model may fail again. Change `retry` where `src/app/story.ts` calls `rerun`.
+- **A stopped result is in the log** as its own kind of entry, `stop`, with its content. It counts nowhere and no step can read it. Loading a log accepts this kind too.
+- **"Until now" for your own mistake** reads "Whatever you read, write pieces 1200", because that is what the changed step really does.
+- **Each step has its right instruction as a text** in `instructions` of its company. The rule in code decides, the text explains it. Tests make sure that none is missing, not that the words are right.
+- **Two cards with a button each,** no selection first. Change `fixPanel` in `src/app/panels/rewind.ts`.
+
 ## Task 7, second company (22 December 2026)
 
 - **The case:** a returned desk lamp. The mistake is the day from which 30 days count (order instead of delivery). The number itself is right, so only the policy text shows the mistake. Change `ruleWrong` in `src/companies/support.ts`.

@@ -42,7 +42,7 @@ export const againPanel: DrawPanel = story => {
       ...(blocked.length && done ? [el('p', { class: 'hint' }, `${blocked.map(stepName).join(', ')} will run after that.`)] : []),
       ...(done ? [el('p', { class: 'hint' }, `${count(ran.length, 'step')} ran again, ${reused.length} reused, ${held.length} waiting. `
         + `${count(story.plan!.untouched.length, 'step')} never touched.`)] : []),
-      el('div', { class: 'heads', 'aria-hidden': 'true' }, el('span', {}, 'Before'), el('span', {}, 'After')),
+      ...(results.length ? [el('div', { class: 'heads', 'aria-hidden': 'true' }, el('span', {}, 'Before'), el('span', {}, 'After'))] : []),
       el('ol', { class: 'changes', 'aria-label': 'Before and after' }, ...results.map(step => {
         const name = el('button', { type: 'button', 'aria-disabled': !done && 'true' }, stepName(step));
         name.addEventListener('click', () => story.show(step));

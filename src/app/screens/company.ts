@@ -44,8 +44,8 @@ const figure = (story: Story): [number, string] => {
     case 'searching': return [story.possible, story.possible === 1 ? 'possible cause' : 'possible causes'];
     case 'found': { const n = story.found!.first.length; return [n, n === 1 ? 'cause' : 'causes']; }
     case 'preview': return [story.proposal!.affected.length, `of ${all} steps`];
-    case 'fix': return [story.plan!.affected.length, 'steps to run again'];
-    case 'rerunning': case 'done': return [ran.length + reused.length, `of ${story.plan!.affected.length} steps done`];
+    case 'fix': { const n = story.plan!.affected.length; return [n, n === 1 ? 'step to run again' : 'steps to run again']; }
+    case 'rerunning': case 'done': return [ran.length + reused.length, `of ${count(story.plan!.affected.length, 'step')} done`];
     default: return [story.shown, `of ${all} steps`];
   }
 };
