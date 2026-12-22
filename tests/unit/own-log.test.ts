@@ -112,9 +112,24 @@ test('a log without hashes can be read, but says so', async () => {
 test('a missing hash does not hide a change', async () => {
   const both = changed(all => { delete all[0]!.hash; all[7]!.result.pieces = 120; });
   assert.deepEqual((await readLog(both)).broken, { line: 8, missing: false, why: 'Its result is not the recorded one.' });
+  const hidden = changed(all => { delete all[7]!.hash; all[7]!.agent = 'Somebody else'; });
+  assert.deepEqual((await readLog(hidden)).broken, { line: 9, missing: false, why: 'It does not follow the entry before it.' });
+  assert.deepEqual((await readLog(changed(all => { delete all[7]!.hash; }))).broken?.line, 8);
   const same = changed(all => { delete all[7]!.hash; all[7]!.result.pieces = 120; });
   assert.equal((await readLog(same)).broken?.missing, false);
   assert.deepEqual((await readLog(changed(all => { delete all[0]!.hash; }))).broken?.missing, true);
+});
+
+test('a chain may count from any number, but it has to start at its beginning', async () => {
+  const chain = [entry(5, 'a'), entry(9, 'b')];
+  for (const [i, row] of chain.entries()) {
+    row.out = await sha(row.result);
+    row.prev = chain[i - 1]?.hash ?? '0';
+    const { result: _, ...body } = row;
+    row.hash = await sha(body);
+  }
+  assert.equal((await readLog(text(chain))).broken, undefined);
+  assert.deepEqual((await readLog(text(chain.slice(1)))).broken, { line: 1, missing: false, why: 'Something before it is missing.' });
 });
 
 test('a text and a record with the same hash stay apart', async () => {
@@ -161,6 +176,7 @@ test('what cannot be read is refused, with the reason and the line', async () =>
   await refused(text([entry(0, 'a'), entry(1, 'b', [['c', 0]])]), /^Line 2 reads "c" from entry 0/);
   await refused(text([{ seq: 0, type: 'rewind', step: 'a', from: 'main', branch: 'b', affected: [] }]), /no step/);
   await refused(text(Array.from({ length: LIMIT.entries + 1 }, (_, i) => entry(i, 'a'))), /up to 2000/);
-  await refused(example.replace('"pieces":12', '"pieces":12345678901234567890'), /^Line 8: a number .* too large/);
+  await refused(example.replace('"pieces":12', '"pieces":12345678901234567890'), /^Line 8: a number is too large/);
+  await refused(changed(all => { all[2]!.traceId = 1; }).replace('"traceId":1', '"traceId":1e400'), /^Line 3: a number is too large/);
   await refused('x'.repeat(LIMIT.bytes + 1), /too large/);
 });

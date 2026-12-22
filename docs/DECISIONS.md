@@ -46,3 +46,4 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **A step that ran more than once gets a number,** `quote (2)`. Every run is its own step, so a loop does not mix up results.
 - **Limits:** 5 MB, 2000 entries, 60 steps in the map. Very large whole numbers are refused, because JavaScript would round them. Change `LIMIT` and `MAP_LIMIT`.
 - **The file stays in the browser** and is not saved.
+- **Entry numbers must grow but may have gaps.** The chain of hashes already shows whether an entry is missing.

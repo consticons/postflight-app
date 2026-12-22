@@ -88,26 +88,27 @@ function parse(text: string): Line[] {
 /** Compares every hash in the file with what is really there. A hash that does not fit says more than a missing one. */
 async function findBreak(lines: Line[], outs: ReadonlyMap<number, string>): Promise<Break | undefined> {
   const differs = (written: unknown, real: string | undefined) => typeof written === 'string' && written !== real;
-  let before: LogEntry | undefined, gap: Break | undefined;
+  /** What the next entry has to name as the one before it. Nothing if that cannot be known. */
+  let link: string | undefined = '0', gap: Break | undefined;
   for (const { line, fields, entry } of lines) {
     const { hash, result: _, ...body } = fields, step = entry.type === 'step' ? entry : undefined;
-    const known = !before || typeof before.hash === 'string', chained = typeof entry.prev === 'string';
-    const why = chained && (entry.seq !== (before ? before.seq + 1 : 0) || (known && differs(entry.prev, before?.hash ?? '0')))
-      ? 'It does not follow the entry before it.'
+    const real = await sha(body);
+    const why = link !== undefined && differs(entry.prev, link)
+      ? entry === lines[0]!.entry ? 'Something before it is missing.' : 'It does not follow the entry before it.'
       : step && differs(step.out, outs.get(step.seq)) ? 'Its result is not the recorded one.'
-        : typeof hash === 'string' && differs(hash, await sha(body)) ? 'It is not the recorded entry.'
+        : differs(hash, real) ? 'It is not the recorded entry.'
           : step?.reads.some(read => differs(read.out, outs.get(read.seq))) ? 'It read something else than the log shows.'
             : undefined;
     if (why) return { line, missing: false, why };
-    const complete = [hash, entry.prev, ...(step ? [step.out, ...step.reads.map(read => read.out)] : [])];
-    if (complete.some(one => typeof one !== 'string')) gap ??= { line, missing: true, why: 'It has no complete hashes.' };
-    before = entry;
+    const whole = [entry.prev, ...(step ? [step.out, ...step.reads.map(read => read.out)] : [])].every(one => typeof one === 'string');
+    if (!whole || typeof hash !== 'string') gap ??= { line, missing: true, why: 'It has no complete hashes.' };
+    link = typeof hash === 'string' ? hash : whole ? real : undefined;
   }
   return gap;
 }
 
 /** JavaScript rounds very large whole numbers. A rounded result would be shown as if it were the real one. */
-const rounded = (value: unknown): boolean => typeof value === 'number' ? Number.isInteger(value) && !Number.isSafeInteger(value)
+const rounded = (value: unknown): boolean => typeof value === 'number' ? !Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))
   : value !== null && typeof value === 'object' && Object.values(value).some(rounded);
 
 /**
@@ -123,7 +124,10 @@ export async function readLog(text: string): Promise<OwnLog> {
   const flight = new Postflight(), head = flight.branches.get('main')!, steps: StepEntry[] = [];
   let last = -1;
 
-  for (const { line, entry, result } of lines) {
+  for (const { line, fields, entry, result } of lines) {
+    let tooLarge: boolean;
+    try { tooLarge = rounded(fields); } catch { throw new LogError(`Line ${line} cannot be read.`); }
+    if (tooLarge) throw new LogError(`Line ${line}: a number is too large to be read exactly. Write it as text.`);
     if (entry.seq <= last) throw new LogError(`Line ${line}: "seq" must be higher than in the entry before.`);
     last = entry.seq;
     if (entry.type !== 'step') continue;
@@ -141,9 +145,8 @@ export async function readLog(text: string): Promise<OwnLog> {
     runs.set(entry.step, run);
     taken.add(id);
 
-    let hash: string, tooLarge: boolean;
-    try { hash = await sha(result); tooLarge = rounded(result); } catch { throw new LogError(`Line ${line}: "result" cannot be read.`); }
-    if (tooLarge) throw new LogError(`Line ${line}: a number in "result" is too large to be read exactly. Write it as text.`);
+    let hash: string;
+    try { hash = await sha(result); } catch { throw new LogError(`Line ${line}: "result" cannot be read.`); }
     ids.set(entry.seq, { step: entry.step, id });
     outs.set(entry.seq, hash);
     const out = String(entry.seq);
