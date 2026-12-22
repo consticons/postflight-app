@@ -54,8 +54,7 @@ test('break a step yourself, and it is found', async ({ page }, info) => {
   if (desktop) await expect(page.locator('.map [data-mark=wrong]')).toHaveAttribute('data-step', 'order');
   await shot('6-found');
   await press('See what goes back');
-  await expect(page.getByText('the preview ends here')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Rewind/ })).toHaveCount(0);
+  await expect(page.getByText('Nothing has changed yet.')).toBeVisible();
   await shot('7-preview');
 
   await press('Start over');
@@ -78,6 +77,7 @@ for (const { row, label, change, end, says } of [
     const input = page.getByRole(change === 'no' ? 'combobox' : 'textbox', { name: label });
     if (change === 'no') await input.selectOption(change);
     else await input.fill(change);
+    if (change === 'no') expect(await input.locator('option').evaluateAll(all => all.map(one => (one as HTMLOptionElement).value))).toEqual(['true', 'false']);
     await page.screenshot({ path: info.outputPath('form.png') });
     await page.getByRole('button', { name: 'Run with this mistake' }).click();
     await page.getByRole('button', { name: `Open ${end}` }).click();

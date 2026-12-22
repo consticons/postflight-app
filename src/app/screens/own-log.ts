@@ -62,6 +62,7 @@ function allSteps(view: View, go: Go): Panel {
         + 'It cannot run them again, because the log holds results, not agents.'),
       el('p', { class: 'hint next' }, 'Open a result that looks wrong to you.'),
       ...(log.rewinds ? [el('p', { class: 'hint next' }, `${count(log.rewinds, 'rewind')} in this log. A step that ran again has a number.`)] : []),
+      ...(log.stops ? [el('p', { class: 'hint next' }, `A check stopped ${count(log.stops, 'result')} in this log. Nothing was built on ${log.stops === 1 ? 'it' : 'them'}.`)] : []),
       rows(go, log.steps.map(({ step }) => step), 'Steps', step => [
         el('span', { class: 'agent' }, entryOf(view, step).agent),
         el('span', { class: 'result' }, cut(resultText(output(view, step))).trim() || 'empty'),

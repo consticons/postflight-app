@@ -38,7 +38,7 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **One mistake per run,** but it may cover several fields of the step. "Start over" gives the next try. Only the first wrong field is named, as the check in `src/companies/rules.ts` stops there.
 - **The app suggests where to complain:** the last result that came out different. Any other result works too. The search never gets to know the change.
 - **Limits:** numbers between minus and plus 1,000,000, texts up to 120 characters and never empty. Change `src/app/panels/break.ts`.
-- **No rewind without a fix.** Until task 5 the preview of your own mistake ends there, instead of leading to an empty panel.
+- **No rewind without a fix.** If a step has no prepared fix, the preview ends there, instead of leading to an empty panel. Since task 5 every step with a rule has one.
 
 ## Task 4, the net (22 December 2026)
 
@@ -50,6 +50,16 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **The places are found in the background** (`src/app/networker.ts`), so that the page does not stop. If it is too tight, everything gets a little smaller until nothing overlaps and no line runs behind the pill of a step it has nothing to do with. On screens narrower than 1100 pixels the first screen has no picture and does not compute one.
 - **Own logs use the same map,** without departments. Long names are cut after 21 characters in the map, the card shows them in full. Logs with more than 60 steps stay a list, on a phone already from about 30 to 40 steps, when they no longer fit.
 - **No dots that travel along the lines all the time,** as in the film. Lines draw themselves once when a step runs. Reason: SPEC.md asks for no drama and not the same animation twice.
+
+## Task 5, both fixes (23 December 2026)
+
+- **The built-in check is the check that found the mistake.** It moves from the search to the place right behind the agent. No second set of rules. Change `write` in `src/core/postflight.ts`.
+- **A stopped agent tries again, once.** Only stopping would leave everything after it without a result, and correcting by hand is not offered. If the second try is wrong too, it is stopped as well and the run ends there with an error.
+- **In the demo the second try is always right,** because the agents follow fixed rules. A real model may fail again. Change `retry` where `src/app/story.ts` calls `rerun`.
+- **A stopped result is in the log** as its own kind of entry, `stop`, with its content. It counts nowhere and no step can read it. Loading a log accepts this kind too.
+- **"Until now" for your own mistake** reads "Whatever you read, write pieces 1200", because that is what the changed step really does.
+- **Each step has its right instruction as a text** in `instructions` of its company. The rule in code decides, the text explains it. Tests make sure that none is missing, not that the words are right.
+- **Two cards with a button each,** no selection first. Change `fixPanel` in `src/app/panels/rewind.ts`.
 
 ## Task 7, second company (22 December 2026)
 

@@ -15,6 +15,12 @@ export const plain = (value: Json | undefined): string => {
   return value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value);
 };
 
+/** Text in quotation marks, so that a sentence is not mistaken for part of ours. */
+export const quoted = (value: Json | undefined): string => (typeof value === 'string' ? `“${value}”` : plain(value));
+
+/** `a, b and c` */
+export const listed = (all: string[]): string => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
+
 /** The fields of a result. A result that is not a record counts as one field without a name. */
 export const fieldsOf = (result: Json | undefined): [string, Json][] => {
   if (result === undefined) return [];
