@@ -28,6 +28,8 @@ export const companyScreen: Screen = (root, signal) => {
 
   const play = async () => {
     list.replaceChildren();
+    map.replaceChildren();
+    progress(0);
     // The places in the net have to be known before the first step is shown, so the company runs once and is replayed
     // to the eye entry by entry.
     const flight = await runCompany(company), entries = stepEntries(flight), net = drawNet(entries);

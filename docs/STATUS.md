@@ -3,7 +3,7 @@
 ## Done
 
 - 22 December 2026, trial run before the first task: nine core tests pass, Chromium takes screenshots through Playwright, PostgreSQL 16 starts, and `supabase start` loads its images and runs (start `dockerd` first, the first start takes about two minutes).
-- **Task 1, base.** Vite, TypeScript, lock file, `npm run build`. Typed core in `src/core/`, checked without browser types so that no interface code gets in. The nine tests are unchanged, one more computes every value of the order case in SPEC.md. First screen and a real run of the order case, with one Playwright test at 1440 x 900 and 390 x 844.
+- **Task 1, base.** Vite, TypeScript, lock file, `npm run build`. Typed core in `src/core/`, checked without browser types so that no interface code gets in. The nine tests are unchanged, one more computes every value of the order case in SPEC.md. First screen and a real run of the order case, with one Playwright test at 1440 x 900 and 390 x 844. A reviewer who did not write it compared the typed core with the original (3622 calls, no difference in results or logs) and clicked through the app. Its findings are fixed and were checked again, except two last small ones in the error case of a run, which only the author checked.
 
 ## Open
 

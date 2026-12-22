@@ -19,5 +19,5 @@ export const startScreen: Screen = (root, signal) => {
       picture)));
   void runCompany(steps()).then(flight => {
     if (!signal.aborted) picture.append(drawNet(stepEntries(flight)).element);
-  });
+  }).catch(console.error); // the picture is missing then, the screen still works
 };
