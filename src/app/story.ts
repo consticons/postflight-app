@@ -1,4 +1,5 @@
 import type { Company, Fix } from '../companies/company.ts';
+import { canonical } from '../core/index.ts';
 import type {
   Check, FindResult, Finding, Json, Postflight, RerunOptions, RerunResult, RewindPlan, StepEntry,
 } from '../core/index.ts';
@@ -12,6 +13,9 @@ export interface Look { mark: Mark; label?: string }
 
 /** The field of a source that a wrong value goes back to, the values taken from it, and the step that took them. */
 export interface Origin { via: string; step: string; field: string; words: Json[] }
+
+/** What the visitor made a step write instead of its own result. */
+export interface Mistake { step: string; result: Json }
 
 /** Time after each step, so that people can follow. The work itself takes no noticeable time. */
 const PAUSE = { run: 160, search: 420, rerun: 260 };
@@ -43,19 +47,26 @@ export class Story {
   again: RerunResult = { ran: [], reused: [], held: [] };
   /** What the held steps would send. A step without a draft waits for another held step. */
   drafts = new Map<string, Json>();
+  /** The mistake the visitor built in. Only the screen reads it. The search is never told. */
+  mistake: Mistake | undefined;
   busy = false;
   error = '';
 
   readonly company: Company;
+  /** The visitor breaks a step of a company without a mistake. Otherwise the company brings its own mistake. */
+  readonly own: boolean;
+  /** The results before the visitor broke a step. */
+  private intact: Postflight | undefined;
   private readonly changed: () => void;
   private readonly signal: AbortSignal;
   private readonly pause: (ms: number) => Promise<void>;
 
   constructor(
     company: Company, changed: () => void, signal: AbortSignal,
-    pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms)),
+    pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms)), own = false,
   ) {
     this.company = company;
+    this.own = own;
     this.changed = changed;
     this.signal = signal;
     this.pause = pause;
@@ -65,15 +76,24 @@ export class Story {
 
   run(): Promise<void> {
     return this.act('running', async () => {
-      // The places in the net have to be known before the first step is shown, so the company runs once and is
-      // replayed to the eye entry by entry.
-      this.flight = await runCompany(this.company.steps);
-      this.entries = stepEntries(this.flight);
-      for (this.shown = 0; this.shown < this.entries.length;) {
-        this.shown++;
-        await this.beat(PAUSE.run);
-      }
-      this.phase = 'ran';
+      await this.play(await runCompany(this.company.steps));
+    });
+  }
+
+  /** Can this step get a mistake now? It needs a rule, otherwise nobody could ever tell that it is wrong. */
+  canBreak(step: string): boolean {
+    return this.own && !this.busy && this.phase === 'ran' && !this.mistake && this.hasRule(step);
+  }
+
+  /** The company runs once more from an empty log, and this step writes the given result instead of its own. */
+  breakStep(step: string, result: Json): Promise<void> {
+    if (!this.canBreak(step) || canonical(result) === canonical(this.output(step))) return Promise.resolve();
+    return this.act('running', async () => {
+      const flight = await runCompany(this.company.steps.map(def => (def.id === step ? { ...def, run: () => result } : def)));
+      this.intact = this.flight;
+      this.mistake = { step, result };
+      this.open = undefined;
+      await this.play(flight);
     });
   }
 
@@ -176,7 +196,7 @@ export class Story {
 
   /** The first wrong step. */
   get cause(): Finding | undefined { return this.found?.first[0]; }
-  get fix(): Fix | undefined { return this.cause && this.company.fixes[this.cause.step]; }
+  get fix(): Fix | undefined { return this.cause && !this.mistake && this.company.fixes[this.cause.step] || undefined; }
   /** Suspects that are not cleared yet. */
   get possible(): number {
     return this.suspects.filter(step => this.checks.get(step)?.result !== 'cleared').length;
@@ -188,6 +208,16 @@ export class Story {
   }
   entry(step: string): StepEntry { return this.entries.find(entry => entry.step === step)!; }
   isSource(step: string): boolean { return !this.entry(step).reads.length; }
+  hasRule(step: string): boolean {
+    return !this.isSource(step) && !!this.company.steps.find(def => def.id === step)?.check;
+  }
+  /** Results that came out differently because of the mistake the visitor built in, without the broken step itself. */
+  get damaged(): string[] {
+    const { intact, mistake } = this;
+    if (!intact || !mistake) return [];
+    return this.entries.map(entry => entry.step)
+      .filter(step => step !== mistake.step && canonical(this.output(step)) !== canonical(intact.output(step)));
+  }
   output(step: string): Json | undefined { return this.flight?.output(step, this.branch); }
   /** What the step had written before the last rewind. */
   previous(step: string): Json | undefined { return this.flight?.previous(step, this.branch); }
@@ -245,6 +275,20 @@ export class Story {
   private get core(): Postflight {
     if (!this.flight) throw new Error('nothing has run yet');
     return this.flight;
+  }
+
+  /**
+   * Shows a finished run entry by entry. The places in the net have to be known before the first step is shown,
+   * so the company has already run by then.
+   */
+  private async play(flight: Postflight): Promise<void> {
+    this.flight = flight;
+    this.entries = stepEntries(flight);
+    for (this.shown = 0; this.shown < this.entries.length;) {
+      this.shown++;
+      await this.beat(PAUSE.run);
+    }
+    this.phase = 'ran';
   }
 
   private options(): RerunOptions {

@@ -92,8 +92,9 @@ export const departments: Readonly<Record<string, string>> = {
   'Route agent': 'Delivery',
 };
 
-export const orderCompany = (): Company => ({
-  steps: steps(),
+/** Pass `{ mistake: false }` for a company in which every agent does its job, ready to be broken by the visitor. */
+export const orderCompany = (options?: { mistake?: boolean }): Company => ({
+  steps: steps(options),
   departments,
   complaint: {
     step: 'shipping',

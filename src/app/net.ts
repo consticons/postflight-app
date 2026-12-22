@@ -57,7 +57,7 @@ export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step:
       line.append(path);
     }
     const label = svg('text', { class: 'label', x: spot.x, y: spot.y + spot.height / 2 - 3 });
-    const pill = svg('g', { 'data-step': step }, svg('rect', {
+    const pill = svg('g', { 'data-step': step, class: !spot.land && 'alone' }, svg('rect', {
       class: 'hit', x: spot.x - spot.width / 2, y: spot.y - spot.height / 2, width: spot.width, height: spot.height,
     }));
     if (reads.length) {

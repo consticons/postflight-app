@@ -14,12 +14,12 @@ test('from the first screen to a finished run, without an account', async ({ pag
   await page.screenshot({ path: info.outputPath('start.png') });
 
   await page.getByRole('link', { name: 'Try it without an account' }).click();
-  await expect(page).toHaveURL(/#\/run$/);
+  await expect(page).toHaveURL(/#\/break$/);
   await page.screenshot({ path: info.outputPath('before.png') });
   await page.getByRole('button', { name: 'Run the company' }).click();
   await expect(page.getByRole('status')).toHaveText('19 of 19 steps');
   await expect(page.getByRole('listitem')).toHaveCount(19);
-  await expect(page.getByRole('listitem').filter({ hasText: 'Quote agent' })).toContainText('pieces 12');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Quote agent' })).toContainText('pieces 120');
   await expect(page.getByRole('button', { name: 'Start over' })).toBeFocused();
   await expect(page.locator('.map .title')).toHaveCount(8);
   await expect(page.locator('.map .pills > g:not(.off)')).toHaveCount(19);

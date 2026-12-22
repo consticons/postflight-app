@@ -28,12 +28,16 @@ export const foundPanel: DrawPanel = story => {
   if (!cause) {
     return {
       body: [el('p', { class: 'hint' }, `${count(checked, 'step')} checked, ${count(suspects.length - unsure.length - checked, 'source')}. ${unsure.length
-        ? 'None of the checked ones is wrong.' : 'Each result follows from what the step read.'}`), ...notSure],
+        ? 'None of the checked ones is wrong.' : 'Each result follows from what the step read.'}`), ...notSure,
+      ...(story.mistake && !suspects.includes(story.mistake.step)
+        ? [el('p', { class: 'hint' }, `${stepName(story.complaint!)} does not build on the ${story.mistake.step} you changed.`)] : [])],
       actions: [back],
     };
   }
   return {
     body: [
+      ...(story.mistake?.step === cause.step
+        ? [el('p', { class: 'hint found' }, 'This is the step you broke. The search was not told.')] : []),
       stepCard(story, cause.step),
       el('p', { class: 'hint' }, `${count(cleared.length, 'other step')} cleared.`),
       ...notSure,

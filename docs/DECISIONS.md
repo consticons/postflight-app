@@ -31,6 +31,15 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Buttons in the panel do not react for 0.6 seconds after it changes,** so that a double click cannot confirm the next step unread. Change `SETTLE` in `src/app/screens/company.ts`.
 - **"Everything is right again"** appears only after every step was checked once more and nothing waits.
 
+## Task 3, break any step (22 December 2026)
+
+- **Your own mistake goes into a company without a mistake.** With the quote mistake still inside, the search would often find that one first. Change `companyScreen(true)` in `src/app/main.ts`.
+- **Breaking a step starts a new run with an empty log.** The run without the mistake is kept only to count which results came out different. Change `breakStep` in `src/app/story.ts`.
+- **One mistake per run,** but it may cover several fields of the step. "Start over" gives the next try. Only the first wrong field is named, as the check in `src/companies/rules.ts` stops there.
+- **The app suggests where to complain:** the last result that came out different. Any other result works too. The search never gets to know the change.
+- **Limits:** numbers between minus and plus 1,000,000, texts up to 120 characters and never empty. Change `src/app/panels/break.ts`.
+- **No rewind without a fix.** Until task 5 the preview of your own mistake ends there, instead of leading to an empty panel.
+
 ## Task 4, the net (22 December 2026)
 
 - **What is a pill, what is a dot:** every piece of work by an agent is a pill with the name of the agent, the file it wrote is the small dot below. Lines start at the file and end at the agent that read it. Sources have no agent at work, so they are only a dot. An agent that worked three times (Finance agent) has three pills, because each can be right or wrong on its own.
@@ -38,6 +47,8 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **The places are computed** in the browser from the log and the size of the window (`src/app/netlayout.ts`), not drawn by hand. The same log and size always give the same map. To change the look of the arrangement: the weights in `behind`, `clash`, `stretch` and `borders`.
 - **The way back** from the complaint to the cause is a strong white line, as in the film. It is the shortest way along what was really read.
 - **On a phone** the whole map stands above the list. When the panel is about one step, or asks for a yes, the map shrinks to a strip around that step, so that the panel can be read. The words "did its job" are left out on small maps, the colour and the panel say it. Change `near` in `src/app/screens/company.ts`.
+- **The places are found in the background** (`src/app/networker.ts`), so that the page does not stop. If it is too tight, everything gets a little smaller until nothing overlaps and no line runs behind the pill of a step it has nothing to do with. On screens narrower than 1100 pixels the first screen has no picture and does not compute one.
+- **Own logs use the same map,** without departments. Long names are cut after 21 characters in the map, the card shows them in full. Logs with more than 60 steps stay a list.
 - **No dots that travel along the lines all the time,** as in the film. Lines draw themselves once when a step runs. Reason: SPEC.md asks for no drama and not the same animation twice.
 
 ## Task 7, second company (22 December 2026)

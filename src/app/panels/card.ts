@@ -12,6 +12,9 @@ export const verdict = (story: Story, check: Check | undefined): string => {
   return story.isSource(check.step) ? 'source' : 'did its job';
 };
 
+/** Text in quotation marks, so that a sentence is not mistaken for part of ours. */
+const quoted = (value: Json | undefined): string => (typeof value === 'string' ? `“${value}”` : plain(value));
+
 /** What a step read, what it wrote, and what does not match. */
 export function stepCard(story: Story, step: string): HTMLElement {
   const { agent, reads } = story.entry(step), check = story.checks.get(step), result = story.output(step);
@@ -23,7 +26,7 @@ export function stepCard(story: Story, step: string): HTMLElement {
   const quote = (origin: Origin) => {
     const text = plain((story.output(origin.step) as Record<string, Json>)[origin.field]);
     return el('blockquote', {}, el('span', { class: 'state' }, `From the ${origin.step}`),
-      el('p', {}, ...highlight(text, origin.words.map(plain)).map(([part, hit]) => (hit ? el('mark', {}, part) : part))));
+      el('p', {}, ...(fieldName(origin.field) ? [`${fieldName(origin.field)} `] : []), ...highlight(text, origin.words.map(plain)).map(([part, hit]) => (hit ? el('mark', {}, part) : part))));
   };
   const origins = field ? story.origins(step, field) : [];
   const read = reads.map(({ step: from }) => {
@@ -35,7 +38,7 @@ export function stepCard(story: Story, step: string): HTMLElement {
     fields(result, new Set(field ? [field] : [])),
   ]);
   const should = field && check ? [el('p', { class: 'should' },
-    `${stepName(fieldName(field) || field)} should be ${plain(check.expected)}, not ${plain(check.found)}.`)] : [];
+    `${stepName(fieldName(field) || field)} should be ${quoted(check.expected)}, not ${quoted(check.found)}.`)] : [];
   return el('article', { class: 'card' },
     el('h2', {}, reads.length ? `What the ${agent} did` : `${stepName(step)}, a source`), ...should, ...read, wrote);
 }

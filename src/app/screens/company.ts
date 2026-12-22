@@ -26,6 +26,8 @@ const title = (story: Story): string => {
     case 'rerunning': return 'Only this runs again.';
     case 'done': return story.allRight ? 'Everything is right again.' : story.again.held.length
       ? `${count(story.again.held.length, 'step')} wait${story.again.held.length === 1 ? 's' : ''} for you.` : 'Not everything is right yet.';
+    case 'ran': if (story.own) return story.mistake ? 'Something is wrong now.' : 'Break any step.';
+    // falls through
     default: return 'Your company';
   }
 };
@@ -53,8 +55,11 @@ const figure = (story: Story): [number, string] => {
   }
 };
 
-/** Run the company, find the first wrong step, rewind, fix, run again. The net stays, the panel beside it changes. */
-export const companyScreen: Screen = (root, leaving) => {
+/**
+ * Run the company, find the first wrong step, rewind, fix, run again. The net stays, the panel beside it changes.
+ * With `own` the visitor breaks a step first, without it the company brings its own mistake.
+ */
+export const companyScreen = (own: boolean): Screen => (root, leaving) => {
   const heading = el('h1'), status = el('p', { class: 'count', role: 'status' });
   const start = el('button', { class: 'btn', type: 'button' });
   const body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
@@ -62,7 +67,7 @@ export const companyScreen: Screen = (root, leaving) => {
   let story: Story, visit: AbortController, shown = '', settled = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const company = orderCompany(), map = netMap({
+  const company = orderCompany({ mistake: !own }), map = netMap({
     departments: company.departments, empty: 'Nothing has run yet.', crowded: 'This company is too large for the map. All steps are in the list.',
     signal: leaving,
     onPick: step => {
@@ -124,7 +129,7 @@ export const companyScreen: Screen = (root, leaving) => {
   const begin = () => {
     visit?.abort();
     visit = new AbortController();
-    story = new Story(company, render, AbortSignal.any([leaving, visit.signal]));
+    story = new Story(company, render, AbortSignal.any([leaving, visit.signal]), undefined, own);
     render();
     map.prepare(company.steps.map(({ id, agent, reads }) => ({ step: id, agent, reads: reads.map(step => ({ step })) })));
   };

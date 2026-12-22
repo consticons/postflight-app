@@ -109,7 +109,7 @@ export function netMap({ departments = {}, onPick, empty, crowded, signal }: Opt
         net = undefined;
         latest++;
         if (of.length) {
-          element.replaceChildren();
+          element.replaceChildren(el('p', { class: 'empty wait' }, 'Drawing the map.'));
           void draw();
         } else say(empty);
       }
