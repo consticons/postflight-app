@@ -32,6 +32,15 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Buttons in the panel do not react for 0.6 seconds after it changes,** so that a double click cannot confirm the next step unread. Change `SETTLE` in `src/app/screens/company.ts`.
 - **"Everything is right again"** appears only after every step was checked once more and nothing waits.
 
+## Task 3, break any step (22 December 2026)
+
+- **Your own mistake goes into a company without a mistake.** With the quote mistake still inside, the search would often find that one first. Change `companyScreen(true)` in `src/app/main.ts`.
+- **Breaking a step starts a new run with an empty log.** The run without the mistake is kept only to count which results came out different. Change `breakStep` in `src/app/story.ts`.
+- **One mistake per run,** but it may cover several fields of the step. "Start over" gives the next try. Only the first wrong field is named, as the check in `src/companies/rules.ts` stops there.
+- **The app suggests where to complain:** the last result that came out different. Any other result works too. The search never gets to know the change.
+- **Limits:** numbers between minus and plus 1,000,000, texts up to 120 characters and never empty. Change `src/app/panels/break.ts`.
+- **No rewind without a fix.** Until task 5 the preview of your own mistake ends there, instead of leading to an empty panel.
+
 ## Task 7, second company (22 December 2026)
 
 - **The case:** a returned desk lamp. The mistake is the day from which 30 days count (order instead of delivery). The number itself is right, so only the policy text shows the mistake. Change `ruleWrong` in `src/companies/support.ts`.

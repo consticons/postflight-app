@@ -81,8 +81,9 @@ export const steps = ({ mistake = true }: { mistake?: boolean } = {}): StepDef[]
   job('report', 'Reporting agent', ['books'], i => ({ revenue: i.books.booked })),
 ];
 
-export const orderCompany = (): Company => ({
-  steps: steps(),
+/** Pass `{ mistake: false }` for a company in which every agent does its job, ready to be broken by the visitor. */
+export const orderCompany = (options?: { mistake?: boolean }): Company => ({
+  steps: steps(options),
   complaint: {
     step: 'shipping',
     from: 'The customer',
