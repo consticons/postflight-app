@@ -7,6 +7,9 @@ export default defineConfig({
   testDir: 'tests/browser',
   workers: '100%',
   fullyParallel: true,
+  // The whole story has pauses for the eye, and a full page picture can take two seconds without a graphics card.
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
   forbidOnly: !!process.env.CI,
   use: { baseURL: url },
   projects: [

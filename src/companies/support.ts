@@ -97,8 +97,20 @@ export const steps = ({ mistake = true }: { mistake?: boolean } = {}): StepDef[]
   })),
 ];
 
+export const departments: Readonly<Record<string, string>> = {
+  Customer: 'Customers', 'Mail agent': 'Customers',
+  'Inbox agent': 'Support', 'Returns agent': 'Support', 'Refund agent': 'Support',
+  Handbook: 'Policies', 'Policy agent': 'Policies', 'Date agent': 'Policies',
+  'Shop system': 'Shop',
+  'Parcel service': 'Delivery',
+  'Stock agent': 'Warehouse',
+  Finance: 'Finance', 'Finance agent': 'Finance', 'Payment agent': 'Finance',
+  'Survey tool': 'Quality', 'Quality agent': 'Quality',
+};
+
 export const supportCompany = (options?: { mistake?: boolean }): Company => ({
   steps: steps(options),
+  departments,
   complaint: {
     step: 'reply',
     from: 'The customer',
