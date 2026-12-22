@@ -37,3 +37,12 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **The case:** a returned desk lamp. The mistake is the day from which 30 days count (order instead of delivery). The number itself is right, so only the policy text shows the mistake. Change `ruleWrong` in `src/companies/support.ts`.
 - **After the deadline the customer gets a voucher, not a refusal.** So something wrong has really left the company, a payout and a reply. After the fix the voucher cannot be taken back, the app says so in the preview.
 - **A refund rule with an unknown starting day counts zero days.** This only happens if a visitor types one. Change `startDay`.
+
+## Task 8, own log (22 December 2026)
+
+- **A broken file is refused, a log whose hashes do not fit is shown with a red note.** Looking into a changed log can be exactly what somebody needs. A log without hashes is shown too, with "Nobody can tell if it was changed". Change `findBreak` in `src/core/own-log.ts`.
+- **No rules are applied, even if the step names are those of our own companies.** A foreign step called `quote` may mean something else. So the example log says "not sure" everywhere, as SPEC.md asks.
+- **Sources are "not sure" too** and stay possible causes. In our own companies they count as cleared.
+- **A step that ran more than once gets a number,** `quote (2)`. Every run is its own step, so a loop does not mix up results.
+- **Limits:** 5 MB, 2000 entries, 60 steps in the map. Very large whole numbers are refused, because JavaScript would round them. Change `LIMIT` and `MAP_LIMIT`.
+- **The file stays in the browser** and is not saved.

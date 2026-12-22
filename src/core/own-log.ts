@@ -12,7 +12,10 @@ export class LogError extends Error {}
 export interface Break { line: number; missing: boolean; why: string }
 
 export interface OwnLog {
-  /** The steps of the file. A step that ran more than once has a number from the second time on: `quote (2)`. */
+  /**
+   * The steps of the file. A step that ran more than once has a number from the second time on: `quote (2)`.
+   * `out` names the entry here, not the content, because a text and a record can share a hash.
+   */
   steps: StepEntry[];
   rewinds: number;
   /** Nothing here means that every hash fits. */
@@ -82,24 +85,30 @@ function parse(text: string): Line[] {
   return rows.map(({ row, line }) => parseLine(row, line));
 }
 
-/** Compares every hash in the file with what is really there. */
+/** Compares every hash in the file with what is really there. A hash that does not fit says more than a missing one. */
 async function findBreak(lines: Line[], outs: ReadonlyMap<number, string>): Promise<Break | undefined> {
-  let before: LogEntry | undefined;
+  const differs = (written: unknown, real: string | undefined) => typeof written === 'string' && written !== real;
+  let before: LogEntry | undefined, gap: Break | undefined;
   for (const { line, fields, entry } of lines) {
-    const { hash, result: _, ...body } = fields;
-    const missing = typeof hash !== 'string' || typeof entry.prev !== 'string'
-      || (entry.type === 'step' && [entry.out, ...entry.reads.map(read => read.out)].some(out => typeof out !== 'string'));
-    const why = missing ? 'It has no complete hashes.'
-      : entry.seq !== (before ? before.seq + 1 : 0) || entry.prev !== (before?.hash ?? '0') ? 'It does not follow the entry before it.'
-        : entry.type === 'step' && entry.out !== outs.get(entry.seq) ? 'Its result is not the recorded one.'
-          : (await sha(body)) !== hash ? 'It is not the recorded entry.'
-            : entry.type === 'step' && entry.reads.some(read => read.out !== outs.get(read.seq)) ? 'It read something else than the log shows.'
-              : undefined;
-    if (why) return { line, missing, why };
+    const { hash, result: _, ...body } = fields, step = entry.type === 'step' ? entry : undefined;
+    const known = !before || typeof before.hash === 'string', chained = typeof entry.prev === 'string';
+    const why = chained && (entry.seq !== (before ? before.seq + 1 : 0) || (known && differs(entry.prev, before?.hash ?? '0')))
+      ? 'It does not follow the entry before it.'
+      : step && differs(step.out, outs.get(step.seq)) ? 'Its result is not the recorded one.'
+        : typeof hash === 'string' && differs(hash, await sha(body)) ? 'It is not the recorded entry.'
+          : step?.reads.some(read => differs(read.out, outs.get(read.seq))) ? 'It read something else than the log shows.'
+            : undefined;
+    if (why) return { line, missing: false, why };
+    const complete = [hash, entry.prev, ...(step ? [step.out, ...step.reads.map(read => read.out)] : [])];
+    if (complete.some(one => typeof one !== 'string')) gap ??= { line, missing: true, why: 'It has no complete hashes.' };
     before = entry;
   }
-  return undefined;
+  return gap;
 }
+
+/** JavaScript rounds very large whole numbers. A rounded result would be shown as if it were the real one. */
+const rounded = (value: unknown): boolean => typeof value === 'number' ? Number.isInteger(value) && !Number.isSafeInteger(value)
+  : value !== null && typeof value === 'object' && Object.values(value).some(rounded);
 
 /**
  * Reads a log from a file. What cannot be read is refused with the line it is in. Hashes that do not fit are reported,
@@ -124,7 +133,7 @@ export async function readLog(text: string): Promise<OwnLog> {
       if (source?.step !== step) {
         throw new LogError(`Line ${line} reads "${short(step)}" from entry ${seq}. There is no such step before it.`);
       }
-      return { step: source.id, seq, out: outs.get(seq)! };
+      return { step: source.id, seq, out: String(seq) };
     });
 
     let run = (runs.get(entry.step) ?? 0) + 1, id = entry.step;
@@ -132,10 +141,12 @@ export async function readLog(text: string): Promise<OwnLog> {
     runs.set(entry.step, run);
     taken.add(id);
 
-    let out: string;
-    try { out = await sha(result); } catch { throw new LogError(`Line ${line}: "result" cannot be read.`); }
+    let hash: string, tooLarge: boolean;
+    try { hash = await sha(result); tooLarge = rounded(result); } catch { throw new LogError(`Line ${line}: "result" cannot be read.`); }
+    if (tooLarge) throw new LogError(`Line ${line}: a number in "result" is too large to be read exactly. Write it as text.`);
     ids.set(entry.seq, { step: entry.step, id });
-    outs.set(entry.seq, out);
+    outs.set(entry.seq, hash);
+    const out = String(entry.seq);
     flight.blobs.set(out, result);
     const node: StepEntry = { ...entry, step: id, reads, out };
     head.set(id, node);

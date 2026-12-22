@@ -17,6 +17,7 @@ const cut = (text: string, length = 160): string => (text.length > length ? `${t
 /** Real agents write long texts. The card shows the beginning and opens the rest on request. */
 function content(result: Json | undefined): HTMLElement {
   const text = resultText(result), start = cut(text, 400);
+  if (!text.trim()) return el('p', { class: 'long' }, 'empty');
   if (start === text) return fields(result);
   const more = el('button', { type: 'button', class: 'more' }, 'Show all'), box = el('p', { class: 'long' }, start, ' ', more);
   more.addEventListener('click', () => {
@@ -28,14 +29,15 @@ function content(result: Json | undefined): HTMLElement {
   return box;
 }
 
-/** Long names do not fit into the map of a long chain. A map with steps on top of each other helps nobody. */
+/** Long names do not fit into every map. Steps on top of each other or beyond the edge help nobody. */
 function crowded(map: SVGSVGElement): boolean {
   const at = (rect: Element, name: string) => Number(rect.getAttribute(name));
   const pills = [...map.querySelectorAll('.pills rect')].map(rect => {
     const x = at(rect, 'x'), y = at(rect, 'y');
     return { x, y, right: x + at(rect, 'width'), bottom: y + at(rect, 'height') };
   });
-  return pills.some((a, i) => pills.slice(i + 1).some(b => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom));
+  const { x, width } = map.viewBox.baseVal;
+  return pills.some((a, i) => a.x < x || a.right > x + width || pills.slice(i + 1).some(b => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom));
 }
 const names = (steps: string[]): string =>
   steps.slice(0, 5).map(stepName).join(', ') + (steps.length > 5 ? ` and ${steps.length - 5} more` : '');
@@ -48,7 +50,7 @@ const entryOf = ({ log }: View, step: string) => log.steps.find(entry => entry.s
 const output = ({ log }: View, step: string): Json | undefined => log.flight.output(step);
 
 function proof({ broken }: OwnLog): HTMLElement {
-  const [kind, title, text] = !broken ? ['right', 'The hashes fit.', 'No entry was changed, and none is missing in between.']
+  const [kind, title, text] = !broken ? ['right', 'The hashes fit.', 'Every entry fits the one before it. A missing end would not show.']
     : broken.missing ? ['', 'Nobody can tell if it was changed.', `Line ${broken.line}: ${broken.why}`]
       : ['wrong', 'The hashes do not fit.', `Line ${broken.line}: ${broken.why}`];
   return el('div', { class: `proof ${kind}` }, el('h2', {}, title), el('p', {}, text));
@@ -72,7 +74,7 @@ function allSteps(view: View, go: Go): Panel {
       ...(log.rewinds ? [el('p', { class: 'hint next' }, `${count(log.rewinds, 'rewind')} in this log. A step that ran again has a number.`)] : []),
       rows(go, log.steps.map(({ step }) => step), 'Steps', step => [
         el('span', { class: 'agent' }, entryOf(view, step).agent),
-        el('span', { class: 'result' }, cut(resultText(output(view, step)))),
+        el('span', { class: 'result' }, cut(resultText(output(view, step))).trim() || 'empty'),
       ]),
     ],
   };
@@ -145,7 +147,7 @@ function drawLog(log: OwnLog, another: () => void): HTMLElement {
 
   if (log.steps.length <= MAP_LIMIT) net = drawNet(log.steps, step => go({ open: step }));
   if (net && crowded(net.element)) net = undefined;
-  map.append(net?.element ?? el('p', { class: 'empty' }, `This log is too large for the map. All ${count(log.steps.length, 'step')} are in the list.`));
+  map.append(net?.element ?? el('p', { class: 'empty' }, `This log is too wide for the map. All ${count(log.steps.length, 'step')} are in the list.`));
   render();
   return el('section', { class: 'company own-log' },
     el('div', { class: 'bar wrap' }, heading, status, button('Load another', another, 'quiet')),
@@ -163,7 +165,10 @@ export const ownLogScreen: Screen = (root, leaving) => {
     try {
       const log = await readLog(await read());
       if (!current()) return;
-      const screen = drawLog(log, choose);
+      const screen = drawLog(log, () => {
+        choose();
+        root.querySelector('h1')!.focus();
+      });
       root.replaceChildren(screen);
       scrollTo(0, 0);
       screen.querySelector('h1')!.focus({ preventScroll: true });
@@ -189,7 +194,7 @@ export const ownLogScreen: Screen = (root, leaving) => {
     root.replaceChildren(el('section', { class: 'load wrap' },
       el('div', {},
         el('h1', { tabindex: '-1' }, 'Load your', el('br'), 'own log.'),
-        el('p', { class: 'lead' }, 'See what every result builds on, and whether the log was changed.')),
+        el('p', { class: 'lead' }, 'See what every result builds on, and check the log for changes.')),
       el('div', { class: 'drop' },
         ...(error ? [el('p', { class: 'problem', role: 'alert' }, error)] : []),
         el('h2', {}, 'Your log file'),

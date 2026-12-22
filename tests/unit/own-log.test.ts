@@ -109,6 +109,19 @@ test('a log without hashes can be read, but says so', async () => {
   assert.deepEqual(flight.suspects('b'), ['a', 'b']);
 });
 
+test('a missing hash does not hide a change', async () => {
+  const both = changed(all => { delete all[0]!.hash; all[7]!.result.pieces = 120; });
+  assert.deepEqual((await readLog(both)).broken, { line: 8, missing: false, why: 'Its result is not the recorded one.' });
+  const same = changed(all => { delete all[7]!.hash; all[7]!.result.pieces = 120; });
+  assert.equal((await readLog(same)).broken?.missing, false);
+  assert.deepEqual((await readLog(changed(all => { delete all[0]!.hash; }))).broken?.missing, true);
+});
+
+test('a text and a record with the same hash stay apart', async () => {
+  const { flight } = await readLog(text([entry(0, 'a', [], { x: 1 }), entry(1, 'b', [], '{"x":1}')]));
+  assert.deepEqual([flight.output('a'), flight.output('b')], [{ x: 1 }, '{"x":1}']);
+});
+
 test('odd names and results do no harm', async () => {
   const log = `${text([entry(0, '__proto__', [], null), entry(1, 'constructor', [['__proto__', 0]], [1, 'two']), entry(2, 'x', [['constructor', 1]], '')])}
     {"seq":3,"type":"step","step":"y","agent":"y","branch":"main","reads":[],"external":false,"result":{"__proto__":{"a":1}}}`;
@@ -148,5 +161,6 @@ test('what cannot be read is refused, with the reason and the line', async () =>
   await refused(text([entry(0, 'a'), entry(1, 'b', [['c', 0]])]), /^Line 2 reads "c" from entry 0/);
   await refused(text([{ seq: 0, type: 'rewind', step: 'a', from: 'main', branch: 'b', affected: [] }]), /no step/);
   await refused(text(Array.from({ length: LIMIT.entries + 1 }, (_, i) => entry(i, 'a'))), /up to 2000/);
+  await refused(example.replace('"pieces":12', '"pieces":12345678901234567890'), /^Line 8: a number .* too large/);
   await refused('x'.repeat(LIMIT.bytes + 1), /too large/);
 });

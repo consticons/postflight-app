@@ -57,6 +57,7 @@ test('load a log, open a step, see what a result builds on', async ({ page }, in
 
   await page.getByRole('button', { name: 'Load another' }).click();
   await expect(title).toHaveText('Load yourown log.');
+  await expect(title).toBeFocused();
   expect(problems).toEqual([]);
 });
 
@@ -93,7 +94,7 @@ test('a long log with long names and texts stays usable', async ({ page }, info)
   for (const n of [12, 500]) {
     await give(page, long(n));
     await expect(page.getByRole('status')).toHaveText(`${n} steps`);
-    if (info.project.name === 'desktop') await expect(page.getByText('too large for the map')).toBeVisible();
+    if (info.project.name === 'desktop') await expect(page.getByText('too wide for the map')).toBeVisible();
     await page.screenshot({ path: info.outputPath(`long-${n}.png`) });
     await page.getByRole('list', { name: 'Steps' }).getByRole('button').nth(4).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -102,6 +103,19 @@ test('a long log with long names and texts stays usable', async ({ page }, info)
     await expect(page.getByText('"deep":true').first()).toBeVisible();
     await page.getByRole('button', { name: 'Load another' }).click();
   }
+});
+
+test('names that would leave the map are shown in the list only', async ({ page }) => {
+  const steps = ['customer_request', 'research_competitors', 'write_final_report'];
+  await page.goto('./#/log');
+  await give(page, steps.map((step, seq) => JSON.stringify({
+    seq, type: 'step', step, agent: 'Agent', branch: 'main', external: false, result: seq ? { userID: seq } : '',
+    reads: seq ? [{ step: steps[seq - 1], seq: seq - 1 }] : [],
+  })).join('\n'));
+  await expect(page.getByRole('status')).toHaveText('3 steps');
+  await expect(page.locator('.map svg')).toHaveCount(0);
+  await expect(page.getByRole('listitem').first()).toContainText('empty');
+  await expect(page.getByRole('listitem').last()).toContainText('user id 2');
 });
 
 test('a dropped file is read', async ({ page }) => {
