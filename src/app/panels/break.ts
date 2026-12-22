@@ -20,7 +20,7 @@ function input(key: string, value: Json): { row: HTMLElement; read(): { value: J
     return {
       row: el('label', {}, el('span', {}, name), number),
       read: () => (Number.isFinite(number.valueAsNumber) && Math.abs(number.valueAsNumber) <= LIMIT
-        ? { value: number.valueAsNumber } : { problem: `${name} needs a number up to ${LIMIT.toLocaleString('en')}.` }),
+        ? { value: number.valueAsNumber } : { problem: `${name} needs a number between −${LIMIT.toLocaleString('en')} and ${LIMIT.toLocaleString('en')}.` }),
     };
   }
   const text = el('input', { type: 'text', value: plain(value), maxlength: 120, autocomplete: 'off' });

@@ -11,7 +11,7 @@
 .agent{color:var(--dim);font-size:15px}.state{color:var(--dim);font-size:15px;white-space:nowrap}
 
 .complaint{margin:18px 22px 0;padding:18px;border-radius:12px;background:#fff;color:var(--ink)}.complaint .agent{color:var(--soft)}
-.complaint .quote{margin:4px 0 16px;font:600 26px/1.12 var(--disp)}.complaint .btn{width:100%;background:var(--ink);color:#fff}.complaint .btn:hover{background:#2a3247}
+.complaint .quote{overflow-wrap:anywhere;margin:4px 0 16px;font:600 26px/1.12 var(--disp)}.complaint .btn{width:100%;background:var(--ink);color:#fff}.complaint .btn:hover{background:#2a3247}
 .steps,.checks,.changes{list-style:none;margin:0;padding:0}.hint+.steps{border-top:1px solid var(--rim)}
 .steps button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;width:100%;padding:11px 22px;border:0;border-bottom:1px solid var(--rim);background:none;text-align:left;line-height:1.35}
 .steps button:hover{background:var(--land)}.steps button:focus-visible{outline-offset:-3px}.steps [aria-disabled]{cursor:default}
@@ -21,14 +21,14 @@
 .checks b{font-weight:600}.checks .cleared b{color:var(--dim);font-weight:500}.checks .wrong,.checks .wrong .state{background:var(--red);color:#250500}
 
 .card{margin:18px 22px 0;padding:18px 8px 8px;border-radius:12px;background:#fff;color:var(--ink);font-size:16px;line-height:1.4}.card h2{padding:0 12px 10px}
-.card .should{padding:0 12px 12px;color:#d92f0f;font-weight:600;font-size:18px}
+.card .should{overflow-wrap:anywhere;padding:0 12px 12px;color:#d92f0f;font-weight:600;font-size:18px}
 .card .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 12px;border-top:1px solid var(--line)}
 .card .row>:nth-child(n+3),.card .row>p,.card .row>.fields{grid-column:1/-1}.card .row>b{font-weight:600}.card .state{color:var(--soft)}
 .card .wrong{border:0;border-radius:8px;background:var(--red);color:#250500}.card .wrong .state{color:inherit}
 .card .next{border:0;border-radius:8px;background:var(--wash)}.card:last-child{margin-bottom:18px}
 .fields{display:flex;flex-wrap:wrap;gap:0 12px;overflow-wrap:anywhere}.fields b{font-weight:600}
 mark{background:var(--ink);color:#fff;border-radius:4px;padding:0 6px;margin-inline:-1px}
-.card blockquote{grid-column:1/-1;margin:6px 0 2px;padding-left:12px;border-left:3px solid var(--ink)}.card blockquote p{line-height:1.5}
+.card blockquote{grid-column:1/-1;margin:6px 0 2px;padding-left:12px;border-left:3px solid var(--ink)}.card blockquote p{overflow-wrap:anywhere;line-height:1.5}
 .card.ask .btn{width:calc(100% - 8px);margin:12px 4px 4px;background:var(--ink);color:#fff}.card.ask .btn:hover{background:#2a3247}
 
 .break label{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:12px;padding:6px 12px}.break .problem{padding:4px 12px;color:#d92f0f;font-weight:600}.break .problem:empty{padding:2px}
@@ -36,12 +36,12 @@ mark{background:var(--ink);color:#fff;border-radius:4px;padding:0 6px;margin-inl
 .break :focus-visible{outline-color:var(--blue);outline-offset:1px}.found{padding-bottom:0;color:#fff;font-weight:600}
 
 .group{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 12px;align-items:baseline;padding:16px 22px;border-bottom:1px solid var(--rim)}
-.group .big{font:600 44px/1 var(--disp)}.group p{grid-column:2;color:#c3cde2;font-size:16px;line-height:1.4}.group .sent b{color:#fff;font-weight:600}
+.group .big{font:600 44px/1 var(--disp)}.group p{overflow-wrap:anywhere;grid-column:2;color:#c3cde2;font-size:16px;line-height:1.4}.group .sent b{color:#fff;font-weight:600}
 
 .heads,.change{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1fr);gap:2px 10px}
 .heads{padding:8px 22px;border-block:1px solid var(--rim);color:var(--dim);font-size:15px}.heads span:first-child{grid-column:2}
 .changes li{padding:9px 22px 11px;border-bottom:1px solid var(--rim)}.changes button{border:0;padding:0;background:none;font-weight:600;text-decoration:underline;text-decoration-color:var(--node-line);text-underline-offset:4px}
-.changes [aria-disabled]{cursor:default}.change{font-size:16px;line-height:1.35}.change .field,.same{color:var(--dim)}.same{font-size:16px}.change .was{color:#ff8a73}.change .now{font-weight:600}.change .now.right{color:#9fb5ff}
+.changes [aria-disabled]{cursor:default}.change{font-size:16px;line-height:1.35;overflow-wrap:anywhere}.change .field,.same{color:var(--dim)}.same{font-size:16px}.change .was{color:#ff8a73}.change .now{font-weight:600}.change .now.right{color:#9fb5ff}
 
 .net rect,.net path{transition:fill .25s,stroke .25s}.net text{pointer-events:none;transition:fill .25s}
 .pick .pills>g{cursor:pointer}.pick .pills>g:hover rect{stroke:#fff}.net .open rect{stroke:#fff;stroke-width:3.5}

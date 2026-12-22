@@ -93,3 +93,27 @@ for (const { row, label, change, end, says } of [
     expect(problems).toEqual([]);
   });
 }
+
+test('a word that never ends stays inside its card', async ({ page }, info) => {
+  const press = (name: string) => page.getByRole('button', { name }).click();
+  const shot = async (name: string) => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: info.project.name !== 'desktop' });
+  };
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./#/break');
+  await press('Run the company');
+  await page.getByRole('list', { name: 'Steps you can break' }).getByRole('button', { name: /^Shipping/ }).click();
+  await page.getByLabel('To', { exact: true }).fill('W'.repeat(120));
+  await press('Run with this mistake');
+  await press('Open Shipping');
+  await press('This looks wrong');
+  await expect(page.locator('.should')).toBeVisible();
+  const outside = () => page.locator('.side .body').evaluate(body => body.scrollWidth - body.clientWidth);
+  expect(await outside()).toBeLessThanOrEqual(0);
+  await shot('long');
+  await press('See what goes back');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This would go back.');
+  expect(await outside()).toBeLessThanOrEqual(0);
+  await shot('preview');
+});

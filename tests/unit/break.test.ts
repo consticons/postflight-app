@@ -3,11 +3,13 @@ import test from 'node:test';
 import { Story } from '../../src/app/story.ts';
 import type { Company } from '../../src/companies/company.ts';
 import { orderCompany } from '../../src/companies/order.ts';
+import { supportCompany } from '../../src/companies/support.ts';
 import type { Json } from '../../src/core/index.ts';
 
 /** Every company without a mistake, and how many of its steps have a rule. A new company only needs a line here. */
 const COMPANIES: { name: string; company: () => Company; rules: number }[] = [
   { name: 'order', company: () => orderCompany({ mistake: false }), rules: 14 },
+  { name: 'support', company: () => supportCompany({ mistake: false }), rules: 12 },
 ];
 
 type Result = Record<string, Json>;
@@ -67,6 +69,28 @@ for (const { name, company, rules } of COMPANIES) {
     });
   }
 }
+
+/** Written out by hand, so that a step that ignores what it read is noticed. */
+const SPREADS: [() => Company, string, Result, string[]][] = [
+  [() => orderCompany({ mistake: false }), 'quote', { pieces: 12 }, ['contract', 'order', 'confirmation', 'purchase', 'picking', 'shipping']],
+  [() => orderCompany({ mistake: false }), 'invoice', { total: 1 }, ['books', 'report']],
+  [() => orderCompany({ mistake: false }), 'credit', { approved: false }, ['release', 'picking', 'shipping']],
+  [() => supportCompany({ mistake: false }), 'rule', { countFrom: 'order' }, ['period', 'decision', 'settlement', 'payout', 'reply', 'books']],
+];
+for (const [company, step, change, expected] of SPREADS) {
+  test(`a mistake in ${step} changes exactly the results that depend on it`, async () => {
+    const story = await begin(company());
+    await story.breakStep(step, { ...story.output(step) as Result, ...change });
+    assert.deepEqual(story.damaged, expected);
+  });
+}
+
+test('several wrong fields in one step are still one cause', async () => {
+  const story = await begin(orderCompany({ mistake: false }));
+  await story.breakStep('quote', { item: 'nut', pieces: 7, unitPrice: 1, total: 2 });
+  await story.search('report');
+  assert.deepEqual(story.found!.wrong.map(found => found.step), ['quote']);
+});
 
 test('sources, unchanged results and a second mistake are refused', async () => {
   const story = await begin(orderCompany({ mistake: false }));

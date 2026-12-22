@@ -17,6 +17,7 @@ export const startScreen: Screen = (root, signal) => {
         el('div', { class: 'ways' },
           el('a', { class: 'btn', href: '#/break' }, 'Try it without an account'),
           el('a', { class: 'btn quiet', href: '#/run' }, 'See an example first')),
+        el('a', { class: 'own', href: '#/log' }, 'Load your own log'),
         el('p', { class: 'honest' }, HONEST)),
       picture)));
   void runCompany(steps()).then(flight => {
