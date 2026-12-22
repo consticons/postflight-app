@@ -1,4 +1,4 @@
-import type { Inputs, Json, StepDef } from '../core/index.ts';
+import type { Inputs, Json, Place, StepDef } from '../core/index.ts';
 
 type Fields = { [key: string]: Json };
 type Rule<I, O> = (inputs: I) => O;
@@ -14,7 +14,22 @@ const follows = <I, O extends Fields>(rule: Rule<I, O>, note?: (inputs: I) => st
   const field = [...new Set([...Object.keys(want), ...Object.keys(found)])].find(key => want[key] !== found[key]);
   if (field === undefined) return { ok: true, why: 'follows from its inputs' };
   const context = note ? `${note(inputs)}: ` : '';
-  return { ok: false, field, why: `${context}${field}: expected ${want[field]}, found ${found[field]}` };
+  return { ok: false, field, expected: want[field] ?? null, found: found[field] ?? null, why: `${context}${field}: expected ${want[field]}, found ${found[field]}` };
+};
+
+/** Other values to try in place of this one. */
+const others = (value: Json): Json[] =>
+  typeof value === 'number' ? [0, value + 1, value * 1000 + 7] : typeof value === 'boolean' ? [!value] : ['', `${value} (changed)`];
+
+/** Finds the input fields that decide a result by trying: a field counts if another value in it changes the result. */
+const decides = <I, O extends Fields>(rule: Rule<I, O>) => (inputs: I, field: string): Place[] => {
+  const want = rule(inputs)[field];
+  const differs = (changed: I) => {
+    try { return rule(changed)[field] !== want; } catch { return true; }
+  };
+  return Object.entries(inputs as Record<string, Fields>).flatMap(([step, value]) => Object.keys(value)
+    .filter(key => others(value[key]!).some(other => differs({ ...inputs, [step]: { ...value, [key]: other } })))
+    .map(key => ({ step, field: key })));
 };
 
 /**
@@ -33,7 +48,8 @@ export const jobs = <Results extends Record<string, Fields>>() =>
     } = {},
   ): StepDef => {
     const def: StepDef<Pick<Results, Read>, Results[Id]> = {
-      id, agent, reads, run: more.run ?? rule, check: follows(rule, more.note), external: !!more.external,
+      id, agent, reads, run: more.run ?? rule, check: follows(rule, more.note), places: decides(rule),
+      external: !!more.external,
     };
     return def as unknown as StepDef<Inputs, Json>;
   };

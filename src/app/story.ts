@@ -1,0 +1,302 @@
+import type { Company, Fix } from '../companies/company.ts';
+import type {
+  Check, FindResult, Finding, Json, Postflight, RerunOptions, RerunResult, RewindPlan, StepEntry,
+} from '../core/index.ts';
+import { runCompany, stepEntries } from './run.ts';
+
+export type Phase = 'ready' | 'running' | 'ran' | 'searching' | 'found' | 'preview' | 'fix' | 'rerunning' | 'done';
+
+/** How a step looks in the net. Only `wrong` is red and only `right` is blue. */
+export type Mark = 'plain' | 'out' | 'suspect' | 'cleared' | 'unsure' | 'wrong' | 'back' | 'gone' | 'right' | 'held';
+export interface Look { mark: Mark; label?: string }
+
+/** The field of a source that a wrong value goes back to, the values taken from it, and the step that took them. */
+export interface Origin { via: string; step: string; field: string; words: Json[] }
+
+/** Time after each step, so that people can follow. The work itself takes no noticeable time. */
+const PAUSE = { run: 160, search: 420, rerun: 260 };
+
+/**
+ * One visit, from the first run to the finished second one. Knows nothing about the screen: it changes its state and
+ * calls `changed`. The core does the work, nothing here decides what is right or wrong.
+ */
+export class Story {
+  phase: Phase = 'ready';
+  flight: Postflight | undefined;
+  /** The branch that counts now. */
+  branch = 'main';
+  /** The steps of the first run, and how many of them are visible so far. */
+  entries: StepEntry[] = [];
+  shown = 0;
+  /** The step whose card is open. */
+  open: string | undefined;
+  /** The result somebody complained about. */
+  complaint: string | undefined;
+  suspects: string[] = [];
+  /** Checks of the current search or, after running again, of the new results. */
+  checks = new Map<string, Check>();
+  found: FindResult | undefined;
+  /** What a rewind would do, while the preview is open. */
+  proposal: RewindPlan | undefined;
+  /** The steps that have to run again after the last rewind, and those it did not touch. */
+  plan: Pick<RewindPlan, 'affected' | 'untouched'> | undefined;
+  again: RerunResult = { ran: [], reused: [], held: [] };
+  /** What the held steps would send. A step without a draft waits for another held step. */
+  drafts = new Map<string, Json>();
+  busy = false;
+  error = '';
+
+  readonly company: Company;
+  private readonly changed: () => void;
+  private readonly signal: AbortSignal;
+  private readonly pause: (ms: number) => Promise<void>;
+
+  constructor(
+    company: Company, changed: () => void, signal: AbortSignal,
+    pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms)),
+  ) {
+    this.company = company;
+    this.changed = changed;
+    this.signal = signal;
+    this.pause = pause;
+  }
+
+  /* ---------- What the visitor does ---------- */
+
+  run(): Promise<void> {
+    return this.act('running', async () => {
+      // The places in the net have to be known before the first step is shown, so the company runs once and is
+      // replayed to the eye entry by entry.
+      this.flight = await runCompany(this.company.steps);
+      this.entries = stepEntries(this.flight);
+      for (this.shown = 0; this.shown < this.entries.length;) {
+        this.shown++;
+        await this.beat(PAUSE.run);
+      }
+      this.phase = 'ran';
+    });
+  }
+
+  /** Can the visitor open cards right now? */
+  get canOpen(): boolean { return !this.busy && ['ran', 'found', 'done'].includes(this.phase); }
+
+  /** Opens the card of a step, or closes it. */
+  show(step?: string): void {
+    if (!this.canOpen) return;
+    if (step && this.output(step) === undefined) return;
+    this.open = step === this.cause?.step && this.phase === 'found' ? undefined : step;
+    this.changed();
+  }
+
+  /** "This looks wrong." */
+  search(step: string): Promise<void> {
+    return this.act('searching', async () => {
+      this.open = undefined;
+      this.complaint = step;
+      this.checks = new Map();
+      this.found = undefined;
+      this.suspects = this.core.suspects(step, this.branch);
+      await this.beat(PAUSE.search);
+      this.found = await this.core.find(step, this.branch, async check => {
+        this.checks.set(check.step, check);
+        await this.beat(PAUSE.search);
+      });
+      this.phase = 'found';
+    });
+  }
+
+  /** Back to all results, without changing anything. */
+  leaveSearch(): void {
+    if (this.busy) return;
+    this.found = this.complaint = this.open = undefined;
+    this.suspects = [];
+    this.checks = new Map();
+    this.phase = this.branch === 'main' ? 'ran' : 'done';
+    if (this.phase === 'done') void this.act('done', () => this.checkAll());
+    else this.changed();
+  }
+
+  /** Shows what would go back. Nothing is written. */
+  preview(): void {
+    if (this.busy || !this.cause) return;
+    this.open = undefined;
+    this.proposal = this.core.plan(this.cause.step, this.branch);
+    this.phase = 'preview';
+    this.changed();
+  }
+
+  leavePreview(): void {
+    if (this.busy) return;
+    this.proposal = undefined;
+    this.phase = 'found';
+    this.changed();
+  }
+
+  /** The visitor confirmed the preview. */
+  rewind(): Promise<void> {
+    return this.act('fix', async () => {
+      const name = `fix-${this.core.branches.size}`;
+      const { untouched } = await this.core.rewind(this.cause!.step, name, this.branch);
+      this.branch = name;
+      this.plan = { affected: this.core.pending(name), untouched }; // with steps that waited already before this rewind
+      this.again = { ran: [], reused: [], held: [] };
+      this.proposal = undefined;
+    });
+  }
+
+  /** Changes the instruction and runs everything again that was built on the step. */
+  rerun(): Promise<void> {
+    return this.act('rerunning', async () => {
+      this.checks = new Map();
+      this.again = { ran: [], reused: [], held: [] };
+      await this.beat(PAUSE.rerun);
+      await this.core.rerun(this.cause!.step, this.branch, this.fix!.run, this.options());
+      await this.finish();
+    });
+  }
+
+  /** Lets exactly this content leave the company. */
+  approve(step: string): Promise<void> {
+    return this.act('rerunning', async () => {
+      const content = this.drafts.get(step);
+      if (content === undefined) throw new Error(`nothing to approve for ${step}`);
+      const { held } = this.again;
+      this.again.held = [];
+      try {
+        await this.core.approve(step, this.branch, content, this.options());
+      } catch (error) {
+        this.again.held = held; // nothing was sent, so everything still waits
+        throw error;
+      }
+      await this.finish();
+    });
+  }
+
+  /* ---------- What the screen reads ---------- */
+
+  /** The first wrong step. */
+  get cause(): Finding | undefined { return this.found?.first[0]; }
+  get fix(): Fix | undefined { return this.cause && this.company.fixes[this.cause.step]; }
+  /** Suspects that are not cleared yet. */
+  get possible(): number {
+    return this.suspects.filter(step => this.checks.get(step)?.result !== 'cleared').length;
+  }
+  /** Everything has a result again, and every single one was checked. */
+  get allRight(): boolean {
+    return this.phase === 'done' && !this.again.held.length
+      && this.entries.every(entry => this.checks.get(entry.step)?.result === 'cleared');
+  }
+  entry(step: string): StepEntry { return this.entries.find(entry => entry.step === step)!; }
+  isSource(step: string): boolean { return !this.entry(step).reads.length; }
+  output(step: string): Json | undefined { return this.flight?.output(step, this.branch); }
+  /** What the step had written before the last rewind. */
+  previous(step: string): Json | undefined { return this.flight?.previous(step, this.branch); }
+
+  /** Which fields a step should have looked at, for the field that is wrong. */
+  places(step: string, field: string) { return this.core.places(step, field, this.branch); }
+
+  /** Follows a wrong field through the steps in between, back to the sources they read. */
+  origins(step: string, field: string): Origin[] {
+    const found: Origin[] = [];
+    for (const place of this.places(step, field)) {
+      if (this.isSource(place.step)) continue; // read directly, the card shows it anyway
+      const value = (this.output(place.step) as Record<string, Json>)[place.field]!;
+      for (const { step: source, field: at } of this.places(place.step, place.field)) {
+        if (!this.isSource(source)) continue;
+        const known = found.find(origin => origin.via === place.step && origin.step === source && origin.field === at);
+        if (known) known.words.push(value);
+        else found.push({ via: place.step, step: source, field: at, words: [value] });
+      }
+    }
+    return found;
+  }
+
+  /** How every step looks right now. */
+  looks(): Map<string, Look> {
+    return new Map(this.entries.map(({ step }) => [step, this.look(step)]));
+  }
+
+  private look(step: string): Look {
+    const check = this.checks.get(step);
+    if (this.phase === 'searching' || this.phase === 'found') {
+      if (!this.suspects.includes(step)) return { mark: 'out' };
+      if (!check) return { mark: 'suspect' };
+      if (check.result === 'wrong') return { mark: 'wrong', label: 'does not match' };
+      if (check.result === 'unsure') return { mark: 'unsure', label: 'not sure' };
+      return { mark: 'cleared', label: this.isSource(step) ? 'source' : 'did its job' };
+    }
+    if (this.phase === 'preview') {
+      if (step === this.cause?.step) return { mark: 'wrong' };
+      if (!this.proposal?.affected.includes(step)) return { mark: 'out' };
+      return { mark: 'back', ...(this.proposal.alreadySent.includes(step) ? { label: 'already sent' } : {}) };
+    }
+    if (!this.plan || this.phase === 'ran') return { mark: 'plain' };
+    if (!this.plan.affected.includes(step)) return { mark: 'plain' };
+    if (this.again.held.includes(step)) return { mark: 'held', label: 'waits for you' };
+    if (this.output(step) === undefined) return { mark: 'gone' };
+    const label = this.again.reused.includes(step) ? { label: 'same as before' } : {};
+    if (check?.result === 'wrong') return { mark: 'wrong', label: 'does not match' };
+    if (check?.result === 'cleared') return { mark: 'right', ...label };
+    return { mark: 'unsure', label: 'not sure' };
+  }
+
+  /* ---------- Inside ---------- */
+
+  private get core(): Postflight {
+    if (!this.flight) throw new Error('nothing has run yet');
+    return this.flight;
+  }
+
+  private options(): RerunOptions {
+    return {
+      onStep: async (step, what) => {
+        this.again[what].push(step);
+        if (what !== 'held') this.checks.set(step, await this.core.check(step, this.branch));
+        await this.beat(PAUSE.rerun);
+      },
+    };
+  }
+
+  private async finish(): Promise<void> {
+    this.drafts = new Map();
+    for (const step of this.again.held) {
+      if (this.entry(step).reads.every(read => this.output(read.step) !== undefined)) {
+        this.drafts.set(step, await this.core.draft(step, this.branch));
+      }
+    }
+    await this.checkAll();
+    this.phase = 'done';
+  }
+
+  private async checkAll(): Promise<void> {
+    for (const { step } of this.entries) {
+      if (this.output(step) !== undefined) this.checks.set(step, await this.core.check(step, this.branch));
+    }
+  }
+
+  private async beat(ms: number): Promise<void> {
+    this.changed();
+    await this.pause(ms);
+    this.signal.throwIfAborted();
+  }
+
+  /** One thing at a time. If it fails, the screen goes back to where it was and says so. */
+  private async act(phase: Phase, work: () => Promise<void>): Promise<void> {
+    if (this.busy || this.signal.aborted) return;
+    const last = this.phase;
+    this.busy = true;
+    this.error = '';
+    this.phase = phase;
+    try {
+      await work();
+    } catch (error) {
+      if (this.signal.aborted) return;
+      console.error(error);
+      this.phase = last;
+      this.error = 'That did not work. Nothing else was changed.';
+    } finally {
+      this.busy = false;
+    }
+    if (!this.signal.aborted) this.changed();
+  }
+}

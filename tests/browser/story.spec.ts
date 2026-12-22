@@ -1,0 +1,91 @@
+import { expect, test } from '@playwright/test';
+
+test('the whole order story', async ({ page }, info) => {
+  const problems: string[] = [];
+  page.on('console', message => { if (['error', 'warning'].includes(message.type())) problems.push(message.text()); });
+  page.on('pageerror', error => problems.push(error.message));
+  const desktop = info.project.name === 'desktop', title = page.getByRole('heading', { level: 1 }), status = page.getByRole('status');
+  const press = (name: string) => page.getByRole('button', { name }).click();
+  const shot = async (name: string) => {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: !desktop });
+  };
+
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // no fading colours in the pictures
+  await page.goto('./#/run');
+  await press('Run the company');
+  await expect(page.getByText('We ordered 12 boxes. Only 2 arrived.')).toBeVisible();
+  await shot('1-ran');
+
+  if (desktop) await page.locator('.map [data-step=email]').click();
+  else await page.getByRole('listitem').filter({ hasText: 'Hello, please' }).getByRole('button').click();
+  await expect(page.getByText('nothing to check it against')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'This looks wrong' })).toHaveCount(0);
+  await press('Back');
+
+  await press('Open Shipping');
+  await shot('2-card');
+  await press('This looks wrong');
+  await expect(status).toHaveText('10 possible causes');
+  await expect(status).toHaveText('6 possible causes');
+  await shot('3-search');
+  await expect(title).toHaveText('The first wrong step.');
+  await expect(status).toHaveText('1 cause');
+  await expect(page.getByText('Pieces should be 120, not 12.')).toBeVisible();
+  await expect(page.locator('blockquote mark')).toHaveText('12 boxes');
+  await shot('4-cause');
+
+  await press('See what goes back');
+  await expect(page.getByText('Nothing has changed yet.')).toBeVisible();
+  await shot('5-preview');
+  await press('Rewind 12 steps');
+  await expect(title).toHaveText('Fix it once.');
+  await shot('6-fix');
+  await press('Change it and run again');
+  await expect(title).toHaveText('2 steps wait for you.');
+  await expect(status).toHaveText('10 of 12 steps done');
+  await shot('7-waiting');
+  await press('Approve confirmation');
+  await expect(title).toHaveText('1 step waits for you.');
+  await press('Approve shipping');
+  await expect(title).toHaveText('Everything is right again.');
+  await expect(page.getByText('11 steps ran again, 1 reused, 0 waiting. 7 steps never touched.')).toBeVisible();
+  if (desktop) await expect(page.locator('.map [data-mark=right]')).toHaveCount(12);
+  await shot('8-done');
+
+  await page.getByRole('listitem').getByRole('button', { name: 'Shipping' }).click();
+  await press('This looks wrong');
+  await expect(title).toHaveText('Nothing wrong here.');
+  await shot('9-nothing');
+  await press('Back');
+  await expect(title).toHaveText('Everything is right again.');
+  await press('Start over');
+  await expect(title).toHaveText('Your company');
+  await expect(status).toHaveText('0 of 19 steps');
+  expect(problems).toEqual([]);
+});
+
+test('a double or triple click never confirms the next panel', async ({ page }) => {
+  const title = page.getByRole('heading', { level: 1 });
+  const hammer = async (name: string) => {
+    const box = (await page.getByRole('button', { name, disabled: false }).boundingBox())!;
+    for (const wait of [250, 250, 0]) {
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(wait);
+    }
+  };
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 664 });
+  await page.goto('./#/run');
+  await page.getByRole('button', { name: 'Run the company' }).click();
+  await page.getByRole('button', { name: 'Open Shipping' }).click();
+  await page.getByRole('button', { name: 'This looks wrong' }).click();
+  await expect(title).toHaveText('The first wrong step.');
+  await expect(page.getByRole('button', { name: 'See what goes back', disabled: false })).toBeVisible();
+  await hammer('See what goes back');
+  await expect(title).toHaveText('This would go back.');
+  await expect(page.getByRole('button', { name: 'Rewind 12 steps', disabled: false })).toBeVisible();
+  await hammer('Rewind 12 steps');
+  await expect(title).toHaveText('Fix it once.');
+  await page.getByRole('button', { name: 'Change it and run again' }).click();
+  await expect(title).toHaveText('2 steps wait for you.');
+});

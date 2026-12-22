@@ -5,6 +5,8 @@ const url = 'http://localhost:4173/some/folder/';
 
 export default defineConfig({
   testDir: 'tests/browser',
+  workers: '100%',
+  fullyParallel: true,
   forbidOnly: !!process.env.CI,
   use: { baseURL: url },
   projects: [

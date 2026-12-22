@@ -1,6 +1,7 @@
 /* The order case: a customer orders 12 boxes. The quote agent writes 12 pieces. Every later agent does its job
    correctly with the wrong number. Pass { mistake: false } for the clean run. */
 import type { StepDef } from '../core/index.ts';
+import type { Company } from './company.ts';
 import { jobs, source } from './rules.ts';
 
 type Quote = { item: string; pieces: number; unitPrice: number; total: number };
@@ -79,3 +80,22 @@ export const steps = ({ mistake = true }: { mistake?: boolean } = {}): StepDef[]
   job('books', 'Finance agent', ['invoice'], i => ({ booked: i.invoice.total })),
   job('report', 'Reporting agent', ['books'], i => ({ revenue: i.books.booked })),
 ];
+
+export const orderCompany = (): Company => ({
+  steps: steps(),
+  complaint: {
+    step: 'shipping',
+    from: 'The customer',
+    text: output => {
+      const { quantity } = output('request') as Results['request'], { boxes } = output('shipping') as Results['shipping'];
+      return `We ordered ${quantity} boxes. Only ${boxes} arrived.`;
+    },
+  },
+  fixes: {
+    quote: {
+      was: 'Write the quantity from the request into the quote.',
+      now: 'Turn the quantity into pieces first. For boxes, multiply by the pieces per box in the catalogue.',
+      run: quoteFix as unknown as StepDef['run'],
+    },
+  },
+});

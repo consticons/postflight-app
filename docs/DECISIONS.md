@@ -19,3 +19,15 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Steps are grey after a run, not blue.** Blue means right, and nothing has been checked at that point.
 - **On a phone the list replaces the net** until task 4.
 - **Fonts** come from the npm packages `@fontsource/barlow` and `@fontsource/barlow-condensed`, served by the app itself.
+
+## Task 2, whole story (22 December 2026)
+
+- **Order of the last steps:** preview, confirm the rewind, then fix, then run again, as in SPEC.md. After the rewind there is no "undo", but the old branch is kept and "Start over" is always there. Change in `src/app/story.ts` and `src/app/panels/rewind.ts`.
+- **Suspects are white, not red.** The film paints every suspect red. SPEC.md says red means wrong, without exception, and a suspect is not wrong yet. Change in `src/app/story.css`.
+- **The search walks back** from the wrong result to the sources and checks every suspect, also after the wrong step was met. Only that proves it is the first one.
+- **Sources count as cleared** in the numbers (9 of 10), but the app calls them "source" and never says that they were checked.
+- **The place in the source** is found by trying: an input field counts if another value in it changes the result (`decides` in `src/companies/rules.ts`). This works for every rule without extra work.
+- **One prepared fix** for the quote agent, by changing its instruction. An instruction stands for a fixed rule. Fixes are listed per company in `fixes` (`src/companies/order.ts`). Tasks 3 and 5 extend it.
+- **What you approve is what is sent.** A held step shows a draft, and exactly this content is recorded. In the demo nothing is really sent, and the app says so.
+- **Buttons in the panel do not react for 0.6 seconds after it changes,** so that a double click cannot confirm the next step unread. Change `SETTLE` in `src/app/screens/company.ts`.
+- **"Everything is right again"** appears only after every step was checked once more and nothing waits.
