@@ -6,7 +6,7 @@ export const HONEST = 'Agents in this demo follow fixed rules. Recording, search
 export const stepName = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);
 
 /** `piecesPerBox` -> `pieces per box`. A field called `text` speaks for itself. */
-export const fieldName = (key: string): string => key === 'text' ? '' : key.replace(/([A-Z])/g, ' $1').toLowerCase();
+export const fieldName = (key: string): string => key === 'text' ? '' : key.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase();
 
 export const plain = (value: Json | undefined): string => {
   if (value === undefined) return '';

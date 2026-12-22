@@ -9,6 +9,7 @@ Stand: Aufgabe 2 von 12. Diese Datei wird in der Nacht weitergeführt.
 - Alle Zahlen aus der Spezifikation werden berechnet: 19 Schritte, 12 gehen zurück, 7 bleiben, 2 waren schon verschickt, 11 laufen neu, 1 wird wiederverwendet.
 - Nichts geht zurück und nichts verlässt die Firma ohne deine Bestätigung.
 - Du kannst auch jedes andere Ergebnis beanstanden. Auf Quellen wie den Katalog geht das nicht, und die App sagt warum.
+- **Eigenes Log laden** (Aufgabe 8): Startseite, „Load your own log“, dann „Open the example“ oder eine eigene Datei. Du siehst, worauf jedes Ergebnis aufbaut und ob die Prüfsummen passen. Ohne Regeln steht überall „not sure“, und neu ausführen geht bei fremden Logs nicht. Beides sagt die App. Nach dem Neuladen der Seite ist das Log weg. Mit einem Log aus einem echten fremden System ist es nicht geprüft.
 
 ## So probierst du es aus
 
@@ -17,7 +18,7 @@ Stand: Aufgabe 2 von 12. Diese Datei wird in der Nacht weitergeführt.
 ## Was noch nicht geht
 
 - Selbst einen Fehler einbauen (Aufgabe 3). Die Startseite führt also noch nicht zu dem Moment, auf den es laut Spezifikation ankommt.
-- Die große Karte mit Abteilungen (4), eine Prüfung als zweiter Weg zu beheben (5), Log-Ansicht und Neuladen ohne Verlust (6), zweite Firma (7), eigenes Log (8), Anmelden und Speichern (9).
+- Die große Karte mit Abteilungen (4), eine Prüfung als zweiter Weg zu beheben (5), Log-Ansicht und Neuladen ohne Verlust (6), zweite Firma (7), Anmelden und Speichern (9).
 - Auf dem Handy siehst du Listen, noch kein Netz.
 
 ## Nicht geprüft
