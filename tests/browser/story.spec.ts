@@ -120,4 +120,17 @@ test('the map fits again after the window changes, and a waiting step leads to i
   await expect(page.locator('.pick')).toHaveCount(1);
   await page.locator('.map [data-step=shipping]').click();
   await expect(page.getByRole('button', { name: 'Approve shipping' })).toBeInViewport({ ratio: 1 });
+  expect(await page.locator('[data-asks=shipping]').evaluate(card => card.getAnimations().length), 'the card lights up').toBe(1);
 });
+
+for (const [what, breakIt] of [
+  ['no workers', () => { delete (window as Partial<typeof globalThis>).Worker; }],
+  ['workers that are not allowed', () => { window.Worker = class { constructor() { throw new Error('not allowed'); } } as unknown as typeof Worker; }],
+] as const) {
+  test(`the map is drawn in a browser with ${what}`, async ({ page }) => {
+    await page.addInitScript(breakIt);
+    await page.goto('./#/run');
+    await page.getByRole('button', { name: 'Run the company' }).click();
+    await expect(page.locator('.map .pills > g:not(.off)')).toHaveCount(19);
+  });
+}

@@ -73,7 +73,11 @@ export function netMap({ departments = {}, onPick, empty, crowded, signal }: Opt
     if (!now[0] || !now[1]) return;
     drawn = now;
     let made: NetPlan;
-    try { made = await plan(items, now); } catch (error) { console.error(error); return; }
+    try { made = await plan(items, now); } catch (error) {
+      console.error(error);
+      if (mine === latest && !net) say('The map could not be drawn. All steps are in the list.');
+      return;
+    }
     if (mine !== latest || signal.aborted) return;
     net = made.clear ? drawNet(items, made, onPick) : undefined;
     if (net) element.replaceChildren(net.element);

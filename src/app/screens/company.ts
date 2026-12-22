@@ -72,7 +72,11 @@ export const companyScreen = (own: boolean): Screen => (root, leaving) => {
     signal: leaving,
     onPick: step => {
       if (!story.drafts.has(step) || story.output(step) !== undefined) story.show(step);
-      else if (story.canOpen) side.querySelector(`[data-asks="${CSS.escape(step)}"]`)?.scrollIntoView({ block: 'nearest' });
+      else if (story.canOpen) {
+        const card = side.querySelector(`[data-asks="${CSS.escape(step)}"]`);
+        card?.scrollIntoView({ block: 'nearest' });
+        card?.animate({ outline: ['4px solid #a9bfff', '4px solid #a9bfff', '4px solid transparent'], outlineOffset: '2px' }, 1200);
+      }
     },
   });
 
