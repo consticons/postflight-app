@@ -65,6 +65,7 @@ Open points that were decided without asking: what was open, what was chosen, ho
 
 - **The case:** a returned desk lamp. The mistake is the day from which 30 days count (order instead of delivery). The number itself is right, so only the policy text shows the mistake. Change `ruleWrong` in `src/companies/support.ts`.
 - **After the deadline the customer gets a voucher, not a refusal.** So something wrong has really left the company, a payout and a reply. After the fix the voucher cannot be taken back, the app says so in the preview.
+- **The company is chosen before the run, in the panel beside the map,** not on the first screen, so that the way to the first own mistake stays short. Orders is the default. To change: the order in `src/companies/index.ts`, or link `#/break/support` from `src/app/screens/start.ts`. During a run there is no switch, "Start over" leads back to it.
 - **A refund rule with an unknown starting day counts zero days.** This only happens if a visitor types one. Change `startDay`.
 
 ## Task 8, own log (22 December 2026)

@@ -41,7 +41,7 @@ export function planMap({ items, width, height, departments }: Wish): NetPlan {
     return { ...layout(items, { ...plan, land }), scale, words };
   };
   // Where it is too tight, everything gets a little smaller.
-  const rank = ({ clear, misleading }: NetPlan) => (clear ? 0 : 1000) + misleading;
+  const rank = ({ clear, misleading, cut }: NetPlan) => (clear ? 0 : 1000) + misleading + +cut;
   let best = at(1);
   for (let shrink = .94; shrink > .75 && rank(best); shrink -= .06) {
     const next = at(shrink);
