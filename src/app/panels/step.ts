@@ -1,4 +1,5 @@
 import { el } from '../dom.ts';
+import { breakPanel } from './break.ts';
 import { stepCard } from './card.ts';
 import { button, type DrawPanel } from './panel.ts';
 
@@ -10,6 +11,10 @@ export const stepPanel: DrawPanel = story => {
       body: [stepCard(story, step), el('p', { class: 'hint' }, 'This is a source. It has no inputs, so there is nothing to check it against.')],
       actions: [back],
     };
+  }
+  if (story.canBreak(step)) return breakPanel(story);
+  if (story.own && !story.mistake) {
+    return { body: [stepCard(story, step), el('p', { class: 'hint' }, 'This step has no rule, so nobody could tell that it is wrong. Break another one.')], actions: [back] };
   }
   return {
     body: [stepCard(story, step)],

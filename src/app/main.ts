@@ -10,5 +10,6 @@ import { startScreen } from './screens/start.ts';
 
 startRouter(document.querySelector<HTMLElement>('#screen')!, {
   '/': startScreen,
-  '/run': companyScreen,
+  '/break': companyScreen(true),
+  '/run': companyScreen(false),
 });

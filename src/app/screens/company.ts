@@ -25,6 +25,8 @@ const title = (story: Story): string => {
     case 'rerunning': return 'Only this runs again.';
     case 'done': return story.allRight ? 'Everything is right again.' : story.again.held.length
       ? `${count(story.again.held.length, 'step')} wait${story.again.held.length === 1 ? 's' : ''} for you.` : 'Not everything is right yet.';
+    case 'ran': if (story.own) return story.mistake ? 'Something is wrong now.' : 'Break any step.';
+    // falls through
     default: return 'Your company';
   }
 };
@@ -48,8 +50,11 @@ const figure = (story: Story): [number, string] => {
   }
 };
 
-/** Run the company, find the first wrong step, rewind, fix, run again. The net stays, the panel beside it changes. */
-export const companyScreen: Screen = (root, leaving) => {
+/**
+ * Run the company, find the first wrong step, rewind, fix, run again. The net stays, the panel beside it changes.
+ * With `own` the visitor breaks a step first, without it the company brings its own mistake.
+ */
+export const companyScreen = (own: boolean): Screen => (root, leaving) => {
   const heading = el('h1'), status = el('p', { class: 'count', role: 'status' });
   const start = el('button', { class: 'btn', type: 'button' });
   const map = el('div', { class: 'map' }), body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
@@ -114,7 +119,7 @@ export const companyScreen: Screen = (root, leaving) => {
     visit?.abort();
     visit = new AbortController();
     net = undefined;
-    story = new Story(orderCompany(), render, AbortSignal.any([leaving, visit.signal]));
+    story = new Story(orderCompany({ mistake: !own }), render, AbortSignal.any([leaving, visit.signal]), undefined, own);
     render();
   };
 

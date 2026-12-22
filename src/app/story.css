@@ -31,6 +31,10 @@ mark{background:var(--ink);color:#fff;border-radius:4px;padding:0 6px;margin-inl
 .card blockquote{grid-column:1/-1;margin:6px 0 2px;padding-left:12px;border-left:3px solid var(--ink)}.card blockquote p{line-height:1.5}
 .card.ask .btn{width:calc(100% - 8px);margin:12px 4px 4px;background:var(--ink);color:#fff}.card.ask .btn:hover{background:#2a3247}
 
+.break label{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:12px;padding:6px 12px}.break .problem{padding:4px 12px;color:#d92f0f;font-weight:600}.break .problem:empty{padding:2px}
+.break input,.break select{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--soft);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-weight:600;color-scheme:light}
+.break :focus-visible{outline-color:var(--blue);outline-offset:1px}.found{padding-bottom:0;color:#fff;font-weight:600}
+
 .group{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 12px;align-items:baseline;padding:16px 22px;border-bottom:1px solid var(--rim)}
 .group .big{font:600 44px/1 var(--disp)}.group p{grid-column:2;color:#c3cde2;font-size:16px;line-height:1.4}.group .sent b{color:#fff;font-weight:600}
 

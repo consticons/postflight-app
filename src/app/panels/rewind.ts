@@ -18,9 +18,10 @@ export const previewPanel: DrawPanel = story => {
         el('p', {}, 'These left the company and cannot be taken back.'),
         ...alreadySent.map(step => el('p', { class: 'sent' }, el('b', {}, stepName(step)), ` ${resultText(story.output(step))}`)))] : []),
       el('p', { class: 'hint' }, 'Nothing has changed yet. The old run stays readable.'),
+      ...(story.fix ? [] : [el('p', { class: 'hint' }, 'There is no fix for your own mistake yet, so the preview ends here.')]),
     ],
     actions: [button('Back', () => story.leavePreview(), 'quiet'),
-      button(`Rewind ${count(affected.length, 'step')}`, () => story.rewind())],
+      ...(story.fix ? [button(`Rewind ${count(affected.length, 'step')}`, () => story.rewind())] : [])],
   };
 };
 
