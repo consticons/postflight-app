@@ -1,7 +1,7 @@
 import { orderCompany } from '../../companies/order.ts';
 import { el } from '../dom.ts';
-import { drawNet, type Net } from '../net.ts';
 import { wayBack } from '../netlayout.ts';
+import { netMap, small } from '../netmap.ts';
 import { againPanel } from '../panels/again.ts';
 import type { DrawPanel } from '../panels/panel.ts';
 import { fixPanel, previewPanel } from '../panels/rewind.ts';
@@ -36,10 +36,7 @@ const title = (story: Story): string => {
  */
 const SETTLE = 600;
 
-/** Here the panel comes below the net. */
-const small = matchMedia('(max-width:1100px)');
-
-/** The step a panel is about. On a small screen the net then shrinks to a strip around it, so that the panel fits. */
+/** The step a panel is about, or the first one that waits for a yes. */
 const near = (story: Story): string | undefined => story.open
   ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step : story.phase === 'done' ? story.drafts.keys().next().value : undefined);
 
@@ -60,11 +57,19 @@ const figure = (story: Story): [number, string] => {
 export const companyScreen: Screen = (root, leaving) => {
   const heading = el('h1'), status = el('p', { class: 'count', role: 'status' });
   const start = el('button', { class: 'btn', type: 'button' });
-  const map = el('div', { class: 'map' }), body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
+  const body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
   const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
-  let story: Story, net: Net | undefined, visit: AbortController, shown = '', settled = 0;
-  let drawn: [number, number] = [0, 0];
+  let story: Story, visit: AbortController, shown = '', settled = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const company = orderCompany(), map = netMap({
+    departments: company.departments, empty: 'Nothing has run yet.', crowded: 'This company is too large for the map. All steps are in the list.',
+    signal: leaving,
+    onPick: step => {
+      if (!story.drafts.has(step) || story.output(step) !== undefined) story.show(step);
+      else if (story.canOpen) side.querySelector(`[data-asks="${CSS.escape(step)}"]`)?.scrollIntoView({ block: 'nearest' });
+    },
+  });
 
   const settle = () => {
     const left = settled - performance.now();
@@ -97,27 +102,10 @@ export const companyScreen: Screen = (root, leaving) => {
     start.textContent = story.phase === 'ready' ? 'Run the company' : story.phase === 'running' ? 'Running' : 'Start over';
     start.toggleAttribute('aria-disabled', story.phase === 'running');
 
-    if (!story.entries.length) map.replaceChildren(el('p', { class: 'empty' }, 'Nothing has run yet.'));
-    else {
-      if (!net) {
-        // The map is always laid out for its full size, not for the strip or the empty state.
-        map.classList.remove('near');
-        map.replaceChildren();
-        drawn = [map.clientWidth, map.clientHeight];
-        net = drawNet(story.entries, {
-          width: drawn[0], height: drawn[1], departments: story.company.departments, onPick: step => story.show(step),
-        });
-        map.replaceChildren(net.element);
-      }
-      const focus = near(story);
-      map.classList.toggle('pick', story.canOpen);
-      map.classList.toggle('near', !!focus);
-      net.show(story.shown);
-      net.paint(story.looks(), {
-        open: story.open, way: story.phase === 'found' && story.cause ? wayBack(story.entries, story.complaint!, story.cause.step) : [],
-      });
-      net.look(focus && small.matches ? focus : undefined, map.clientWidth, map.clientHeight);
-    }
+    map.update(story.entries, {
+      looks: story.looks(), shown: story.shown, open: story.open, focus: near(story), pick: story.canOpen,
+      way: story.phase === 'found' && story.cause ? wayBack(story.entries, story.complaint!, story.cause.step) : [],
+    });
 
     const panel = (story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
     const top = body.scrollTop;
@@ -133,23 +121,12 @@ export const companyScreen: Screen = (root, leaving) => {
     shown = page;
   };
 
-  // Another window size gets its own map. The strip on a small screen is part of the same one.
-  const watch = new ResizeObserver(() => {
-    if (!net || !map.clientWidth) return;
-    const strip = small.matches && map.classList.contains('near');
-    if (Math.abs(map.clientWidth - drawn[0]) < 40 && (strip || Math.abs(map.clientHeight - drawn[1]) < 80)) return;
-    net = undefined;
-    render();
-  });
-  watch.observe(map);
-  leaving.addEventListener('abort', () => watch.disconnect());
-
   const begin = () => {
     visit?.abort();
     visit = new AbortController();
-    net = undefined;
-    story = new Story(orderCompany(), render, AbortSignal.any([leaving, visit.signal]));
+    story = new Story(company, render, AbortSignal.any([leaving, visit.signal]));
     render();
+    map.prepare(company.steps.map(({ id, agent, reads }) => ({ step: id, agent, reads: reads.map(step => ({ step })) })));
   };
 
   start.addEventListener('click', () => {
@@ -158,7 +135,7 @@ export const companyScreen: Screen = (root, leaving) => {
   });
   root.append(el('section', { class: 'company' },
     el('div', { class: 'bar wrap' }, heading, status, start),
-    el('div', { class: 'stage' }, map, side),
+    el('div', { class: 'stage' }, map.element, side),
     el('p', { class: 'honest wrap' }, HONEST)));
   begin();
 };

@@ -1,17 +1,8 @@
-import type { StepEntry } from '../core/index.ts';
 import { svg } from './dom.ts';
-import { curve, layout } from './netlayout.ts';
-import { DOT, PILL, pillWidth, short, sizes } from './netsize.ts';
+import { curve, type Item } from './netlayout.ts';
+import { DOT, type NetPlan, PILL, pillWidth, short } from './netsize.ts';
 import type { Look, Mark } from './story.ts';
 import { stepName } from './text.ts';
-
-export interface NetOptions {
-  /** The place on the screen in pixels. The map is laid out for exactly this shape. */
-  width?: number; height?: number;
-  departments?: Readonly<Record<string, string>> | undefined;
-  /** A click on a step. The list beside the net does the same for the keyboard. */
-  onPick?: (step: string) => void;
-}
 
 export interface Net {
   element: SVGSVGElement;
@@ -33,14 +24,9 @@ const lineLook = (from: Mark, to: Mark) => {
 };
 
 /** Draws the finished net as a map: departments as areas, agents as pills, the files they wrote as small dots. */
-export function drawNet(entries: readonly StepEntry[], { width = 1000, height = 640, departments = {}, onPick }: NetOptions = {}): Net {
-  const { scale, words, plan: sized } = sizes(entries, width, height);
-  const plan = layout(entries, {
-    ...sized,
-    land: ({ agent }) => Object.hasOwn(departments, agent) ? departments[agent] : undefined,
-  });
-
-  const lands = svg('g', { class: 'lands' }), lines = svg('g', { class: 'lines' }), pills = svg('g', { class: 'pills' });
+export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step: string) => void): Net {
+  const { scale, words } = plan;
+  const lands = svg('g', { class: 'lands' }), lines = svg('g', { class: 'lines' }), titles = svg('g', { class: 'titles' }), pills = svg('g', { class: 'pills' });
   const paths: { from: string; to: string; path: SVGPathElement }[] = [];
   const steps = new Map<string, { pill: SVGGElement; label: SVGTextElement }>();
   /** Everything that appears with a step, by its place in the log. */
@@ -53,11 +39,12 @@ export function drawNet(entries: readonly StepEntry[], { width = 1000, height = 
       [x + side * (w / 2 - 6), y + up * (h / 2 - 6)])));
     const middle = (box.left + box.right) / 2, half = Math.min((box.right - box.left) / 2 - inset, name.length * 5.75);
     corners.push([middle - half, box.top + inset], [middle + half, box.top + inset]);
-    const land = svg('g', {},
-      svg('path', { class: 'land', d: `M${hull(corners).map(point => point.join(' ')).join('L')}Z` }),
-      svg('text', { class: 'title', x: middle, y: box.top + 25 }, name));
+    const land = svg('g', {}, svg('path', { class: 'land', d: `M${hull(corners).map(point => point.join(' ')).join('L')}Z` }));
+    const title = svg('g', {}, svg('text', { class: 'title', x: middle, y: box.top + 25 }, name));
+    const first = Math.min(...spots.map(spot => order.get(spot.step)!));
     lands.append(land);
-    parts.push([land, Math.min(...spots.map(spot => order.get(spot.step)!))]);
+    titles.append(title);
+    parts.push([land, first], [title, first]);
   }
 
   entries.forEach(({ step, agent, reads }, i) => {
@@ -96,7 +83,7 @@ export function drawNet(entries: readonly StepEntry[], { width = 1000, height = 
   });
 
   const whole = `0 0 ${plan.width} ${plan.height}`;
-  const element = svg('svg', { class: 'net', viewBox: whole, 'aria-hidden': 'true' }, lands, lines, pills);
+  const element = svg('svg', { class: 'net', viewBox: whole, 'aria-hidden': 'true' }, lands, lines, titles, pills);
   return {
     element,
     show: count => parts.forEach(([part, at]) => part.classList.toggle('off', at >= count)),
@@ -113,7 +100,7 @@ export function drawNet(entries: readonly StepEntry[], { width = 1000, height = 
         path.setAttribute('data-line', onWay ? 'way' : lineLook(mark(from), mark(to)));
       }
     },
-    look(step, w = width, h = height) {
+    look(step, w = 0, h = 0) {
       const spot = step === undefined ? undefined : plan.spots.get(step);
       if (!spot) { element.setAttribute('viewBox', whole); return; }
       const across = Math.min(plan.width, w / scale), down = Math.min(plan.height, h / scale);

@@ -1,5 +1,3 @@
-import type { StepEntry } from '../core/index.ts';
-
 /** The room a step takes with the words under it. All points are seen from its middle. */
 export interface Room {
   width: number; height: number;
@@ -11,18 +9,30 @@ export interface Room {
 /** Where the middle of a step stands. */
 export interface Spot extends Room { step: string; x: number; y: number; land: string }
 /** A line from the file one step wrote to the step that read it, bent a little like on the map of the website. */
-export interface Link { from: Spot; to: Spot; bend: number }
+export interface Link {
+  from: Spot; to: Spot; bend: number;
+  /** Where along the way the bend is: .5 is the middle. */
+  lean: number;
+}
 /** A department: the area around its steps. */
 export interface Land { name: string; spots: Spot[]; box: Box }
-export interface Layout { spots: Map<string, Spot>; links: Link[]; lands: Land[]; width: number; height: number }
+export interface Layout { spots: Map<string, Spot>; links: Link[]; lands: Land[]; width: number; height: number;
+  /** Does nothing lie on something else? */
+  clear: boolean;
+  /** Lines that run behind the pill of a step they have nothing to do with. */
+  misleading: number;
+}
 export interface Box { left: number; top: number; right: number; bottom: number }
+
+/** What the map needs to know about a step. Entries of the log fit. */
+export interface Item { step: string; agent: string; reads: readonly { step: string }[] }
 
 export interface Plan {
   width: number; height: number;
   /** The room a step needs. */
-  room(entry: StepEntry): Room;
+  room(item: Item): Room;
   /** The department of an agent. Steps without one stand on the open map. */
-  land?(entry: StepEntry): string | undefined;
+  land?(item: Item): string | undefined;
 }
 
 /** Room for the name of a department above its steps, and around them. */
@@ -32,9 +42,9 @@ const PILL_HALF = 18;
 /** How finely a line is followed. */
 const SAMPLES = 16;
 /** How often the map starts anew, and the moves it tries each time for a company of about twenty steps. */
-const TRIES = 6, ROUNDS = 3000;
-/** How often all of that may happen again. */
-const AGAIN = 5;
+const TRIES = 5, ROUNDS = 3000;
+/** How often the best map is improved after that, and how much it may change each time. */
+const KICKS = 16, KICK = 2500, HEAT = 500, REACH = 350;
 
 /** A line while the map is being laid out: some points on it, and the box around them. */
 interface Line extends Link { rank: number; dots: number[]; box: Box }
@@ -48,9 +58,9 @@ const dice = (seed = 7) => () => {
 };
 
 /** Start, pull and end of the curve: from the file to the step that read it. */
-export const curve = ({ from, to, bend }: Link) => {
+export const curve = ({ from, to, bend, lean }: Link) => {
   const x1 = from.x + from.fileX, y1 = from.y + from.fileY, x2 = to.x, y2 = to.y + to.head;
-  return [x1, y1, (x1 + x2) / 2 - (y2 - y1) * bend, (y1 + y2) / 2 + (x2 - x1) * bend, x2, y2] as const;
+  return [x1, y1, x1 + (x2 - x1) * lean - (y2 - y1) * bend, y1 + (y2 - y1) * lean + (x2 - x1) * bend, x2, y2] as const;
 };
 
 const boxOf = (spots: Spot[], title: number): Box => ({
@@ -69,7 +79,7 @@ const shared = (a1: number, a2: number, b1: number, b2: number) => Math.max(0, M
  * Finds a place for every step: near what it read, after it in reading direction, next to its department, not on top of
  * anything. It tries many small moves and keeps the good ones. Only what the log says counts, no drawn process.
  */
-export function layout(entries: readonly StepEntry[], { width, height, room, land = () => undefined }: Plan): Layout {
+export function layout(entries: readonly Item[], { width, height, room, land = () => undefined }: Plan): Layout {
   const random = dice(), across = width >= height;
   const spots = new Map<string, Spot>(), depth = new Map<string, number>(), links: Line[] = [];
   for (const entry of entries) {
@@ -78,13 +88,13 @@ export function layout(entries: readonly StepEntry[], { width, height, room, lan
     depth.set(entry.step, Math.max(-1, ...reads.map(step => depth.get(step)!)) + 1);
     const spot = { step: entry.step, x: 0, y: 0, ...room(entry), land: land(entry) ?? '' };
     spots.set(entry.step, spot);
-    for (const step of reads) links.push({ from: spots.get(step)!, to: spot, bend: 0, rank: links.length, dots: [], box: { left: 0, top: 0, right: 0, bottom: 0 } });
+    for (const step of reads) links.push({ from: spots.get(step)!, to: spot, bend: 0, lean: .5, rank: links.length, dots: [], box: { left: 0, top: 0, right: 0, bottom: 0 } });
   }
   const all = [...spots.values()], names = [...new Set(all.map(spot => spot.land))];
   const lands: Land[] = names.filter(Boolean).map(name => ({
     name, spots: all.filter(spot => spot.land === name), box: { left: 0, top: 0, right: 0, bottom: 0 },
   }));
-  if (!all.length) return { spots, links, lands, width, height };
+  if (!all.length) return { spots, links, lands, width, height, clear: true, misleading: 0 };
 
   const titles = lands.map(({ name }) => titleWidth(name));
   const keepIn = (spot: Spot) => {
@@ -120,7 +130,7 @@ export function layout(entries: readonly StepEntry[], { width, height, room, lan
       keepIn(spot);
     });
     lands.forEach(({ spots: group }) => { tidy(group); group.forEach(keepIn); });
-    links.forEach(link => { link.bend = (random() - .5) * .3; });
+    links.forEach(link => { link.bend = (random() - .5) * .3; link.lean = .5; });
   };
 
   const touching = new Map<Spot, Line[]>(all.map(spot => [spot, []]));
@@ -156,7 +166,7 @@ export function layout(entries: readonly StepEntry[], { width, height, room, lan
     const hits = inside(link, spot.x - w, spot.x + w, spot.y - h, spot.y + h);
     if (!hits) return 0;
     const y = spot.y + spot.head, high = PILL_HALF + 2;
-    return 240 + hits * 50 + (inside(link, spot.x - w, spot.x + w, y - high, y + high) && 500);
+    return 240 + hits * 50 + (inside(link, spot.x - w, spot.x + w, y - high, y + high) && 1500);
   };
   /** How much of a line runs through the names of departments. */
   const through = (link: Line, some: readonly Land[]) => {
@@ -167,8 +177,14 @@ export function layout(entries: readonly StepEntry[], { width, height, room, lan
     }
     return sum;
   };
-  const covers = (link: Line, spot: Spot) =>
-    inside(link, spot.x - spot.width / 2, spot.x + spot.width / 2, spot.y + spot.head - PILL_HALF, spot.y + spot.head + PILL_HALF) > 0;
+  const covers = (link: Link, { x, y, width: w, head }: Spot) => {
+    const [x1, y1, cx, cy, x2, y2] = curve(link);
+    for (let u = 0; u <= 1; u += .0125) {
+      const v = 1 - u, px = v * v * x1 + 2 * v * u * cx + u * u * x2, py = v * v * y1 + 2 * v * u * cy + u * u * y2;
+      if (Math.abs(px - x) < w / 2 && Math.abs(py - y - head) < PILL_HALF) return true;
+    }
+    return false;
+  };
   const turn = (a: Spot, b: Spot, c: Spot) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   const cross = (a: Link, b: Link) => a.from !== b.from && a.from !== b.to && a.to !== b.from && a.to !== b.to
     && turn(a.from, a.to, b.from) * turn(a.from, a.to, b.to) < 0 && turn(b.from, b.to, a.from) * turn(b.from, b.to, a.to) < 0 ? 70 : 0;
@@ -183,7 +199,7 @@ export function layout(entries: readonly StepEntry[], { width, height, room, lan
   const clash = (a: Spot, b: Spot) => {
     const x = shared(a.x - a.width / 2 - 9, a.x + a.width / 2 + 9, b.x - b.width / 2 - 9, b.x + b.width / 2 + 9);
     const y = shared(a.y - a.height / 2 - 6, a.y + a.height / 2 + 6, b.y - b.height / 2 - 6, b.y + b.height / 2 + 6);
-    return x && y ? 700 + Math.min(x, y) * 40 : 0;
+    return x && y ? 1500 + Math.min(x, y) * 80 : 0;
   };
   /** Departments do not run into each other or into a step on the open map, and they stay together. */
   const borders = () => {
@@ -195,7 +211,7 @@ export function layout(entries: readonly StepEntry[], { width, height, room, lan
       const against = (other: Box) => {
         const x = shared(box.left - 5, box.right + 5, other.left - 5, other.right + 5);
         const y = shared(box.top - 5, box.bottom + 5, other.top - 5, other.bottom + 5);
-        if (x && y) sum += 500 + Math.min(x, y) * 30;
+        if (x && y) sum += 1500 + Math.min(x, y) * 60;
       };
       for (let j = i + 1; j < lands.length; j++) against(lands[j]!.box);
       if (own.length < all.length) {
@@ -232,10 +248,10 @@ export function layout(entries: readonly StepEntry[], { width, height, room, lan
       const kind = random();
       let moved = nothing, mine: ReadonlySet<Line>, undo: () => void, change: () => void;
       if (links.length && kind < .3) {
-        const link = pick(links), { bend } = link;
+        const link = pick(links), { bend, lean } = link;
         mine = new Set([link]);
-        change = () => { link.bend = (random() - .5) * .9; };
-        undo = () => { link.bend = bend; };
+        change = () => { link.bend = (random() - .5) * .9; link.lean = .1 + random() * .8; };
+        undo = () => { link.bend = bend; link.lean = lean; };
       } else {
         const spot = pick(all), other = pick(all), home = lands.find(one => one.name === spot.land), swap = kind > .92, rows = kind > .52 && kind < .58;
         moved = new Set(swap ? [spot, other] : kind < .58 && home ? home.spots : [spot]);
@@ -265,63 +281,66 @@ export function layout(entries: readonly StepEntry[], { width, height, room, lan
     }
   };
 
-  const effort = Math.min(1, 480 / (all.length * (links.length + 1))), everywhere = new Set(all), every = new Set(links);
-  const total = () => borders() + around(everywhere, every);
+  const effort = Math.min(1, Math.max(.3, 480 / (all.length * (links.length + 1)))), everywhere = new Set(all), every = new Set(links);
   const remember = () => {
-    const places = all.map(({ x, y }) => [x, y] as const), bends = links.map(link => link.bend);
+    const places = all.map(({ x, y }) => [x, y] as const), bends = links.map(({ bend, lean }) => ({ bend, lean }));
     return () => {
       all.forEach((spot, i) => { [spot.x, spot.y] = places[i]!; });
-      links.forEach((link, i) => { link.bend = bends[i]!; });
+      links.forEach((link, i) => { Object.assign(link, bends[i]); });
       links.forEach(trace);
       edge = borders();
     };
   };
-  /** Every line takes the bend that passes the fewest steps and names. */
-  const straighten = () => {
-    for (const link of links) {
+  /** These lines take the bend that passes the fewest steps and names. */
+  const straighten = (some: readonly Line[]) => {
+    for (const link of some) {
       const alone = new Set([link]);
-      let least = around(nothing, alone), bend = link.bend;
-      for (let to = -.7; to <= .7; to += .05) {
-        link.bend = to;
-        trace(link);
-        const cost = around(nothing, alone);
-        if (cost < least) { least = cost; bend = to; }
+      let least = around(nothing, alone), best = { bend: link.bend, lean: link.lean };
+      for (const lean of [.1, .3, .5, .7, .9]) {
+        for (let bend = -1; bend <= 1; bend += .05) {
+          link.bend = bend;
+          link.lean = lean;
+          trace(link);
+          const cost = around(nothing, alone);
+          if (cost < least) { least = cost; best = { bend, lean }; }
+        }
       }
-      link.bend = bend;
+      Object.assign(link, best);
       trace(link);
     }
   };
-  /** Runs a few times and keeps the cheapest map. Stops early at one that is good enough. */
-  const cheapest = (times: number, work: () => void, enough = () => false) => {
-    let best = Infinity, keep = () => {};
-    for (let i = 0; i < times; i++) {
-      work();
-      const cost = total();
-      if (cost < best) {
-        best = cost;
-        keep = remember();
-      }
-      if (enough()) break;
-    }
-    keep();
-  };
-  /** Nothing lies on something else, and no line runs behind the pill of a step it has nothing to do with. */
-  const apart = () => links.every(link => all.every(spot => link.from === spot || link.to === spot || !covers(link, spot)))
-    && all.every((a, i) => all.slice(i + 1).every(b => !clash(a, b)))
-    && lands.every(({ box: a }, i) => lands.slice(i + 1).every(({ box: b }) =>
-      !shared(a.left, a.right, b.left, b.right) || !shared(a.top, a.bottom, b.top, b.bottom)));
+  const pairs = <T>(list: readonly T[], bad: (a: T, b: T) => unknown) =>
+    list.reduce((sum, a, i) => sum + list.slice(i + 1).filter(b => bad(a, b)).length, 0);
+  /** Things that lie on each other. */
+  const overlaps = () => pairs(all, (a, b) => clash(a, b)) + pairs(lands, ({ box: a }, { box: b }) =>
+    shared(a.left, a.right, b.left, b.right) && shared(a.top, a.bottom, b.top, b.bottom));
+  /** Lines behind the pill of a step they have nothing to do with. They look like links that are not there. */
+  const wrongLinks = () => links.filter(link => all.some(spot => link.from !== spot && link.to !== spot && covers(link, spot)));
 
-  // A few quick tries, then the best one gets the finishing touch. Again, if anything still lies on something else.
-  cheapest(AGAIN, () => {
-    cheapest(TRIES, () => {
-      scatter();
-      links.forEach(trace);
-      edge = borders();
-      improve(ROUNDS * effort, 500, Math.max(width, height) * .5);
-    });
-    improve(ROUNDS * effort, 40, 60);
-    straighten();
-  }, apart);
+  // A few quick tries first, each from another start.
+  let best = Infinity, keep = () => {};
+  const judge = () => {
+    const faults = overlaps() * 5 + wrongLinks().length, cost = borders() + around(everywhere, every) + faults * 1e5;
+    if (cost < best) {
+      best = cost;
+      keep = remember();
+    }
+  };
+  for (let i = 0; i < TRIES; i++) {
+    scatter();
+    links.forEach(trace);
+    edge = borders();
+    improve(ROUNDS * effort, 500, Math.max(width, height) * .5);
+    judge();
+  }
+  // Then the best one is loosened and settled again, until nothing lies on something else and no line misleads.
+  for (let i = 0; i < KICKS && (i < 3 || best >= 1e5); i++) {
+    keep();
+    improve(KICK * effort, HEAT, REACH);
+    straighten(i < 3 ? links : wrongLinks());
+    judge();
+  }
+  keep();
 
   // The finished map goes into the middle.
   borders();
@@ -335,11 +354,11 @@ export function layout(entries: readonly StepEntry[], { width, height, room, lan
   const dy = (height - Math.min(...boxes.map(box => box.top)) - Math.max(...boxes.map(box => box.bottom))) / 2;
   all.forEach(spot => { spot.x += dx; spot.y += dy; });
   borders();
-  return { spots, links, lands, width, height };
+  return { spots, links, lands, width, height, clear: !overlaps(), misleading: wrongLinks().length };
 }
 
 /** The shortest way back from one step to another, along what was really read. */
-export function wayBack(entries: readonly StepEntry[], from: string, to: string): string[] {
+export function wayBack(entries: readonly Item[], from: string, to: string): string[] {
   const reads = new Map(entries.map(entry => [entry.step, entry.reads.map(read => read.step)]));
   const ways = [[from]], seen = new Set([from]);
   for (const way of ways) {

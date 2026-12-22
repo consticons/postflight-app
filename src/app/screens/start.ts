@@ -1,6 +1,7 @@
 import { departments, steps } from '../../companies/order.ts';
 import { el } from '../dom.ts';
 import { drawNet } from '../net.ts';
+import { planNet } from '../netplan.ts';
 import type { Screen } from '../router.ts';
 import { runCompany, stepEntries } from '../run.ts';
 import { HONEST } from '../text.ts';
@@ -18,7 +19,10 @@ export const startScreen: Screen = (root, signal) => {
         el('a', { class: 'own', href: '#/log' }, 'Load your own log'),
         el('p', { class: 'honest' }, HONEST)),
       picture)));
-  void runCompany(steps()).then(flight => {
-    if (!signal.aborted) picture.append(drawNet(stepEntries(flight), { departments }).element);
+  if (!picture.clientWidth) return; // no room for it on a small screen
+  void runCompany(steps()).then(async flight => {
+    const entries = stepEntries(flight);
+    const plan = await planNet({ items: entries, width: 1000, height: 640, departments });
+    if (!signal.aborted) picture.append(drawNet(entries, plan).element);
   }).catch(console.error); // the picture is missing then, the screen still works
 };

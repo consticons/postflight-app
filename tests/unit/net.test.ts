@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runCompany, stepEntries } from '../../src/app/run.ts';
-import { type Box, curve, layout, type Spot, wayBack } from '../../src/app/netlayout.ts';
-import { sizes } from '../../src/app/netsize.ts';
+import { type Box, curve, type Spot, wayBack } from '../../src/app/netlayout.ts';
+import { type NetPlan, planMap } from '../../src/app/netsize.ts';
 import { departments, steps } from '../../src/companies/order.ts';
 import { supportCompany } from '../../src/companies/support.ts';
 import type { StepEntry } from '../../src/core/index.ts';
@@ -10,12 +10,14 @@ import type { StepEntry } from '../../src/core/index.ts';
 const entries = stepEntries(await runCompany(steps()));
 const land = ({ agent }: StepEntry) => departments[agent];
 const map = (log: readonly StepEntry[], width: number, height: number, of: (entry: StepEntry) => string | undefined = land) =>
-  layout(log, { ...sizes(log, width, height).plan, land: of });
+  planMap({ items: [...log], width, height, departments: Object.fromEntries(log.flatMap(entry => of(entry) ? [[entry.agent, of(entry)!]] : [])) });
 const box = (s: Spot): Box => ({ left: s.x - s.width / 2, right: s.x + s.width / 2, top: s.y - s.height / 2, bottom: s.y + s.height / 2 });
 const touch = (a: Box, b: Box) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > .01 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > .01;
 
 /** Nothing lies on something else, nothing is cut off. */
-function clean({ spots, links, lands, width, height }: ReturnType<typeof layout>, where: string) {
+function clean({ spots, links, lands, width, height, clear, misleading }: NetPlan, where: string) {
+  assert.ok(clear, where);
+  assert.equal(misleading, 0, `${where}: a line behind a step it has nothing to do with`);
   const inside = (b: Box) => b.left >= -.01 && b.top >= -.01 && b.right <= width + .01 && b.bottom <= height + .01;
   const all = [...spots.values()];
   all.forEach((a, i) => {
@@ -42,7 +44,7 @@ test('the map holds exactly what the log says', () => {
   assert.equal(lands.reduce((sum, one) => sum + one.spots.length, 0), entries.length, 'every step has a department');
 });
 
-for (const [width, height] of [[1040, 672], [1000, 640], [880, 500], [1520, 850], [2160, 1200], [768, 550], [430, 548], [390, 548], [360, 548]] as const) {
+for (const [width, height] of [[1040, 672], [1000, 640], [880, 500], [1520, 850], [2160, 1200], [768, 550], [430, 548], [390, 548], [375, 598], [360, 598], [320, 598]] as const) {
   test(`nothing overlaps and nothing is cut off at ${width} x ${height}`, () => clean(map(entries, width, height), `${width} x ${height}`));
 }
 

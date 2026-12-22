@@ -93,3 +93,31 @@ test('a double or triple click never confirms the next panel', async ({ page }) 
   await page.getByRole('button', { name: 'Change it and run again' }).click();
   await expect(title).toHaveText('2 steps wait for you.');
 });
+
+test('the map fits again after the window changes, and a waiting step leads to its question', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./#/run');
+  await page.getByRole('button', { name: 'Run the company' }).click();
+  await page.getByRole('button', { name: 'Open Shipping' }).click();
+  const visible = () => page.locator('.map').evaluate(map => {
+    const { left, right, top, bottom } = map.getBoundingClientRect();
+    return [...map.querySelectorAll('.pills > g')].map(pill => pill.getBoundingClientRect())
+      .filter(box => box.left >= left - 1 && box.right <= right + 1 && box.top >= top - 1 && box.bottom <= bottom + 1).length;
+  });
+  expect(await visible(), 'only a strip beside the card').toBeLessThan(19);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(visible, 'the whole map').toBe(19);
+  await page.setViewportSize({ width: 1090, height: 900 });
+  await expect.poll(visible, 'a strip again').toBeLessThan(19);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(visible).toBe(19);
+
+  for (const name of ['This looks wrong', 'See what goes back', 'Rewind 12 steps', 'Change it and run again']) {
+    await page.getByRole('button', { name, disabled: false }).click();
+  }
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('2 steps wait for you.');
+  await expect(page.locator('.pick')).toHaveCount(1);
+  await page.locator('.map [data-step=shipping]').click();
+  await expect(page.getByRole('button', { name: 'Approve shipping' })).toBeInViewport({ ratio: 1 });
+});

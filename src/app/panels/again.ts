@@ -22,7 +22,7 @@ export const againPanel: DrawPanel = story => {
     body: [
       ...(done && waiting.length ? [
         el('p', { class: 'hint' }, 'These would leave the company. They wait for your yes. In this demo nothing is really sent.'),
-        ...waiting.map(step => el('article', { class: 'card ask' },
+        ...waiting.map(step => el('article', { class: 'card ask', 'data-asks': step },
           el('h2', {}, stepName(step)),
           el('div', { class: 'row' }, el('b', {}, 'Sent before'), fields(story.previous(step))),
           el('div', { class: 'row next' }, el('b', {}, 'Would go out now'), fields(story.drafts.get(step))),
