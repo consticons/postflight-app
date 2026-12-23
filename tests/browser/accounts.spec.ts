@@ -136,8 +136,10 @@ test('a forgotten password', async ({ page }, info) => {
   await follow(email);
   await press('Sign out');
   await follow('Sign in');
-  await follow('Forgot your password?');
   await fill(email);
+  await follow('Forgot your password?');
+  await expect(title).toHaveText('A newpassword.');
+  await expect(page.getByLabel('Email'), 'nobody types the address twice').toHaveValue(email);
   if (REAL) await page.waitForTimeout(1100);
   await press('Send the link');
   await expect(page.getByText('If there is an account with this address')).toBeVisible();

@@ -21,7 +21,7 @@ interface Form { title: [string, string]; lead: string; submit: string; fields: 
 const EMAIL: Field = { name: 'email', label: 'Email', autocomplete: 'email' };
 const NEW: Field = { name: 'password', label: 'Password', autocomplete: 'new-password', hint: `At least ${SHORTEST} characters.`, shortest: SHORTEST };
 
-/** What was typed last, so that nobody types an address twice on the way from one form to the next. Never the password. */
+/** What was typed last, sent or not, so that nobody types an address twice on the way from one form to the next. Never the password. */
 let typed = '';
 
 /** A form is on its way, and goes on by itself. */
@@ -37,7 +37,10 @@ const form = (root: HTMLElement, { title, lead, submit, fields, more, send }: Fo
   news = '';
   const inputs = fields.map(({ name, label, autocomplete, hint, shortest }) => {
     const input = el('input', { id: name, name, type: name, autocomplete, required: true, maxlength: 200, 'aria-describedby': hint ? `${name}-hint` : false });
-    if (name === 'email') input.value = typed;
+    if (name === 'email') {
+      input.value = typed;
+      input.addEventListener('input', () => { if (!sending) typed = input.value.trim(); });
+    }
     return { name, input, shortest, row: el('div', { class: 'field' }, el('label', { for: name }, label), input, ...(hint ? [el('p', { class: 'agent', id: `${name}-hint` }, hint)] : [])) };
   });
   const fail = (text: string, input?: HTMLInputElement) => {

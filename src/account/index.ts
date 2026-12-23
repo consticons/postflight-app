@@ -21,7 +21,9 @@ const PATIENCE = 3000;
 
 /** Visits that are still open belong to whoever is signed in. The next person on this computer must not find them. */
 async function clearVisits(): Promise<void> {
-  for (const { id } of await store.list()) if (!id.startsWith(RUNS)) await store.remove(id);
+  const visits = (await store.list()).map(({ id }) => id).filter(id => !id.startsWith(RUNS) && id !== OWNER);
+  for (const id of visits) await store.remove(id);
+  await store.remove(OWNER); // last: as long as a visit is there, it has to be known whose it is
 }
 
 /** Whose run this tab may show. It stays true after their session has ended by itself. Nothing for a visitor without an account. */
@@ -34,9 +36,8 @@ async function takeOver(): Promise<void> {
     const owner = await store.get(OWNER);
     holder = id ?? owner;
     if (!id) return;
-    if (owner === id) return;
-    if (owner) await clearVisits();
-    await store.put(OWNER, id);
+    if (owner && owner !== id) await clearVisits();
+    await store.put(OWNER, id); // also if it is the same: that counts more than a removal another tab did not finish
   } catch { /* A browser that cannot save has nothing to clear. */ }
 }
 

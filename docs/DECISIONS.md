@@ -114,3 +114,8 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **After signing in** people go back to the company they came from, otherwise to `#/break`.
 - **A secret key in `VITE_SUPABASE_PUBLISHABLE_KEY` stops the build,** see `vite.config.ts`.
 - **New package:** `@supabase/supabase-js`. It is loaded only when Supabase is connected.
+
+## Independent review (23 December 2026)
+
+- **A removal is noted in `localStorage` before IndexedDB does it.** A page that is left stops what it has not finished writing. The next page finishes the removal before it reads anything, except for what was saved after it. Change `removals` in `src/storage/local.ts`.
+- **An email address goes along from form to form as soon as it is typed,** not only after it was sent. It stays in memory only and is forgotten after signing out. Change `typed` in `src/app/screens/account.ts`.

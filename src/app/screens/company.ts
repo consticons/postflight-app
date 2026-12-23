@@ -57,7 +57,7 @@ const figure = (story: Story): [number, string] => {
     case 'searching': return [story.possible, story.possible === 1 ? 'possible cause' : 'possible causes'];
     case 'found': { const n = story.found!.first.length; return [n, n === 1 ? 'cause' : 'causes']; }
     case 'preview': return [story.proposal!.affected.length, `of ${all} steps`];
-    case 'fix': { const n = story.plan!.affected.length; return [n, n === 1 ? 'step to run again' : 'steps to run again']; }
+    case 'fix': { const n = story.plan!.affected.length; return [n, n === 1 ? 'step went back' : 'steps went back']; }
     case 'rerunning': case 'done': return [ran.length + reused.length, `of ${count(story.plan!.affected.length, 'step')} done`];
     default: return [story.shown, `of ${all} steps`];
   }
@@ -144,7 +144,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
 
     const panel = (story.reading ? logPanel : story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
     const top = body.scrollTop;
-    body.replaceChildren(...[story.altered ? 'Somebody changed the saved log. Open the log and check it to see where.' : '', story.error]
+    body.replaceChildren(...[story.altered ? `Somebody changed the saved log. ${story.reading ? 'Check' : 'Open the log and check'} it to see where.` : '', story.error]
       .filter(Boolean).map(text => el('p', { class: 'error', role: 'alert' }, text)), ...note,
       ...(story.phase === 'ready' ? chooser(choice, own, ready) : []), ...panel.body, ...(story.phase === 'ready' ? [others.element] : []));
     actions.replaceChildren(...panel.actions ?? []);
