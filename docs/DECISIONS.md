@@ -166,3 +166,9 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Before a rewind the lines from the cause on are red,** because they carry the mistake on. A result at the end of such a line can still come out the same when it runs again. Change `lineLook` in `src/app/net.ts`.
 - **The size the last map was made for is kept in `sessionStorage`,** not behind the storage module: two numbers for this tab, nothing of the visitor. So a reload shows the same map if the window has changed only a little. Change `lastSize` in `src/app/netmap.ts`.
 - **A map nobody waits for any more is stopped** in the middle, one that is still wanted keeps its place in the queue. Change `src/app/netplan.ts`.
+
+## Showing the repository (23 December 2026)
+
+- **`main` holds the finished state,** taken over from `claude/night` without rewriting anything. Before, visitors saw only the starting material. New work still begins on `claude/night`.
+- **The demo as one file.** `npm run build:demo` puts the whole app into `dist-demo/Postflight-Demo.html`, which opens with a double click, without Node, server or internet. The file is not in the repository, because it would be out of date after the next change. It never contains accounts, whatever `.env` says. Change `scripts/demo-file.ts`.
+- **The morning report is no longer in the repository.** It was a personal note, everything in it that matters to others stands in `docs/STATUS.md`. The old version is in the history.
