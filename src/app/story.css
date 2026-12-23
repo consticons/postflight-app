@@ -21,7 +21,7 @@
 .complaint .calm{margin:0 0 16px}.complaint .quote{overflow-wrap:anywhere;margin:4px 0 16px;font:600 26px/1.12 var(--disp)}.complaint .btn{width:100%;background:var(--ink);color:#fff}@media(hover:hover){.complaint .btn:hover{background:#2a3247}}
 .steps,.checks,.changes{list-style:none;margin:0;padding:0}.complaint+.steps{margin-top:18px}:is(.hint,.complaint)+.steps{border-top:1px solid var(--rim)}
 .steps button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;width:100%;padding:11px 22px;border:0;border-bottom:1px solid var(--rim);background:none;text-align:left;line-height:1.35}
-.steps button:hover{background:var(--land)}.steps button:focus-visible{outline-offset:-3px}.steps [aria-disabled]{cursor:default}
+@media(hover:hover){.steps button:hover{background:var(--land)}}.steps button:focus-visible{outline-offset:-3px}.steps [aria-disabled]{cursor:default}
 .steps b{font-weight:600}.steps .agent{text-align:right;align-self:center}.steps .result{grid-column:1/-1;color:#c3cde2;font-size:16px;overflow-wrap:anywhere}
 
 .checks li{display:flex;justify-content:space-between;align-items:center;padding:9px 22px;border-bottom:1px solid var(--rim);transition:background .2s,color .2s}
@@ -48,7 +48,7 @@ mark{background:var(--ink);color:#fff;border-radius:4px;padding:0 6px;margin-inl
 .proof.right{background:var(--blue-dark)}.proof.wrong{background:var(--red);color:#250500}.proof .btn{width:100%;margin-top:14px;padding:0 12px}
 .branch{padding:26px 22px 10px;color:var(--dim)}.entries{list-style:none;margin:0;padding:0;border-top:1px solid var(--rim)}.entries li{border-bottom:1px solid var(--rim)}
 .entries summary{display:grid;grid-template-columns:30px auto minmax(0,1fr);gap:0 6px;padding:11px 22px 11px 14px;line-height:1.35;cursor:pointer;list-style:none}
-.entries summary::-webkit-details-marker{display:none}.entries summary:hover,.entries [open]>summary{background:var(--land)}.entries summary:focus-visible{outline-offset:-3px}
+.entries summary::-webkit-details-marker{display:none}.entries [open]>summary{background:var(--land)}@media(hover:hover){.entries summary:hover{background:var(--land)}}.entries summary:focus-visible{outline-offset:-3px}
 .entries .nr{grid-row:1/3;color:var(--dim);font-size:15px;line-height:24px;text-align:right;padding-right:4px}.entries summary b{font-weight:600;overflow-wrap:anywhere}
 .entries .agent{text-align:right;align-self:center}.entries .result{grid-column:2/-1;overflow:hidden;color:#c3cde2;font-size:16px;text-overflow:ellipsis;white-space:nowrap}
 .entries .card{margin:0 22px 18px;padding-top:4px}.entries .row:first-child{border:0}.entries [open]{padding-bottom:1px;background:var(--land)}
