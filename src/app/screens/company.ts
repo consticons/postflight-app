@@ -1,3 +1,4 @@
+import { account } from '../../account/index.ts';
 import type { Choice } from '../../companies/index.ts';
 import { realReady } from '../agents.ts';
 import { el } from '../dom.ts';
@@ -9,6 +10,7 @@ import { chooser } from '../panels/choose.ts';
 import { logPanel } from '../panels/log.ts';
 import type { DrawPanel } from '../panels/panel.ts';
 import { fixPanel, previewPanel } from '../panels/rewind.ts';
+import { runTitle, savedRuns, saveRun, whySaveFailed } from '../panels/saved.ts';
 import { foundPanel, searchPanel } from '../panels/search.ts';
 import { stepPanel } from '../panels/step.ts';
 import { stepsPanel } from '../panels/steps.ts';
@@ -68,12 +70,16 @@ const figure = (story: Story): [number, string] => {
 export const companyScreen = (own: boolean, choice: Choice): Screen => async (root, leaving) => {
   const heading = el('h1'), status = el('p', { class: 'count', role: 'status' });
   const start = el('button', { class: 'btn', type: 'button' });
-  const log = el('button', { class: 'btn quiet log', type: 'button' }, 'Log'), about = choice.honest ?? HONEST, honest = el('p', { class: 'honest wrap' }, about);
+  const log = el('button', { class: 'btn quiet log', type: 'button' }, 'Log'), save = el('button', { class: 'btn quiet log', type: 'button' }, 'Save');
+  const about = choice.honest ?? HONEST, honest = el('p', { class: 'honest wrap' }, about);
   const body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
   const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
   let story: Story, visit: AbortController, shown = '', settled = 0, ready = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const saved = keep(`${own ? 'break' : 'run'}${choice.path}`, () => { honest.textContent = `${about} This browser cannot save, so a reload starts from the beginning.`; });
+  const place = `${own ? 'break' : 'run'}${choice.path}`;
+  /** The visit that was saved last, and what to say about the last try. It is said until the visit goes on. */
+  let kept = '', tried = '', note: Node[] = [];
+  const saved = keep(place, () => { honest.textContent = `${about} This browser cannot save, so a reload starts from the beginning.`; });
 
   const company = choice.make({ mistake: !own }), map = netMap({
     departments: company.departments, empty: 'Nothing has run yet.', crowded: 'This company is too large for the map. All steps are in the list.',
@@ -124,6 +130,11 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     log.toggleAttribute('aria-disabled', !story.canRead);
     log.setAttribute('aria-pressed', String(story.reading));
     screen.classList.toggle('reading', story.reading);
+    const text = story.save();
+    if (text !== tried) note = [];
+    save.hidden = log.hidden;
+    save.textContent = text && text === kept ? 'Saved' : 'Save';
+    save.toggleAttribute('aria-disabled', !text || text === kept);
 
     // A model takes its time. The map stands from its first step on and fills up.
     map.update(story.entries.length && company.rules ? planned : story.entries, {
@@ -134,8 +145,8 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     const panel = (story.reading ? logPanel : story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
     const top = body.scrollTop;
     body.replaceChildren(...[story.altered ? 'Somebody changed the saved log. Open the log and check it to see where.' : '', story.error]
-      .filter(Boolean).map(text => el('p', { class: 'error', role: 'alert' }, text)),
-      ...(story.phase === 'ready' ? chooser(choice, own, ready) : []), ...panel.body);
+      .filter(Boolean).map(text => el('p', { class: 'error', role: 'alert' }, text)), ...note,
+      ...(story.phase === 'ready' ? chooser(choice, own, ready) : []), ...panel.body, ...(story.phase === 'ready' ? [others.element] : []));
     actions.replaceChildren(...panel.actions ?? []);
     const growing = story.phase === 'running' || story.phase === 'rerunning';
     body.scrollTop = growing ? body.scrollHeight : page === shown ? top : 0;
@@ -145,7 +156,6 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     if (page !== shown) wait();
     else settle();
     shown = page;
-    const text = story.save();
     if (text) saved.save(text);
   };
 
@@ -157,9 +167,31 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   const begin = () => {
     fresh();
     render();
+    others.refresh();
     map.prepare(planned);
   };
 
+  save.addEventListener('click', async () => {
+    const text = story.save();
+    if (!text || save.hasAttribute('aria-disabled')) return;
+    save.setAttribute('aria-disabled', 'true');
+    save.textContent = 'Saving';
+    let said: Node;
+    try {
+      await saveRun(place, runTitle(choice.name, story), text);
+      kept = text;
+      said = el('p', { class: 'note', role: 'status' }, ...account?.user ? ['Saved in your account.'] : account
+        ? ['Saved in this browser. ', el('a', { href: '#/sign-in' }, 'Sign in'), ' to have it everywhere.'] : ['Saved in this browser.']);
+    } catch (error) {
+      console.warn(error);
+      said = el('p', { class: 'error', role: 'alert' }, whySaveFailed(error));
+    }
+    if (leaving.aborted || story.save() !== text) return story.busy ? undefined : render();
+    tried = text;
+    note = [said];
+    render();
+    side.querySelector('.body')!.scrollTop = 0;
+  });
   start.addEventListener('click', () => {
     if (story.phase === 'ready') void story.run();
     else if (story.phase !== 'running') {
@@ -169,7 +201,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   });
   log.addEventListener('click', () => story.read(!story.reading));
   const screen = el('section', { class: 'company' },
-    el('div', { class: 'bar wrap' }, heading, status, log, start),
+    el('div', { class: 'bar wrap' }, heading, status, log, save, start),
     el('div', { class: 'stage' }, map.element, side),
     honest);
   void realReady().then(yes => {
@@ -177,21 +209,25 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     if (yes && story?.phase === 'ready' && !leaving.aborted) render();
   });
 
-  const last = await saved.load();
-  if (leaving.aborted) return;
-  root.append(screen);
-  if (!last) return begin();
-  try {
-    fresh();
-    await story!.restore(last.text, last.sealed);
+  const load = async () => {
+    const last = await saved.load();
     if (leaving.aborted) return;
-    if (story!.altered) logPanel(story!); // if the change makes the log unreadable, better now than on a click
-    render();
-  } catch {
-    if (leaving.aborted) return;
-    saved.clear();
-    begin();
-    story!.error = 'The last run could not be opened again, so this is a new one.';
-    render();
-  }
+    root.append(screen);
+    if (!last) return begin();
+    try {
+      fresh();
+      await story!.restore(last.text, last.sealed);
+      if (leaving.aborted) return;
+      if (story!.altered) logPanel(story!); // if the change makes the log unreadable, better now than on a click
+      render();
+    } catch {
+      if (leaving.aborted) return;
+      saved.clear();
+      begin();
+      story!.error = 'The last run could not be opened again, so this is a new one.';
+      render();
+    }
+  };
+  const others = savedRuns(place, () => void load(), leaving);
+  await load();
 };

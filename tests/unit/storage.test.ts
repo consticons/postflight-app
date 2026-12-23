@@ -19,3 +19,14 @@ test('local: a browser without storage rejects, and works again later', async t 
   await store.put('one', '1');
   assert.equal(await store.get('one'), '1');
 });
+
+test('local: what an older version of the app saved is still there', async () => {
+  await new Promise<void>(done => {
+    const request = indexedDB.open('older', 1);
+    request.onupgradeneeded = () => { request.result.createObjectStore('saved').put('text', 'run'); };
+    request.onsuccess = () => { request.result.close(); done(); };
+  });
+  const store = localStore('older');
+  assert.equal(await store.get('run'), 'text');
+  assert.deepEqual(await store.list(), [{ id: 'run', title: '', at: 0 }]);
+});

@@ -101,3 +101,16 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Drafts are checked before anybody approves them.** With doubts the button says "Approve ... anyway".
 - **Addresses:** `#/run/ai` and `#/break/ai`, offered only if the function says that it has a key.
 - **New development package:** `@anthropic-ai/sdk`, only for the function and its tests. It is not in the app.
+
+## Task 9, accounts and saving (23 December 2026)
+
+- **Only saved runs go to the account. The open visit always stays in the browser.** That is quick and works without a network. Change `store` and `runs` in `src/storage/index.ts`.
+- **"Save" makes a copy, every time a new one.** Nothing saved is ever overwritten. Opening a run opens a copy of it, and asks first if another run is open on that screen.
+- **Whoever signs out leaves no open run behind.** Other tabs start again. The same happens when a session ends in another way, so an unsaved run is lost then. Runs saved in the browser without an account stay, and can be moved to an account. Change `src/account/index.ts`.
+- **What was open before signing in stays open,** so that somebody can try first and create an account to save it.
+- **Links in emails work in another browser too** (the "implicit" way of Supabase). The other way, PKCE, is stricter but only works in the browser that asked. The tokens stand in the address for a moment and are removed at once. Change `flowType` in `src/account/supabase.ts`.
+- **Limits:** 100 runs per account, 1 MB each, passwords from 8 characters. Change the SQL file with a new migration, `CLOUD_LIMIT` in `src/storage/supabase.ts` and `SHORTEST` in `src/app/screens/account.ts`.
+- **Own logs are not saved to the account,** because the app promises that the file stays in the browser.
+- **After signing in** people go back to the company they came from, otherwise to `#/break`.
+- **A secret key in `VITE_SUPABASE_PUBLISHABLE_KEY` stops the build,** see `vite.config.ts`.
+- **New package:** `@supabase/supabase-js`. It is loaded only when Supabase is connected.

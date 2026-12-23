@@ -155,3 +155,29 @@ test('without Supabase nobody is asked and there is no choice', async ({ page })
   await expect(page.getByRole('link', { name: 'Fixed rules' })).toHaveCount(0);
   expect(asked.filter(url => !/^(data|blob):/.test(url))).toEqual([]);
 });
+
+test('a slow model: the screen says so in sight, and a saved run opens again', async ({ page }, info) => {
+  const desktop = info.project.name === 'desktop', problems = watch(page);
+  let slow = false, release = () => {};
+  await fakeAgents(page, async call => {
+    if (slow) await new Promise<void>(done => { release = done; });
+    return call.task === 'check' ? { body: { answer: { why: '' } } } : call.step === 'confirmation' ? { body: { answer: { text: 'Hello.' } } } : follow(call);
+  });
+  await page.goto(`${CONNECTED}#/run/ai`);
+  for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what goes back', 'Rewind 12 steps', 'Change it and run again']) await press(page, name);
+  await expect(page.getByText('The AI was not sure.').first()).toBeVisible();
+  slow = true;
+  await press(page, 'Write it again');
+  const working = page.getByText('The AI is working. This can take a moment.');
+  await expect(working).toBeInViewport({ ratio: .6 }); // on a phone the space below the line may be cut
+  await shot(page, desktop, info.outputPath('1-working.png'));
+  slow = false;
+  release();
+  await expect(working).toBeHidden();
+  await press(page, 'Save');
+  await expect(page.getByText('Saved in this browser.')).toBeVisible();
+  await press(page, 'Start over');
+  await page.getByRole('region', { name: 'Saved runs' }).getByRole('button', { name: /^Orders/ }).first().click();
+  await expect(page.getByRole('button', { name: 'Approve confirmation anyway' })).toBeVisible();
+  expect(problems).toEqual([]);
+});
