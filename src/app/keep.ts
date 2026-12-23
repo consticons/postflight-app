@@ -7,7 +7,8 @@ export interface Kept { text: string; sealed: boolean }
 /** One saved thing of a screen. */
 export interface Keep {
   load(): Promise<Kept | undefined>;
-  save(text: string): void;
+  /** Settles once the text is written, or nothing can be written. It may never settle if the store does not answer. */
+  save(text: string): Promise<unknown>;
   clear(): void;
 }
 
@@ -22,7 +23,7 @@ export const seal = async (text: string): Promise<string> => `${await sha(text)}
  * hears about it, and nothing is written any more, so that a save that could not be read is not overwritten.
  */
 export function keep(id: string, onFail: () => void): Keep {
-  let failed = false, last: Promise<unknown> = Promise.resolve();
+  let failed = false, cleared = 0, last: Promise<unknown> = Promise.resolve();
   const fail = () => { failed = true; onFail(); };
   /** One after the other, so that the latest text wins. */
   const then = (work: () => Promise<void>) => { last = last.then(() => (failed ? undefined : work())).catch(fail); };
@@ -40,7 +41,20 @@ export function keep(id: string, onFail: () => void): Keep {
         return undefined;
       } finally { clearTimeout(timer); }
     },
-    save: text => then(async () => store.put(id, await seal(text))),
-    clear: () => then(() => store.remove(id)),
+    save(text) {
+      const before = cleared;
+      then(async () => {
+        const sealed = await seal(text);
+        if (before === cleared) await store.put(id, sealed);
+      });
+      return last;
+    },
+    /** At once, not after a save that is still under way. That one is dropped, or removed because it was there first. */
+    clear() {
+      cleared++;
+      const removed = failed ? undefined : store.remove(id);
+      removed?.catch(() => {}); // `then` hears about it
+      then(async () => removed);
+    },
   };
 }

@@ -77,6 +77,7 @@ test('a sentence the model finds wrong shows its reason, and a mistake of your o
     ? { body: { answer: { ok: false, field: 'text', found: call.result.text, why: 'The settlement says card, not voucher.' } } } : follow(call)));
   await page.goto(`${CONNECTED}#/break/support/ai`);
   await press(page, 'Run the company');
+  await expect(page.getByText('Nobody has checked these results yet.')).toBeVisible();
   await page.getByRole('list', { name: 'Steps you can break' }).getByRole('button', { name: /^Reply / }).click();
   await page.getByRole('textbox').fill('We send you a voucher.');
   await press(page, 'Run with this mistake');
@@ -110,7 +111,7 @@ test('a draft that does not match says so before it goes out, and what nobody co
   await press(page, 'Approve confirmation anyway');
   await press(page, 'Approve shipping');
   await expect(title(page)).toHaveText('Not everything is checked yet.');
-  await expect(page.getByText('Nobody could check the confirmation')).toBeVisible();
+  await expect(page.getByText('Nobody could check the confirmation')).toBeInViewport({ ratio: 1 });
   await shot(page, desktop, info.outputPath('2-unsure.png'));
   verdict = { ok: true, why: '' };
   await press(page, 'Check again');
@@ -123,7 +124,7 @@ test('nobody complains if the AI does not make the mistake', async ({ page }, in
   await fakeAgents(page, call => follow({ ...call, mistaken: false }));
   await page.goto(`${CONNECTED}#/run/ai`);
   await press(page, 'Run the company');
-  await expect(page.getByText('Nobody complained.')).toBeVisible();
+  await expect(page.getByText('Nobody complained.')).toBeInViewport({ ratio: 1 });
   await shot(page, info.project.name === 'desktop', info.outputPath('1-right.png'));
   await page.getByRole('link', { name: 'Break a step yourself' }).click();
   await expect(page).toHaveURL(/#\/break\/ai$/);
@@ -164,6 +165,14 @@ test('a slow model: the screen says so in sight, and a saved run opens again', a
     return call.task === 'check' ? { body: { answer: { why: '' } } } : call.step === 'confirmation' ? { body: { answer: { text: 'Hello.' } } } : follow(call);
   });
   await page.goto(`${CONNECTED}#/run/ai`);
+  slow = true;
+  await press(page, 'Run the company');
+  await expect(page.getByText('The AI is working. This can take a moment.')).toBeInViewport({ ratio: .6 });
+  await expect(page.getByRole('status').first()).toHaveText('5 of 19 steps');
+  await press(page, 'Start over'); // nobody has to wait for a model that hangs
+  await expect(page.getByRole('status').first()).toHaveText('0 of 19 steps');
+  slow = false;
+  release();
   for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what goes back', 'Rewind 12 steps', 'Change it and run again']) await press(page, name);
   await expect(page.getByText('The AI was not sure.').first()).toBeVisible();
   slow = true;
@@ -171,6 +180,12 @@ test('a slow model: the screen says so in sight, and a saved run opens again', a
   const working = page.getByText('The AI is working. This can take a moment.');
   await expect(working).toBeInViewport({ ratio: .6 }); // on a phone the space below the line may be cut
   await shot(page, desktop, info.outputPath('1-working.png'));
+  await page.waitForTimeout(1500); // the call has to be on its way
+  await page.reload(); // goes back to before it, and the agent is not blamed
+  await expect(title(page)).toHaveText('2 steps wait for you.');
+  await expect(page.getByText('did not finish')).toHaveCount(0);
+  await press(page, 'Write it again');
+  await expect(working).toBeInViewport({ ratio: .6 });
   slow = false;
   release();
   await expect(working).toBeHidden();

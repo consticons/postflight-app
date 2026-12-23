@@ -5,7 +5,7 @@ body:has(.start,.entry) .me.out{display:none}
 .entry .lead{overflow-wrap:anywhere}.entry .drop{border-style:solid;border-width:1px}
 .entry .drop h2{overflow-wrap:anywhere}.entry .drop .btn{min-width:188px}
 .entry form>.btn{width:100%;margin-top:8px}.entry .drop>.btn{margin-top:22px}
-.field{margin-bottom:18px}.field label{display:block;margin-bottom:6px;font-weight:600}.field .agent{margin-top:4px}
+.entry .field{margin-bottom:18px}.field label{display:block;margin-bottom:6px;font-weight:600}.field .agent{margin-top:4px}
 .field input{width:100%;min-height:52px;padding:0 16px;border:0;border-radius:10px;background:#fff;color:var(--ink);font:inherit;color-scheme:light}
 .entry .more{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 24px;margin-top:14px;font-weight:400;text-decoration:none}.entry .more a{display:flex;align-items:center;min-height:44px}
 

@@ -1,12 +1,12 @@
 import { svg } from './dom.ts';
 import { curve, type Item } from './netlayout.ts';
-import { DOT, type NetPlan, PILL, pillWidth, short } from './netsize.ts';
+import { DOT, type NetPlan, PILL, pillWidth, short, type as letters } from './netsize.ts';
 import type { Look, Mark } from './story.ts';
 import { stepName } from './text.ts';
 
 export interface Net {
   element: SVGSVGElement;
-  /** Reveals the first steps, so the net can build itself while the company runs. */
+  /** Lights up the first steps, so the net can build itself while the company runs. The others stay dim and without lines. */
   show(count: number): void;
   /** Gives every step its look. The open step gets a ring, the way back to the cause a strong line. */
   paint(looks: ReadonlyMap<string, Look>, more?: { open?: string | undefined; way?: readonly string[] }): void;
@@ -25,7 +25,7 @@ const lineLook = (from: Mark, to: Mark) => {
 
 /** Draws the finished net as a map: departments as areas, agents as pills, the files they wrote as small dots. */
 export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step: string) => void): Net {
-  const { scale, words } = plan;
+  const { scale, words, compact } = plan, { left: beside } = letters(compact);
   const lands = svg('g', { class: 'lands' }), lines = svg('g', { class: 'lines' }), titles = svg('g', { class: 'titles' }), pills = svg('g', { class: 'pills' });
   const paths: { from: string; to: string; path: SVGPathElement }[] = [];
   const steps = new Map<string, { pill: SVGGElement; label: SVGTextElement }>();
@@ -61,13 +61,13 @@ export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step:
       class: 'hit', x: spot.x - spot.width / 2, y: spot.y - spot.height / 2, width: spot.width, height: spot.height,
     }));
     if (reads.length) {
-      const name = pillWidth(agent), left = spot.x - name / 2, dot = spot.y + spot.fileY;
+      const name = pillWidth(agent, compact), left = spot.x - name / 2, dot = spot.y + spot.fileY;
       const box = (grow: number, kind: string) => svg('rect', {
         class: kind, x: left - grow, y: top - PILL / 2 - grow, width: name + grow * 2, height: PILL + grow * 2, rx: PILL / 2 + grow,
       });
       pill.append(box(4, 'ring'), box(0, 'pill'),
-        svg('path', { class: 'glyph', d: `M${left + 13.5} ${top + .5}a5.8 5.8 0 1 1 9 0l-4.500 7.500z` }),
-        svg('text', { class: 'name', x: left + 31, y: top + 5.5 }, short(agent)),
+        ...(compact ? [] : [svg('path', { class: 'glyph', d: `M${left + 13.5} ${top + .5}a5.8 5.8 0 1 1 9 0l-4.500 7.500z` })]),
+        svg('text', { class: 'name', x: left + beside, y: top + 5.5 }, short(agent)),
         svg('circle', { class: 'dot', cx: spot.x + spot.fileX, cy: dot, r: 4.5 }),
         svg('text', { class: 'file', x: spot.x + spot.fileX + 10, y: dot + 5 }, file));
     } else {
@@ -83,7 +83,7 @@ export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step:
   });
 
   const whole = `0 0 ${plan.width} ${plan.height}`;
-  const element = svg('svg', { class: 'net', viewBox: whole, 'aria-hidden': 'true' }, lands, lines, titles, pills);
+  const element = svg('svg', { class: compact ? 'net compact' : 'net', viewBox: whole, 'aria-hidden': 'true' }, lands, lines, titles, pills);
   return {
     element,
     show: count => parts.forEach(([part, at]) => part.classList.toggle('off', at >= count)),

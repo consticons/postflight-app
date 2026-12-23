@@ -18,6 +18,7 @@ test('break a step yourself, and it is found', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('./');
   await page.getByRole('link', { name: 'Try it without an account' }).click();
+  await expect(page.locator('.map .pills > g.off'), 'who works here, before anything ran').toHaveCount(19);
   await shot('1-ready');
   await press('Run the company');
   await expect(title).toHaveText('Break any step.');
@@ -44,6 +45,7 @@ test('break a step yourself, and it is found', async ({ page }, info) => {
 
   await expect(title).toHaveText('Something is wrong now.');
   await expect(page.getByText('You changed the order')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open Shipping' }), 'no scrolling to the way on').toBeInViewport({ ratio: 1 });
   await shot('5-broken');
   await press('Open Shipping');
   await press('This looks wrong');

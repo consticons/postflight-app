@@ -45,9 +45,27 @@ const title = (story: Story): string => {
  */
 const SETTLE = 600;
 
-/** The step a panel is about (the one complained about, if nothing is wrong), or the first one that waits for a yes. */
-const near = (story: Story): string | undefined => story.open
-  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step ?? story.complaint : story.phase === 'done' ? story.halt?.step ?? story.drafts.keys().next().value : undefined);
+/** The step a panel is about. Nothing if it is about the whole company. */
+const near = (story: Story): string | undefined => {
+  if (story.open) return story.open;
+  // A model takes its time. The strip follows its work, so that the words about it stay in sight.
+  if (story.busy && story.company.rules && ['rerunning', 'done'].includes(story.phase)) return story.again.ran.at(-1) ?? story.cause?.step;
+  if (story.phase === 'running' && story.company.rules) return story.entries.at(-1)?.step ?? busiest(story.company.steps);
+  switch (story.phase) {
+    case 'ready': return busiest(story.company.steps);
+    case 'ran': return story.own ? story.noticed : story.company.complaint.step; // the card says that somebody complained, or that nobody did
+    case 'found': case 'preview': case 'fix': return story.cause?.step ?? story.complaint; // no cause if nothing is wrong
+    // The first one that waits for a yes. A model may also leave one behind that is wrong or that nobody could check.
+    case 'done': return story.halt?.step ?? story.drafts.keys().next().value ?? (story.company.rules && story.openEnd);
+    default: return undefined;
+  }
+};
+
+/** The step most others read. Around it there is the most to see. */
+const busiest = (steps: readonly { id: string; reads: readonly string[] }[]): string | undefined => {
+  const readers = (id: string) => steps.filter(({ reads }) => reads.includes(id)).length;
+  return steps.reduce((most, one) => (readers(one.id) > readers(most.id) ? one : most), steps[0]!)?.id;
+};
 
 /** The number beside the title. It always comes from the core. */
 const figure = (story: Story): [number, string] => {
@@ -79,10 +97,23 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   const place = `${own ? 'break' : 'run'}${choice.path}`;
   /** The visit that was saved last, and what to say about the last try. It is said until the visit goes on. */
   let kept = '', tried = '', note: Node[] = [];
+  /** A page that is left stops its calls to a model. That is no failure of the agent, so it is not saved as one. */
+  let left = false, back: ReturnType<typeof setTimeout> | undefined;
+  const leave = () => { left = true; clearTimeout(back); };
+  const stay = () => {
+    if (!left || leaving.aborted) return;
+    left = false;
+    const text = story?.save();
+    if (text) void saved.save(text);
+  };
+  addEventListener('pagehide', leave, { signal: leaving });
+  addEventListener('pageshow', stay, { signal: leaving });
+  // The calls stop before `pagehide`. Whoever is still here after a while did not leave.
+  if (choice.make({ mistake: !own }).rules) addEventListener('beforeunload', () => { leave(); back = setTimeout(stay, 10_000); }, { signal: leaving });
   const saved = keep(place, () => { honest.textContent = `${about} This browser cannot save, so a reload starts from the beginning.`; });
 
   const company = choice.make({ mistake: !own }), map = netMap({
-    departments: company.departments, empty: 'Nothing has run yet.', crowded: 'This company is too large for the map. All steps are in the list.',
+    departments: company.departments, empty: '', crowded: 'This company is too large for the map. All steps are in the list.',
     signal: leaving,
     onPick: step => {
       if (!story.drafts.has(step) || story.output(step) !== undefined) story.show(step);
@@ -123,9 +154,10 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     heading.classList.toggle('right', story.allRight && !story.reading);
     status.replaceChildren(el('b', { class: story.phase === 'found' && story.cause && !story.reading ? 'wrong' : '' }, String(number)), ` ${unit}`);
 
-    start.className = story.phase === 'ready' || story.phase === 'running' ? 'btn' : 'btn quiet';
-    start.textContent = story.phase === 'ready' ? 'Run the company' : story.phase === 'running' ? 'Running' : 'Start over';
-    start.toggleAttribute('aria-disabled', story.phase === 'running');
+    const running = story.phase === 'running' && !company.rules; // it is over in a moment. A model may hang, so there is a way out.
+    start.className = story.phase === 'ready' || running ? 'btn' : 'btn quiet';
+    start.textContent = story.phase === 'ready' ? 'Run the company' : running ? 'Running' : 'Start over';
+    start.toggleAttribute('aria-disabled', running);
     log.hidden = story.phase === 'ready' || story.phase === 'running';
     log.toggleAttribute('aria-disabled', !story.canRead);
     log.setAttribute('aria-pressed', String(story.reading));
@@ -136,8 +168,8 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     save.textContent = text && text === kept ? 'Saved' : 'Save';
     save.toggleAttribute('aria-disabled', !text || text === kept);
 
-    // A model takes its time. The map stands from its first step on and fills up.
-    map.update(story.entries.length && company.rules ? planned : story.entries, {
+    // Before the run the map shows who works here. The lines come with the steps. A model takes its time, so its map fills up too.
+    map.update(story.entries.length && !company.rules ? story.entries : planned, {
       looks: story.looks(), shown: story.shown, open: story.open, focus: near(story), pick: story.canOpen,
       way: story.phase === 'found' && story.cause ? wayBack(story.entries, story.complaint!, story.cause.step) : [],
     });
@@ -156,7 +188,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     if (page !== shown) wait();
     else settle();
     shown = page;
-    if (text) saved.save(text);
+    if (text && !left) void saved.save(text);
   };
 
   const fresh = () => {
@@ -168,7 +200,6 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     fresh();
     render();
     others.refresh();
-    map.prepare(planned);
   };
 
   save.addEventListener('click', async () => {
@@ -194,7 +225,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   });
   start.addEventListener('click', () => {
     if (story.phase === 'ready') void story.run();
-    else if (story.phase !== 'running') {
+    else if (!start.hasAttribute('aria-disabled')) {
       saved.clear();
       begin();
     }

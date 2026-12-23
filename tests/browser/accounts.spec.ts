@@ -259,10 +259,10 @@ test('signing out in one tab closes the run in the other one', async ({ page, co
   await other.getByRole('button', { name: 'Sign out' }).click();
   await expect(other.getByRole('link', { name: 'Create account' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
-  await expect(page.getByText('Nothing has run yet.')).toBeVisible();
+  await expect(page.getByText('0 of 19 steps')).toBeVisible();
   await page.waitForTimeout(4000); // longer than the run would have taken
   await page.reload();
-  await expect(page.getByText('Nothing has run yet.'), 'nothing was written afterwards').toBeVisible();
+  await expect(page.getByText('0 of 19 steps'), 'nothing was written afterwards').toBeVisible();
 
   // Signing in again elsewhere does not close what somebody without an account has open.
   await press('Run the company');
@@ -302,7 +302,7 @@ test('nothing of the last person comes back late', async ({ page, context }) => 
   await answer;
   await page.waitForTimeout(500);
   await follow('Try it without an account');
-  await expect(page.getByText('Nothing has run yet.')).toBeVisible();
+  await expect(page.getByText('0 of 19 steps')).toBeVisible();
 
   // Her session ends by itself while a run is open. Then somebody else signs in, in another tab.
   await page.goto(`${CONNECTED}#/sign-in`);
@@ -319,9 +319,9 @@ test('nothing of the last person comes back late', async ({ page, context }) => 
   await other.getByLabel('Email').fill('ben@example.com');
   await other.getByLabel('Password').fill('long enough 1');
   await other.getByRole('button', { name: 'Sign in' }).click();
-  await expect(other.getByText('Nothing has run yet.')).toBeVisible();
+  await expect(other.getByText('0 of 19 steps')).toBeVisible();
   await expect(page.getByRole('link', { name: 'ben@example.com' })).toBeVisible();
-  await expect(page.getByText('Nothing has run yet.')).toBeVisible();
+  await expect(page.getByText('0 of 19 steps')).toBeVisible();
 });
 
 test('without a network the run goes on, and the app says what was not saved', async ({ page }, info) => {

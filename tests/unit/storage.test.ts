@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import 'fake-indexeddb/auto';
+import { keep } from '../../src/app/keep.ts';
+import { store } from '../../src/storage/index.ts';
 import { localStore } from '../../src/storage/local.ts';
 import { storeSuite } from './store-suite.ts';
 
@@ -67,4 +69,44 @@ test('local: a removal that a reload stopped is finished by the next page', asyn
   assert.notEqual(notes['stopped/remove/run'], first);
   await after.get('run');
   assert.deepEqual({ ...notes }, {});
+});
+
+test('local: a late removal does not take what another tab saved after it', async t => {
+  const one = localStore('tabs'), other = localStore('tabs');
+  await one.put('run', 'old');
+  await other.get('run');
+  const later = Date.now() + 50, clock = t.mock.method(Date, 'now', () => later);
+  const saved = other.put('run', 'new'); // written first, although the removal was asked for before that
+  clock.mock.mockImplementation(() => later - 10);
+  const removed = one.remove('run');
+  clock.mock.restore();
+  await Promise.all([saved, removed]);
+  assert.equal(await one.get('run'), 'new');
+  await new Promise(done => setTimeout(done, 60)); // now it is later
+  await one.remove('run');
+  assert.equal(await other.get('run'), undefined);
+});
+
+test('local: a run from a clock that was ahead can be removed', async t => {
+  const store = localStore('ahead'), day = 86_400_000, real = Date.now();
+  const clock = t.mock.method(Date, 'now', () => real + day);
+  await localStore('ahead').put('run', 'tomorrow');
+  clock.mock.restore();
+  await store.remove('run');
+  assert.equal(await store.get('run'), undefined);
+});
+
+test('starting over drops a save that is still under way, also if the page is left at once', async () => {
+  const id = 'break/hurry', place = keep(id, () => assert.fail('it can save'));
+  place.save('first');
+  await place.load();
+  place.save('last');
+  place.clear();
+  // No waiting for `place`: this is what a page finds that is opened right after.
+  assert.equal(await store.get(id), undefined);
+  await new Promise(done => setTimeout(done, 30));
+  assert.equal(await store.get(id), undefined);
+  place.save('next');
+  await new Promise(done => setTimeout(done, 30));
+  assert.equal((await place.load())?.text, 'next');
 });

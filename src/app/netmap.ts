@@ -24,8 +24,6 @@ export interface View {
 
 export interface NetMap {
   element: HTMLElement;
-  /** Finds the places in advance, so that the map is there when the company starts. */
-  prepare(items: readonly Item[]): void;
   /** Draws these steps, or the text if there are none. */
   update(items: readonly Item[], view: View): void;
 }
@@ -57,11 +55,12 @@ export function netMap({ departments = {}, onPick, empty, crowded, signal }: Opt
     if (text) element.append(text);
     return now;
   };
-  const plan = (of: readonly Item[], [width, height]: [number, number]) => planNet({ items: [...of], width, height, departments });
+  /** The steps and what they read. A run that did what was planned keeps the map that is there. */
+  const shape = (of: readonly Item[]) => JSON.stringify(of.map(({ step, agent, reads }) => [step, agent, reads.map(read => read.step)]));
 
   const show = () => {
     if (!view) return;
-    const { looks, shown = items.length, open, way = [], focus, pick } = view, strip = net && small.matches ? focus : undefined;
+    const { looks, shown = items.length, open, way = [], focus, pick } = view, strip = small.matches ? focus : undefined;
     element.classList.toggle('pick', pick);
     element.classList.toggle('near', !!strip);
     net?.show(shown);
@@ -73,7 +72,7 @@ export function netMap({ departments = {}, onPick, empty, crowded, signal }: Opt
     if (!now[0] || !now[1]) return;
     drawn = now;
     let made: NetPlan;
-    try { made = await plan(items, now); } catch (error) {
+    try { made = await planNet({ items: [...items], width: now[0], height: now[1], departments }); } catch (error) {
       console.error(error);
       if (mine === latest && !net) say('The map could not be drawn. All steps are in the list.');
       return;
@@ -102,14 +101,11 @@ export function netMap({ departments = {}, onPick, empty, crowded, signal }: Opt
 
   return {
     element,
-    prepare(of) {
-      const now = size();
-      if (now[0] && now[1]) void plan(of, now).catch(console.error);
-    },
     update(of, now) {
       view = now;
-      if (of !== items) {
-        items = of;
+      const same = of === items || shape(of) === shape(items);
+      items = of;
+      if (!same) {
         net = undefined;
         latest++;
         if (of.length) {

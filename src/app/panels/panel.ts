@@ -13,6 +13,9 @@ export const button = (text: string, onClick: () => unknown, kind: 'main' | 'qui
   return element;
 };
 
+/** Stands above everything else while a model works. */
+export const working = () => el('p', { class: 'hint working', role: 'status' }, 'The AI is working. This can take a moment.');
+
 /** The fields of a result, the important ones marked. In a sentence that contains `word`, only the word is marked. */
 export const fields = (result: Json | undefined, marked: ReadonlySet<string> = new Set(), word = '') =>
   el('span', { class: 'fields' }, ...fieldsOf(result).map(([key, value]) => {

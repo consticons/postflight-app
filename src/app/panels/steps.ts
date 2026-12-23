@@ -1,7 +1,7 @@
 import { el } from '../dom.ts';
 import type { Story } from '../story.ts';
 import { count, resultText, stepName } from '../text.ts';
-import { button, type DrawPanel } from './panel.ts';
+import { button, type DrawPanel, working } from './panel.ts';
 
 /** Results of the run. Every row comes from an entry in the log and opens the card of its step. */
 function list(story: Story, label: string, wanted: (step: string) => boolean = () => true): HTMLElement {
@@ -25,13 +25,13 @@ export const stepsPanel: DrawPanel = story => {
   if (story.phase === 'ready' && story.own) {
     return { body: [hint('First the company runs without a mistake. Then you break one step.')] };
   }
-  if (story.phase !== 'ran') return { body: [list(story, 'Steps')] };
+  if (story.phase !== 'ran') return { body: [...(story.busy && story.company.rules ? [working()] : []), list(story, 'Steps')] };
 
   if (story.own && !story.mistake) {
     const breakable = (step: string) => story.hasRule(step);
     return {
       body: [
-        hint('Every agent did its job. Choose a step and change its result.'),
+        hint(`${story.company.rules ? 'Nobody has checked these results yet.' : 'Every agent did its job.'} Choose a step and change its result.`),
         list(story, 'Steps you can break', breakable),
         hint('These cannot be checked, so they cannot be broken. A source has no inputs to compare it with.'),
         list(story, 'Steps you cannot break', step => !breakable(step)),
@@ -43,7 +43,7 @@ export const stepsPanel: DrawPanel = story => {
     return {
       body: [
         notice(`You changed the ${step}`, damaged.length
-          ? `${count(damaged.length, 'other result')} came out different.` : 'No other result changed.', damaged.at(-1) ?? step, story),
+          ? `${count(damaged.length, 'other result')} came out different.` : 'No other result changed.', story.noticed!, story),
         hint('The search is not told what you changed. Start with this result, or with any other that looks wrong to you.'),
         list(story, 'Steps'),
       ],
@@ -59,10 +59,10 @@ export const stepsPanel: DrawPanel = story => {
       ],
     };
   }
-  const { step, from, text } = story.company.complaint;
+  const { from, text } = story.company.complaint;
   return {
     body: [
-      notice(`${from} writes`, text(id => story.output(id)), step, story),
+      notice(`${from} writes`, text(id => story.output(id)), story.noticed!, story),
       hint('Or open any result that looks wrong to you.'),
       list(story, 'Steps'),
     ],
