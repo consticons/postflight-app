@@ -127,6 +127,8 @@ test('of a large log the map shows what the open step builds on', async ({ page 
   await page.getByRole('button', { name: 'This looks wrong' }).click();
   await expect(page.getByRole('status')).toHaveText('7 possible causes');
   await expect(pills).toHaveCount(7);
+  await expect(page.getByText('The map shows only Summary_26 and what it builds on.')).toBeVisible();
+  if (desktop) await expect(page.getByText('The map shows only Summary_26')).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath('2-causes.png') });
   if (desktop) await page.locator('.map [data-step=note_23]').click();
   else await page.getByRole('button', { name: /^Note_23/ }).click();

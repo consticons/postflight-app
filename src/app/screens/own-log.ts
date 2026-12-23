@@ -168,8 +168,12 @@ function drawLog(log: OwnLog, before: Place, onMove: (place: Place) => void, hon
     status.replaceChildren(el('b', {}, String(n)), ` ${unit}`);
     map.update(part.steps, { looks: new Map(log.steps.map(({ step }) => [step, look(view, step)])), open: open ?? complaint, focus: open, pick: true });
     const panel = (open ? oneStep : complaint ? causes : allSteps)(view, go);
-    body.replaceChildren(...panel.body, ...(part.of ? [el('p', { class: 'hint next' }, `The map shows only ${stepName(part.of)} and `
-      + (part.missing ? `the nearest steps it builds on. ${count(part.missing, 'more step')} ${part.missing === 1 ? 'is' : 'are'} left out.` : 'what it builds on.'))] : []));
+    if (part.of) { // above a list that may be long, below a card
+      const { of, missing, steps } = part, name = stepName(of);
+      panel.body.splice(open ? panel.body.length : 1, 0, el('p', { class: 'hint next' }, steps.length === 1 ? `The map shows only ${name}, because it builds on nothing.`
+        : `The map shows only ${name} and ` + (missing ? `the nearest steps it builds on. ${count(missing, 'more step')} ${missing === 1 ? 'is' : 'are'} left out.` : 'what it builds on.')));
+    }
+    body.replaceChildren(...panel.body);
     actions.replaceChildren(...panel.actions ?? []);
   };
 
