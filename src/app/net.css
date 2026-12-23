@@ -27,7 +27,7 @@
 
 /* The cause sends out rings, so that nobody has to look for it. */
 .net .wave{fill:none;stroke:var(--red);stroke-width:2.5;opacity:0}
-.net .waves [data-mark=wrong] .wave{opacity:.6;animation:wave .9s ease-out 2}.net .waves [data-mark=wrong] .wave+.wave{opacity:.28;animation-delay:.18s}
+.net .cause .wave{opacity:.6;animation:wave .9s ease-out 2}.net .cause .wave+.wave{opacity:.28;animation-delay:.18s}
 @keyframes wave{0%,15%{opacity:0}45%{opacity:1}}
 /* The step that has just run, the one that was just checked, and the one that has just become right. */
 .net .now .ring,.net .checked .ring{animation:look .7s ease-out}@keyframes look{0%,40%{opacity:1}}

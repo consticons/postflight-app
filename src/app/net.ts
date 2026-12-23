@@ -111,7 +111,7 @@ export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step:
           pill.classList.toggle('done', mark === 'right' && (before === 'gone' || before === 'held'));
           pill.classList.toggle('checked', before === 'suspect' && mark !== 'out');
           pill.setAttribute('data-mark', mark);
-          wave.setAttribute('data-mark', mark);
+          wave.classList.toggle('cause', mark === 'wrong');
           sign?.setAttribute('d', SIGNS[mark] ?? PIN);
           sign?.classList.toggle('drawn', mark in SIGNS);
         }
@@ -141,10 +141,10 @@ export type KeyWord = readonly [look: Mark | 'agent' | 'source' | 'file' | 'way'
 export function keyOf(looks: ReadonlyMap<string, Look>, way: readonly string[] = []): KeyWord[] {
   const marks = new Map<Mark, string | undefined>();
   for (const { mark, label } of looks.values()) if (!marks.has(mark)) marks.set(mark, label);
-  if (![...marks.keys()].some(mark => mark !== 'plain')) return [['source', 'source'], ['agent', 'agent'], ['file', 'what it wrote']];
+  if (![...marks.keys()].some(mark => mark !== 'plain')) return [['source', 'original data'], ['agent', 'agent'], ['file', 'what it wrote']];
   const preview = marks.has('back'), again = marks.has('right') || marks.has('held');
   const words: [KeyWord[0], string][] = [
-    ['wrong', preview || way.length || marks.has('gone') ? 'cause' : 'wrong'], ['way', 'way back'], ['back', 'goes back'], ['held', marks.get('held') ?? 'waits'],
+    ['wrong', preview || way.length || marks.has('gone') ? 'cause' : 'wrong'], ['way', 'way back'], ['back', 'undone'], ['held', marks.get('held') ?? 'waits'],
     ['suspect', 'possible cause'], ['cleared', 'did its job'], ['unsure', 'not sure'], ['right', 'right'],
     ['gone', again ? 'still to run' : 'taken back'], ['out', preview ? 'stays' : 'ruled out'], ['plain', 'not touched'],
   ];
