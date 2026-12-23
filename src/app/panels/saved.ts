@@ -94,9 +94,10 @@ export function savedRuns(current: string, reopen: () => void, signal: AbortSign
         if (busy) return;
         busy = true;
         try { // what was typed stays there if it fails
-          const text = next === title ? undefined : await runs().get(id);
+          const place = runs(), text = next === title ? undefined : await place.get(id); // never into the place of whoever comes next
+          if (signal.aborted) return; // left meanwhile, perhaps to sign out
           if (next !== title && text === undefined) throw new Error('gone');
-          if (text !== undefined) await runs().put(id, text, next);
+          if (text !== undefined) await place.put(id, text, next);
           close();
         } catch {
           note.textContent = 'This run could not be renamed. Try again.';
