@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runCompany, stepEntries } from '../../src/app/run.ts';
 import { type Box, curve, letterBoxes, type Spot, wayBack } from '../../src/app/netlayout.ts';
+import { keyOf } from '../../src/app/net.ts';
+import type { Look, Mark } from '../../src/app/story.ts';
 import { type NetPlan, planMap } from '../../src/app/netsize.ts';
 import { departments, steps } from '../../src/companies/order.ts';
 import { supportCompany } from '../../src/companies/support.ts';
@@ -107,4 +109,15 @@ test('own logs of up to 40 steps are not cut off on a phone', () => {
     const { cut, clear } = planMap({ items, width: 390, height: 660, departments: {} });
     if (clear) assert.ok(!cut, `${steps} steps`);
   }
+});
+
+test('the key names every look on the map, and only those', () => {
+  const words = (marks: Mark[], way: string[] = []) => keyOf(new Map(marks.map((mark, i): [string, Look] => [`step${i}`, { mark }])), way).map(([, word]) => word);
+  assert.deepEqual(words(['plain', 'plain']), ['original data', 'agent', 'what it wrote']);
+  assert.deepEqual(words([]), ['original data', 'agent', 'what it wrote']);
+  assert.deepEqual(words(['out', 'suspect', 'cleared', 'wrong']), ['wrong', 'possible cause', 'did its job', 'ruled out']);
+  assert.deepEqual(words(['out', 'cleared', 'wrong'], ['a', 'b']), ['cause', 'way back', 'did its job', 'ruled out']);
+  assert.deepEqual(words(['out', 'back', 'wrong']), ['cause', 'undone', 'stays']);
+  assert.deepEqual(words(['plain', 'gone', 'gone']), ['taken back', 'not touched']);
+  assert.deepEqual(words(['plain', 'gone', 'right']), ['right', 'still to run', 'not touched']);
 });

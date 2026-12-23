@@ -35,7 +35,7 @@ export const startScreen: Screen = (root, signal) => {
   if (!picture.clientWidth) return; // no room for it on a small screen
   void runCompany(steps()).then(async flight => {
     const entries = stepEntries(flight);
-    const plan = await planNet({ items: entries, width: 1000, height: 640, departments });
+    const plan = await planNet({ items: entries, width: 1000, height: 640, departments }, () => !again.aborted);
     if (!again.aborted) picture.append(drawNet(entries, plan).element);
   }).catch(console.error); // the picture is missing then, the screen still works
 };

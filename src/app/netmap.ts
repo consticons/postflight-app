@@ -1,5 +1,5 @@
 import { el } from './dom.ts';
-import { drawNet, type Net } from './net.ts';
+import { drawNet, keyOf, type Net } from './net.ts';
 import type { Item } from './netlayout.ts';
 import { planNet } from './netplan.ts';
 import type { NetPlan } from './netsize.ts';
@@ -38,6 +38,28 @@ interface Options {
   signal: AbortSignal;
 }
 
+/** The height of the line below the net that says what the colours mean, and how high a strip must be to have room for it. */
+const KEY = 34, ROOM = 170;
+
+/** How much the place may change before the net is laid out anew. */
+const LOOSE = [40, 80] as const;
+const near = (a: readonly number[], b: readonly number[]) => LOOSE.every((most, i) => Math.abs(a[i]! - b[i]!) < most);
+
+/**
+ * The size the last net was made for, kept for this tab. After a reload the place can be a few pixels larger or smaller,
+ * and the net would come out quite different. With the old size it is the same net again.
+ */
+const LAST = 'postflight map';
+const lastSize = (shape: string, now: [number, number]): [number, number] => {
+  try {
+    const { shape: before, size } = JSON.parse(sessionStorage.getItem(LAST) ?? '{}') as { shape?: string; size?: [number, number] };
+    return before === shape && size?.length === 2 && near(size, now) ? size : now;
+  } catch { return now; }
+};
+const keepSize = (shape: string, size: [number, number]) => {
+  try { sessionStorage.setItem(LAST, JSON.stringify({ shape, size })); } catch { /* then a reload may draw another net */ }
+};
+
 /** The title over the map may need two lines until its letters have arrived. Without them it goes on after a moment. */
 const letters = Promise.race([
   document.fonts.load('600 60px "Barlow Condensed"').catch(() => undefined),
@@ -46,7 +68,7 @@ const letters = Promise.race([
 
 /** The place of the net on the screen. Lays the net out for its size, and again when the size changes. */
 export function netMap({ departments = {}, onPick, empty, crowded, signal }: Options): NetMap {
-  const element = el('div', { class: 'map' });
+  const element = el('div', { class: 'map' }), key = el('p', { class: 'key', 'aria-hidden': 'true' });
   let net: Net | undefined, items: readonly Item[] = [], view: View | undefined, drawn = [0, 0], latest = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -56,7 +78,7 @@ export function netMap({ departments = {}, onPick, empty, crowded, signal }: Opt
     const strip = element.classList.contains('near'), text = element.querySelector('.empty');
     element.classList.remove('near');
     text?.remove();
-    const now: [number, number] = [element.clientWidth, element.clientHeight];
+    const now: [number, number] = [element.clientWidth, element.clientHeight - KEY];
     element.classList.toggle('near', strip);
     if (text) element.append(text);
     return now;
@@ -71,24 +93,34 @@ export function netMap({ departments = {}, onPick, empty, crowded, signal }: Opt
     element.classList.toggle('near', !!strip);
     net?.show(shown);
     net?.paint(looks, { open, way });
-    net?.look(strip, element.clientWidth, element.clientHeight);
+    const high = element.clientHeight, keyed = !strip || high >= ROOM;
+    element.classList.toggle('keyed', keyed);
+    net?.look(strip, element.clientWidth, keyed ? high - KEY : high);
+    const words = keyOf(new Map(items.flatMap(({ step }) => looks.has(step) ? [[step, looks.get(step)!]] : [])), way), said = words.join();
+    if (key.dataset.said !== said) {
+      key.dataset.said = said;
+      key.replaceChildren(...words.map(([look, word]) => el('span', { 'data-look': look }, word)));
+    }
   };
   const draw = async () => {
     const mine = ++latest;
     await letters;
     if (mine !== latest || signal.aborted) return;
-    const now = size();
-    if (!now[0] || !now[1]) return;
+    let now = size();
+    if (now[0] <= 0 || now[1] <= 0) return;
+    const of = shape(items);
+    if (!net) now = lastSize(of, now);
     drawn = now;
     let made: NetPlan;
-    try { made = await planNet({ items: [...items], width: now[0], height: now[1], departments }); } catch (error) {
+    try { made = await planNet({ items: [...items], width: now[0], height: now[1], departments }, () => mine === latest && !signal.aborted); } catch (error) {
       console.error(error);
       if (mine === latest && !net) say('The map could not be drawn. All steps are in the list.');
       return;
     }
     if (mine !== latest || signal.aborted) return;
+    keepSize(of, now);
     net = made.clear ? drawNet(items, made, onPick) : undefined;
-    if (net) element.replaceChildren(net.element);
+    if (net) element.replaceChildren(net.element, key);
     else say(crowded);
     show();
   };
@@ -96,8 +128,7 @@ export function netMap({ departments = {}, onPick, empty, crowded, signal }: Opt
   const watch = new ResizeObserver(() => {
     if (!items.length) return;
     show(); // the strip comes and goes with the width of the window
-    const [width, height] = size();
-    if (Math.abs(width - drawn[0]!) < 40 && Math.abs(height - drawn[1]!) < 80) return;
+    if (near(size(), drawn)) return;
     clearTimeout(timer);
     timer = setTimeout(draw, net ? 200 : 0);
   });

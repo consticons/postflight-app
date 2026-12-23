@@ -159,3 +159,10 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Open:** two people without any knowledge of the app (played by subagents) read "goes back" as goods or money being returned, and did not see that the example already holds a mistake.
 - **Chosen:** the app says "undone" for what a rewind takes away, "Rewind" stays the name of the action. Before a run the title is "Pick a company." and one sentence says what will happen. After a mistake of your own the changed results stand first in the list. Step names, "source" and "did its job" stay, because SPEC.md and the film use them.
 - **To change it:** `title` in `src/app/screens/company.ts`, `src/app/panels/rewind.ts`, `src/app/panels/steps.ts`.
+
+## The map, second round (23 December 2026)
+
+- **A line below the map says what the looks mean right now,** at most four words that fit the moment. On strips lower than 170 pixels it is left out. Change `keyOf` in `src/app/net.ts` and `ROOM` in `src/app/netmap.ts`.
+- **Before a rewind the lines from the cause on are red,** because they carry the mistake on. A result at the end of such a line can still come out the same when it runs again. Change `lineLook` in `src/app/net.ts`.
+- **The size the last map was made for is kept in `sessionStorage`,** not behind the storage module: two numbers for this tab, nothing of the visitor. So a reload shows the same map if the window has changed only a little. Change `lastSize` in `src/app/netmap.ts`.
+- **A map nobody waits for any more is stopped** in the middle, one that is still wanted keeps its place in the queue. Change `src/app/netplan.ts`.

@@ -1,0 +1,49 @@
+/* The map. Blue means right, red means wrong. White is where to look. */
+.net{display:block;width:100%;height:100%}
+.net text{font:600 16px Barlow,sans-serif;fill:#edf1f9;pointer-events:none}.net .hit{fill:transparent}
+.net .land{fill:var(--land);stroke:var(--land);stroke-width:36;stroke-linejoin:round}.net .title{font:600 25px var(--disp);fill:#56658a;text-anchor:middle;paint-order:stroke;stroke:var(--land);stroke-width:7px;stroke-linejoin:round}
+.net .lands>g,.net .titles>g,.net .pills>g{transition:opacity .3s}.net .off{opacity:.42;pointer-events:none}.net .lands .off{opacity:.7}
+.net .line{fill:none;stroke:var(--edge);stroke-width:2;stroke-linecap:round;stroke-dasharray:1;transition:stroke-dashoffset .45s ease-out,stroke .25s,stroke-width .25s}
+.net .lines .off{opacity:0}.net .lines .off path{stroke-dashoffset:1}
+.net .pill,.net .dot{fill:var(--node);stroke:var(--node-line);stroke-width:1.5;transition:fill .25s,stroke .25s}
+/* The sign in a pill: filled as a pin, drawn as a line when it says what became of the step. */
+.net .glyph{fill:#edf1f9;stroke-width:0;stroke-linecap:round;stroke-linejoin:round}.net .glyph.drawn{fill:none;stroke:#edf1f9;stroke-width:2.6}
+.net .ring{fill:none;stroke:#fff;stroke-width:3;opacity:0;transition:opacity .2s}.net .file{font-size:14px;font-weight:500;fill:#b4c0d8}
+.net .file,.net .label{paint-order:stroke;stroke:var(--land);stroke-width:5px;stroke-linejoin:round}.net .label{font-size:14px;fill:#fff;text-anchor:middle}.net .alone :is(.file,.label){stroke:var(--black)}
+.pick .pills>g:not([data-mark=gone]){cursor:pointer}@media(hover:hover){.pick .pills>g:not([data-mark=gone]):hover :is(.pill,.dot){stroke:#fff}}.net .open .ring,.net [data-mark=wrong] .ring{opacity:1}
+
+.net [data-mark=out] :is(.pill,.dot){fill:#1b2336;stroke:#2b3650}.net [data-mark=out] text{fill:#66738f}.net [data-mark=out] .glyph{fill:#66738f}
+.net :is([data-mark=suspect],[data-mark=back]) :is(.pill,.dot){fill:#fff;stroke:#fff}.net :is([data-mark=suspect],[data-mark=back]) .name,.net [data-mark=suspect] .glyph{fill:var(--ink)}.net [data-mark=back] .glyph{stroke:var(--ink)}
+.net :is([data-mark=suspect],[data-mark=back]) .file{fill:#fff}
+.net :is([data-mark=cleared],[data-mark=held],[data-mark=unsure]) :is(.pill,.dot){stroke:#fff;stroke-width:2.2}.net [data-mark=unsure] .pill{stroke-dasharray:5 4}
+.net [data-mark=gone] :is(.pill,.dot){fill:var(--land)}.net [data-mark=gone] .pill{stroke-dasharray:5 4}.net [data-mark=gone] text{fill:var(--dim)}.net [data-mark=gone] .glyph{fill:var(--dim)}
+.net [data-mark=wrong] :is(.pill,.dot){fill:var(--red);stroke:var(--red)}.net [data-mark=wrong] .name{fill:#250500}.net [data-mark=wrong] .glyph{stroke:#250500}.net [data-mark=wrong] .file{fill:#fff}
+.net [data-mark=right] :is(.pill,.dot){fill:var(--blue-dark);stroke:var(--blue-dark)}.net [data-mark=right] .name{fill:#fff}
+.net.compact .name{font-size:18px}.net.compact .file{font-size:16.5px}.net.compact .title{fill:#6d7ca3}
+.net [data-line=out]{stroke:#222b41}.net [data-line=lit]{stroke:#7484a8}.net [data-line=walked]{stroke:#fff;stroke-width:2.6}.net [data-line=way]{stroke:#fff;stroke-width:6}
+.net [data-line=right]{stroke:var(--blue-dark);stroke-width:2.6}
+/* Nobody can check a source, so it does not look like a step that did its job. */
+.net .source[data-mark=cleared] .dot{stroke:var(--dim)}
+/* Where the mistake went from the cause on. */
+.net [data-line=spread]{stroke:var(--red);stroke-width:2.6}
+
+/* The cause sends out rings, so that nobody has to look for it. */
+.net .wave{fill:none;stroke:var(--red);stroke-width:2.5;opacity:0}
+.net .cause .wave{opacity:.6;animation:wave .9s ease-out 2}.net .cause .wave+.wave{opacity:.28;animation-delay:.18s}
+@keyframes wave{0%,15%{opacity:0}45%{opacity:1}}
+/* The step that has just run, the one that was just checked, and the one that has just become right. */
+.net .now .ring,.net .checked .ring{animation:look .7s ease-out}@keyframes look{0%,40%{opacity:1}}
+.net .done .pill{animation:fill .4s ease-out}@keyframes fill{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+
+/* What the looks mean right now. What does not fit into the line is left out, the least important first. */
+.map.keyed .net{height:calc(100% - 34px)}.map:not(.keyed) .key{display:none}
+.key{position:absolute;inset:auto 0 0;height:34px;display:flex;flex-wrap:wrap;justify-content:center;gap:0 22px;overflow:hidden;color:#b4c0d8;font-size:15px;line-height:1;white-space:nowrap}
+.key span{display:flex;align-items:center;gap:8px;height:34px}.key span::before{content:'';flex:none;width:22px;height:13px;border-radius:7px;background:var(--node);box-shadow:inset 0 0 0 1.5px var(--node-line)}
+.key [data-look=source]::before{width:13px}.key [data-look=file]::before{width:8px;height:8px}
+.key [data-look=out]::before{background:#1b2336;box-shadow:inset 0 0 0 1.5px #2b3650}
+.key :is([data-look=suspect],[data-look=back])::before{background:#fff;box-shadow:none}
+.key :is([data-look=cleared],[data-look=held],[data-look=unsure])::before{box-shadow:inset 0 0 0 2px #fff}
+.key :is([data-look=unsure],[data-look=gone])::before{background:none;box-shadow:none;border:1.5px dashed var(--node-line)}.key [data-look=unsure]::before{border-color:#fff}
+.key [data-look=wrong]::before{background:var(--red);box-shadow:none}.key [data-look=right]::before{background:var(--blue-dark);box-shadow:none}
+.key [data-look=way][data-look]::before{height:5px;border-radius:3px;background:#fff;box-shadow:none}
+@media(max-width:480px){.key{gap:0 11px;font-size:14px}.key span{gap:5px}.key :not([data-look=source],[data-look=file],[data-look=way])::before{width:15px;height:11px}}
