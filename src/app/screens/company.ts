@@ -178,7 +178,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     save.textContent = 'Saving';
     let said: Node;
     try {
-      await saveRun(place, runTitle(choice.name, story), text);
+      await saveRun(place, runTitle(company.rules ? `${choice.name} with AI` : choice.name, story), text);
       kept = text;
       said = el('p', { class: 'note', role: 'status' }, ...account?.user ? ['Saved in your account.'] : account
         ? ['Saved in this browser. ', el('a', { href: '#/sign-in' }, 'Sign in'), ' to have it everywhere.'] : ['Saved in this browser.']);

@@ -340,11 +340,17 @@ test('the way back from a search does not doubt what was right before', async ()
   await approveAll(story);
   await story.search('confirmation');
   await story.search('confirmation');
-  looks.length = 0;
-  story.leaveSearch();
-  while (story.busy) await new Promise(next => setTimeout(next));
-  assert.ok(looks.length > 1);
-  assert.deepEqual([...new Set(looks.flat())], ['confirmation']);
+  const copy: Story = new Story(story.company, () => {
+    looks.push([...copy.looks()].filter(([, look]) => look.mark === 'unsure').map(([step]) => step));
+  }, new AbortController().signal, async () => {});
+  await copy.restore(story.save()!);
+  for (const one of [story, copy]) {
+    looks.length = 0;
+    one.leaveSearch();
+    while (one.busy) await new Promise(next => setTimeout(next));
+    assert.ok(looks.length > 1);
+    assert.deepEqual([...new Set(looks.flat())], ['confirmation']);
+  }
 });
 
 test('used up: fixed rules do all the rest, also after a later rewind, and a reload knows it', async t => {

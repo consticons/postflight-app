@@ -43,6 +43,7 @@ const VERSION = 2;
 type Saved = Pick<Story, typeof KEPT[number]> & {
   version: number; flight: Snapshot; checks: [string, Check][]; drafts: [string, Json][]; draftChecks: [string, Check][]; intact?: [string, Json][];
   verdicts?: [string, Verdict][];
+  rest?: [string, Check][];
 };
 
 /** Time after each step, so that people can follow. The work itself takes no noticeable time. */
@@ -422,7 +423,7 @@ export class Story {
     const saved: Saved = {
       version: VERSION, ...kept, flight: this.flight.snapshot(), checks: [...this.checks], drafts: [...this.drafts], draftChecks: [...this.draftChecks],
       ...(this.intact ? { intact: [...this.intact] } : {}),
-      ...(this.company.verdicts ? { verdicts: [...this.company.verdicts] } : {}),
+      ...(this.company.verdicts ? { verdicts: [...this.company.verdicts], rest: [...this.rest] } : {}),
     };
     return JSON.stringify(saved);
   }
@@ -433,10 +434,11 @@ export class Story {
    * changed. If that is not in the log, nobody could see where, so the visit is refused.
    */
   async restore(text: string, sealed = true): Promise<void> {
-    const { version, flight, checks, drafts, draftChecks, intact, verdicts, ...kept } = JSON.parse(text) as Saved;
+    const { version, flight, checks, drafts, draftChecks, intact, verdicts, rest, ...kept } = JSON.parse(text) as Saved;
     if (version !== VERSION) throw new Error(`saved by version ${version}`);
     for (const key of KEPT) if (key in kept) Object.assign(this, { [key]: kept[key] });
     this.checks = new Map(checks);
+    this.rest = new Map(rest);
     this.drafts = new Map(drafts);
     this.draftChecks = new Map(draftChecks);
     this.intact = intact && new Map(intact);
