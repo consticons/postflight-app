@@ -12,6 +12,7 @@ const isWanted = ({ wanted }: Job) => wanted.some(ask => ask());
 function alone(): void {
   broken = true;
   worker = undefined;
+  drop();
   const open = jobs;
   jobs = [];
   open.forEach(({ wish, done }) => done(new Promise(made => made(planMap(wish)))));
@@ -33,8 +34,16 @@ function start(): Worker | undefined {
   }
 }
 
+/** Forgets the maps nobody waits for any more. */
+function drop(): void {
+  const left = jobs.filter(isWanted);
+  jobs.forEach(job => { if (!left.includes(job)) known.delete(job.key); });
+  jobs = left;
+}
+
 /** Gives the first map to the worker. */
 function go(): void {
+  drop();
   const [job] = jobs;
   if (!job) return;
   if (!broken) worker ??= start();
@@ -42,12 +51,10 @@ function go(): void {
   else alone();
 }
 
-/** Drops the maps nobody waits for any more, also in the middle, or a quick visitor would wait for every map on the way. */
+/** Stops a map nobody waits for any more, also in the middle, or a quick visitor would wait for every map on the way. */
 function tidy(): void {
   const [first] = jobs;
-  const left = jobs.filter(isWanted);
-  jobs.forEach(job => { if (!left.includes(job)) known.delete(job.key); });
-  jobs = left;
+  drop();
   if (!first || jobs[0] === first) return;
   worker?.terminate();
   worker = undefined;
