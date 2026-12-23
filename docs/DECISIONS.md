@@ -87,3 +87,17 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Limits:** 5 MB, 2000 entries, 60 steps in the map. Very large whole numbers are refused, because JavaScript would round them. Change `LIMIT` and `MAP_LIMIT`.
 - **The file stays in the browser.** Since task 6 it is saved there until another one is loaded.
 - **Entry numbers must grow but may have gaps.** The chain of hashes already shows whether an entry is missing.
+
+## Task 10, prepared AI agents (23 December 2026)
+
+- **Model:** `claude-opus-5-6` with effort `low`, because the steps are small. To change: the secret `AI_MODEL`, or `MODEL` in `supabase/functions/agent/model.ts`. If a safety filter declines by mistake, the API may let another model answer (`fallbacks`).
+- **The browser never sends an instruction,** only the name of a step and what it read. Results that visitors change do reach the model as data, up to 300 characters.
+- **Rules still check the results of a model.** They are certain and free. Only the two sentences (`confirmation`, `reply`) are checked by the model, because they can be right in many ways. Change `SENTENCES` in `src/ai/jobs.ts`.
+- **On its second try the model hears which field is wrong,** not what would be right.
+- **Limits:** 80 calls per visitor and 300 in total per day (UTC), set by two secrets. A visitor is a signed hash of the address that changes daily. People behind one connection share a limit. If nobody can count, nobody is asked.
+- **The function is open without an account,** as the app is. The limits protect it, together with a spending limit at Anthropic.
+- **A failing agent can be replaced by the fixed rule** of its step. This is not correcting by hand: the visitor types nothing. The screen and the log name it.
+- **If a model gets a step wrong again,** the next fix is a reminder in its instruction, and after that the fixed rule. Change `later` in `src/ai/company.ts`.
+- **Drafts are checked before anybody approves them.** With doubts the button says "Approve ... anyway".
+- **Addresses:** `#/run/ai` and `#/break/ai`, offered only if the function says that it has a key.
+- **New development package:** `@anthropic-ai/sdk`, only for the function and its tests. It is not in the app.
