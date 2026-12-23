@@ -4,6 +4,8 @@ import { stepName } from './text.ts';
 /** Sizes in the map. At scale 1 one unit is one pixel. */
 export const PILL = 36, DOT = 9;
 const ROW = 18;
+/** The words about the state, such as "did its job". */
+const STATE = 72;
 /** The map a step should get, and how far everything may shrink or grow for it. */
 const SPACE = 27000, SMALLEST = .7, LARGEST = 1.9;
 /** On a phone the names are larger, and the pin beside them makes room for that. Then a step needs less of the map. */
@@ -28,10 +30,10 @@ export function sizes(entries: readonly Item[], width: number, height: number, s
     const file = wide(short(stepName(step)), letters), state = words ? ROW - 2 : 0;
     if (!reads.length) {
       const high = DOT * 2 + ROW + state + 2, head = DOT - high / 2 + 1;
-      return { width: Math.max(file, 40), height: high, head, fileX: 0, fileY: head, reach: 0 };
+      return { width: Math.max(file, 40), height: high, head, fileX: 0, fileY: head, reach: 0, name: file, state: words ? STATE : 0 };
     }
     const high = PILL + ROW + 2 + state, head = (PILL - high) / 2;
-    return { width: Math.max(pillWidth(agent, compact), file + 14), height: high, head, fileX: -(file + 14) / 2 + 4, fileY: head + PILL / 2 + 12, reach: pillWidth(agent, compact) / 2 - PILL / 2 };
+    return { width: Math.max(pillWidth(agent, compact), file + 14), height: high, head, fileX: -(file + 14) / 2 + 4, fileY: head + PILL / 2 + 12, reach: pillWidth(agent, compact) / 2 - PILL / 2, name: file, state: words ? STATE : 0 };
   };
   const plan: Plan = { width: width / scale, height: height / scale, room };
   return { scale, words, compact, plan };

@@ -24,6 +24,18 @@ for (const [width, height] of [[320, 568], [667, 375], [844, 390]] as const) {
         await button.click();
       }
       await expect(title(page)).toHaveText('Fix it once.');
+      const fix = page.getByRole('button', { name: 'Change it and run again', disabled: false });
+      await expect(fix).toBeInViewport({ ratio: 1 });
+      await fix.click();
+      await expect(title(page)).toHaveText('2 steps wait for you.');
+      const approve = page.getByRole('button', { name: /^Approve/, disabled: false });
+      if (width < 400) await expect(approve.first()).toBeInViewport({ ratio: 1 });
+      await approve.first().click();
+      await expect(title(page)).toHaveText('1 step waits for you.');
+      if (width < 400) await expect(approve.first()).toBeInViewport({ ratio: 1 });
+      await approve.first().click();
+      await expect(title(page)).toHaveText('Everything is right again.');
+      await expect(page.locator('.map .pills > g').first(), 'the map is back').toBeVisible();
     }
   });
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runCompany, stepEntries } from '../../src/app/run.ts';
-import { type Box, curve, type Spot, wayBack } from '../../src/app/netlayout.ts';
+import { type Box, curve, letterBoxes, type Spot, wayBack } from '../../src/app/netlayout.ts';
 import { type NetPlan, planMap } from '../../src/app/netsize.ts';
 import { departments, steps } from '../../src/companies/order.ts';
 import { supportCompany } from '../../src/companies/support.ts';
@@ -73,4 +73,27 @@ test('the way back runs along what was read', () => {
   assert.deepEqual(wayBack(entries, 'shipping', 'quote'), ['shipping', 'picking', 'order', 'quote']);
   assert.deepEqual(wayBack(entries, 'quote', 'quote'), ['quote']);
   assert.deepEqual(wayBack(entries, 'newsletter', 'quote'), []);
+});
+
+test('hardly any line runs through the name of a file', async () => {
+  const company = supportCompany(), log = stepEntries(await runCompany(company.steps)), of = ({ agent }: StepEntry) => company.departments?.[agent];
+  let hits = 0, lines = 0;
+  for (const [width, height] of SIZES) {
+    for (const { spots, links } of [map(entries, width, height), map(log, width, height, of)]) {
+      lines += links.length;
+      for (const link of links) {
+        const [x1, y1, cx, cy, x2, y2] = curve(link);
+        for (const spot of spots.values()) {
+          const word = letterBoxes(spot)[0]!;
+          const middle = box(spot);
+          assert.ok(word.left >= middle.left - 1 && word.right <= middle.right + 1 && word.top >= middle.top - 1 && word.bottom <= middle.bottom + 1, `${spot.step}: the name leaves its place`);
+          for (let u = 0; u <= 1; u += .02) {
+            const x = (1 - u) ** 2 * x1 + 2 * (1 - u) * u * cx + u * u * x2, y = (1 - u) ** 2 * y1 + 2 * (1 - u) * u * cy + u * u * y2;
+            if (x > word.left && x < word.right && y > word.top && y < word.bottom) { hits++; break; }
+          }
+        }
+      }
+    }
+  }
+  assert.ok(hits < lines * .03, `${hits} of ${lines} lines`);
 });

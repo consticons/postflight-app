@@ -25,6 +25,16 @@
   .card{margin-top:14px;padding-top:14px}.hint{padding-block:12px}
 }
 
+/* Where the window is low, what somebody decides about comes before the map, and the button of a fix stays in sight below its text. */
+@media(max-width:1100px) and (max-height:640px){
+  .company:has(.card.ask) .map.near{display:none}
+  .company:has(.card.ask):not(.reading) .hint:first-child{padding-block:12px 0}
+  .company[data-phase=fix] .card.ask .btn{position:sticky;bottom:8px;box-shadow:0 0 0 8px #fff}
+}
+@media(max-width:480px) and (max-height:640px){
+  .card.ask h2{padding-bottom:8px}.card.ask .row{padding-block:8px}.card.ask .btn{margin-top:8px}
+}
+
 /* A phone held sideways. */
 @media(min-width:481px) and (max-width:1100px) and (max-height:480px){
   header{height:52px}.company{gap:10px}
