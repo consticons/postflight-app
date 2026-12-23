@@ -50,7 +50,7 @@ Solange die Zugangsdaten fehlen, siehst du von beidem nichts.
 - echte KI: ob sie die Anweisungen befolgt, wie oft sie sich irrt, wie lange ein Lauf dauert, was er kostet
 - ein Log aus einem echten fremden System
 
-Automatisch bestehen 254 Tests ohne Browser und 106 im Browser, vor allem in den Größen 1440 × 900 und 390 × 844, dazu einige auf sehr kleinen und sehr großen Bildschirmen. Jede Aufgabe hat zusätzlich jemand geprüft, der sie nicht gebaut hat. Das waren andere Claude-Threads, kein Mensch. Einzelne letzte Korrekturen hat nur der Autor geprüft, sie stehen in `docs/STATUS.md`.
+Automatisch bestehen 254 Tests ohne Browser und 116 im Browser, vor allem in den Größen 1440 × 900 und 390 × 844, dazu einige auf sehr kleinen und sehr großen Bildschirmen. Jede Aufgabe hat zusätzlich jemand geprüft, der sie nicht gebaut hat. Das waren andere Claude-Threads, kein Mensch. Einzelne letzte Korrekturen hat nur der Autor geprüft, sie stehen in `docs/STATUS.md`.
 
 ## Annahmen
 

@@ -82,6 +82,7 @@ async function startAgain(gone: string): Promise<void> {
   closed = true;
   const clear = async () => { if (await store.get(OWNER) === gone) await clearVisits(); };
   await Promise.race([clear().catch(() => {}), new Promise(done => setTimeout(done, PATIENCE))]);
+  addEventListener('hashchange', () => location.reload()); // a click at this moment calls off the first one
   location.reload();
 }
 

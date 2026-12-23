@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { CONNECTED } from './connected.ts';
+import { CONNECTED, SUPABASE } from './connected.ts';
 import { FakeSupabase, RealSupabase } from './fake-supabase.ts';
 
 /** With TEST_SUPABASE_URL the same clicks go to a Supabase that really runs. Tests that need a fault are left out then. */
@@ -152,7 +152,9 @@ test('an account can be deleted, with the password', async ({ page }, info) => {
   await expect(page.getByRole('alert')).toHaveText('Email and password do not fit together.');
   await shot('2-wrong-password');
   await fill(undefined, 'long enough 1');
+  const again = page.waitForEvent('load'); // the app starts again without her
   await press('Delete for good');
+  await again;
   await expect(page).toHaveURL(`${CONNECTED}#/`);
   await expect(page.getByRole('link', { name: email })).toHaveCount(0);
   await page.goto(`${CONNECTED}#/break`);
@@ -162,6 +164,35 @@ test('an account can be deleted, with the password', async ({ page }, info) => {
   await press('Sign in');
   await expect(page.getByRole('alert')).toHaveText('Email and password do not fit together.');
   expect(problems).toEqual([]);
+});
+
+test('the page for deleting names whoever is signed in now', async ({ page, context }) => {
+  fakeOnly();
+  const { fake, press, fill, follow } = await begin(page, true, name => name);
+  for (const name of ['anna', 'ben']) fake.people.push({ id: crypto.randomUUID(), email: `${name}@example.com`, password: 'long enough 1', confirmed: true });
+  await page.goto(`${CONNECTED}#/sign-in`);
+  await fill('anna@example.com', 'long enough 1');
+  await press('Sign in');
+  await follow('anna@example.com');
+  await follow('Delete account');
+  await expect(page.getByText('anna@example.com and all runs')).toBeVisible();
+  // Her wrong password is still being checked when Ben comes.
+  await page.route(/grant_type=password/, async route => {
+    await new Promise(done => setTimeout(done, 3000));
+    await route.fallback();
+  });
+  await fill(undefined, 'wrong password');
+  await press('Delete for good');
+  const other = await context.newPage();
+  await fake.serve(other);
+  // Ben opens the link of his email while Anna is still signed in.
+  await other.goto(CONNECTED);
+  await other.evaluate(url => fetch(url, { method: 'POST', body: JSON.stringify({ email: 'ben@example.com' }) }), `${SUPABASE}/auth/v1/recover`);
+  await other.goto(await fake.link('ben@example.com'));
+  await expect(other.getByRole('link', { name: 'ben@example.com' })).toBeVisible();
+  await expect(page.getByText('ben@example.com and all runs')).toBeVisible();
+  await expect(page.getByText('anna@example.com')).toHaveCount(0);
+  expect(fake.people).toHaveLength(2);
 });
 
 test('an account is kept as long as somebody can say so, and gone even if nobody hears of it', async ({ page }) => {
@@ -194,6 +225,7 @@ test('an account is kept as long as somebody can say so, and gone even if nobody
   let lost = true;
   await page.route(/rpc\/delete_account/, async route => {
     fake.people.splice(0);
+    await new Promise(done => setTimeout(done, 1500));
     await route.abort();
   });
   await page.route(/auth\/v1\/user/, route => (lost ? route.abort() : route.fallback()));
@@ -202,6 +234,7 @@ test('an account is kept as long as somebody can say so, and gone even if nobody
   await press('Delete for good');
   await expect(page.getByRole('link', { name: 'Keep it' }), 'no way back any more').toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveText('No answer. Check your connection and try again.', { timeout: 40_000 });
+  await expect(page.getByRole('link', { name: 'Keep it' }), 'and back after a failure').toBeVisible();
   lost = false;
   await page.goto(`${CONNECTED}#/break`);
   await page.reload();
