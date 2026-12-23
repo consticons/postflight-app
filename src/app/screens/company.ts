@@ -1,9 +1,10 @@
-import { orderCompany } from '../../companies/order.ts';
+import type { Choice } from '../../companies/index.ts';
 import { el } from '../dom.ts';
 import { wayBack } from '../netlayout.ts';
 import { netMap, small } from '../netmap.ts';
 import { keep } from '../keep.ts';
 import { againPanel } from '../panels/again.ts';
+import { chooser } from '../panels/choose.ts';
 import { logPanel } from '../panels/log.ts';
 import type { DrawPanel } from '../panels/panel.ts';
 import { fixPanel, previewPanel } from '../panels/rewind.ts';
@@ -41,9 +42,9 @@ const title = (story: Story): string => {
  */
 const SETTLE = 600;
 
-/** The step a panel is about, or the first one that waits for a yes. */
+/** The step a panel is about (the one complained about, if nothing is wrong), or the first one that waits for a yes. */
 const near = (story: Story): string | undefined => story.open
-  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step : story.phase === 'done' ? story.drafts.keys().next().value : undefined);
+  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step ?? story.complaint : story.phase === 'done' ? story.drafts.keys().next().value : undefined);
 
 /** The number beside the title. It always comes from the core. */
 const figure = (story: Story): [number, string] => {
@@ -63,7 +64,7 @@ const figure = (story: Story): [number, string] => {
  * Run the company, find the first wrong step, rewind, fix, run again. The net stays, the panel beside it changes.
  * With `own` the visitor breaks a step first, without it the company brings its own mistake.
  */
-export const companyScreen = (own: boolean): Screen => async (root, leaving) => {
+export const companyScreen = (own: boolean, choice: Choice): Screen => async (root, leaving) => {
   const heading = el('h1'), status = el('p', { class: 'count', role: 'status' });
   const start = el('button', { class: 'btn', type: 'button' });
   const log = el('button', { class: 'btn quiet log', type: 'button' }, 'Log'), honest = el('p', { class: 'honest wrap' }, HONEST);
@@ -71,9 +72,9 @@ export const companyScreen = (own: boolean): Screen => async (root, leaving) => 
   const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
   let story: Story, visit: AbortController, shown = '', settled = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const saved = keep(own ? 'break' : 'run', () => { honest.textContent = `${HONEST} This browser cannot save, so a reload starts from the beginning.`; });
+  const saved = keep(`${own ? 'break' : 'run'}${choice.path}`, () => { honest.textContent = `${HONEST} This browser cannot save, so a reload starts from the beginning.`; });
 
-  const company = orderCompany({ mistake: !own }), map = netMap({
+  const company = choice.make({ mistake: !own }), map = netMap({
     departments: company.departments, empty: 'Nothing has run yet.', crowded: 'This company is too large for the map. All steps are in the list.',
     signal: leaving,
     onPick: step => {
@@ -129,7 +130,8 @@ export const companyScreen = (own: boolean): Screen => async (root, leaving) => 
     const panel = (story.reading ? logPanel : story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
     const top = body.scrollTop;
     body.replaceChildren(...[story.altered ? 'Somebody changed the saved log. Open the log and check it to see where.' : '', story.error]
-      .filter(Boolean).map(text => el('p', { class: 'error', role: 'alert' }, text)), ...panel.body);
+      .filter(Boolean).map(text => el('p', { class: 'error', role: 'alert' }, text)),
+      ...(story.phase === 'ready' ? [chooser(choice, own)] : []), ...panel.body);
     actions.replaceChildren(...panel.actions ?? []);
     const growing = story.phase === 'running' || story.phase === 'rerunning';
     body.scrollTop = growing ? body.scrollHeight : page === shown ? top : 0;

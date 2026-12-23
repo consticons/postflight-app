@@ -21,6 +21,8 @@ export interface Layout { spots: Map<string, Spot>; links: Link[]; lands: Land[]
   clear: boolean;
   /** Lines that run behind the pill of a step they have nothing to do with. */
   misleading: number;
+  /** Something reaches over the edge. */
+  cut: boolean;
 }
 export interface Box { left: number; top: number; right: number; bottom: number }
 
@@ -94,7 +96,7 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
   const lands: Land[] = names.filter(Boolean).map(name => ({
     name, spots: all.filter(spot => spot.land === name), box: { left: 0, top: 0, right: 0, bottom: 0 },
   }));
-  if (!all.length) return { spots, links, lands, width, height, clear: true, misleading: 0 };
+  if (!all.length) return { spots, links, lands, width, height, clear: true, misleading: 0, cut: false };
 
   const titles = lands.map(({ name }) => titleWidth(name));
   const keepIn = (spot: Spot) => {
@@ -317,10 +319,29 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
   /** Lines behind the pill of a step they have nothing to do with. They look like links that are not there. */
   const wrongLinks = () => links.filter(link => all.some(spot => link.from !== spot && link.to !== spot && covers(link, spot)));
 
+  /** Everything that is drawn, from edge to edge. */
+  const extent = (): Box => {
+    const boxes = [...lands.map(one => one.box), ...links.map(({ dots }) => ({
+      left: Math.min(...dots.filter((_, i) => i % 2 === 0)), right: Math.max(...dots.filter((_, i) => i % 2 === 0)),
+      top: Math.min(...dots.filter((_, i) => i % 2)), bottom: Math.max(...dots.filter((_, i) => i % 2)),
+    })), ...all.map(spot => ({
+      left: spot.x - spot.width / 2, right: spot.x + spot.width / 2, top: spot.y - spot.height / 2, bottom: spot.y + spot.height / 2,
+    }))];
+    return {
+      left: Math.min(...boxes.map(box => box.left)), right: Math.max(...boxes.map(box => box.right)),
+      top: Math.min(...boxes.map(box => box.top)), bottom: Math.max(...boxes.map(box => box.bottom)),
+    };
+  };
+  /** Too wide or too high, so that something is cut off even when the map stands in the middle. */
+  const cut = () => {
+    const { left, right, top, bottom } = extent();
+    return right - left > width || bottom - top > height;
+  };
+
   // A few quick tries first, each from another start.
   let best = Infinity, keep = () => {};
   const judge = () => {
-    const faults = overlaps() * 5 + wrongLinks().length, cost = borders() + around(everywhere, every) + faults * 1e5;
+    const edges = borders(), faults = overlaps() * 5 + wrongLinks().length + +cut(), cost = edges + around(everywhere, every) + faults * 1e5;
     if (cost < best) {
       best = cost;
       keep = remember();
@@ -333,7 +354,7 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
     improve(ROUNDS * effort, 500, Math.max(width, height) * .5);
     judge();
   }
-  // Then the best one is loosened and settled again, until nothing lies on something else and no line misleads.
+  // Then the best one is loosened and settled again, until nothing lies on something else, nothing is cut off and no line misleads.
   for (let i = 0; i < KICKS && (i < 3 || best >= 1e5); i++) {
     keep();
     improve(KICK * effort, HEAT, REACH);
@@ -344,17 +365,11 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
 
   // The finished map goes into the middle.
   borders();
-  const boxes = [...lands.map(one => one.box), ...links.map(({ dots }) => ({
-    left: Math.min(...dots.filter((_, i) => i % 2 === 0)), right: Math.max(...dots.filter((_, i) => i % 2 === 0)),
-    top: Math.min(...dots.filter((_, i) => i % 2)), bottom: Math.max(...dots.filter((_, i) => i % 2)),
-  })), ...all.map(spot => ({
-    left: spot.x - spot.width / 2, right: spot.x + spot.width / 2, top: spot.y - spot.height / 2, bottom: spot.y + spot.height / 2,
-  }))];
-  const dx = (width - Math.min(...boxes.map(box => box.left)) - Math.max(...boxes.map(box => box.right))) / 2;
-  const dy = (height - Math.min(...boxes.map(box => box.top)) - Math.max(...boxes.map(box => box.bottom))) / 2;
+  const { left, right, top, bottom } = extent();
+  const dx = (width - left - right) / 2, dy = (height - top - bottom) / 2;
   all.forEach(spot => { spot.x += dx; spot.y += dy; });
   borders();
-  return { spots, links, lands, width, height, clear: !overlaps(), misleading: wrongLinks().length };
+  return { spots, links, lands, width, height, clear: !overlaps(), misleading: wrongLinks().length, cut: cut() };
 }
 
 /** The shortest way back from one step to another, along what was really read. */

@@ -209,3 +209,16 @@ test('a browser that never answers does not keep the screen empty', async ({ pag
   await expect(page.getByRole('button', { name: 'Run the company' })).toBeVisible();
   await expect(page.getByText('This browser cannot save')).toBeVisible();
 });
+
+test('each company keeps its own visit', async ({ page }) => {
+  const status = page.getByRole('status');
+  await page.goto('./#/run/support');
+  await page.getByRole('button', { name: 'Run the company' }).click();
+  await expect(page.getByRole('button', { name: 'Open Reply' })).toBeVisible();
+  await page.goto('./#/run');
+  await expect(status).toHaveText('0 of 19 steps');
+  await page.goto('./#/run/support');
+  await expect(status).toHaveText('18 of 18 steps');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Open Reply' })).toBeVisible();
+});
