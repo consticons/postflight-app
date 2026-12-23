@@ -262,7 +262,7 @@ test('nobody complains about something that did not happen, even if the model ma
 test('fixed rules for the rest write the drafts anew, so the log never credits them with the work of the model', async t => {
   quiet(t);
   let over = false;
-  const { ask } = model((call, right) => {
+  const { ask } = model((call, right): Json | undefined => {
     if (over) throw new AgentError('visitor');
     if (call.task === 'check') return { ok: false, field: 'text', why: '' };
     if (call.step === 'confirmation') return { text: 'Hi, 12 pieces.' };
