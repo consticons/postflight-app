@@ -48,7 +48,7 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **The way back** from the complaint to the cause is a strong white line, as in the film. It is the shortest way along what was really read.
 - **On a phone** the whole map stands above the list. When the panel is about one step, or asks for a yes, the map shrinks to a strip around that step, so that the panel can be read. The words "did its job" are left out on small maps, the colour and the panel say it. Change `near` in `src/app/screens/company.ts`.
 - **The places are found in the background** (`src/app/networker.ts`), so that the page does not stop. If it is too tight, everything gets a little smaller until nothing overlaps and no line runs behind the pill of a step it has nothing to do with. On screens narrower than 1100 pixels the first screen has no picture and does not compute one.
-- **Own logs use the same map,** without departments. Long names are cut after 21 characters in the map, the card shows them in full. Logs with more than 60 steps stay a list, on a phone already from about 30 to 40 steps, when they no longer fit.
+- **Own logs use the same map,** without departments. Long names are cut after 21 characters in the map, the card shows them in full. Logs with more than 60 steps (40 on a phone) are shown in parts, see "Large own logs".
 - **No dots that travel along the lines all the time,** as in the film. Lines draw themselves once when a step runs. Reason: SPEC.md asks for no drama and not the same animation twice.
 
 ## Task 5, both fixes (23 December 2026)
@@ -84,7 +84,7 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **No rules are applied, even if the step names are those of our own companies.** A foreign step called `quote` may mean something else. So the example log says "not sure" everywhere, as SPEC.md asks.
 - **Sources are "not sure" too** and stay possible causes. In our own companies they count as cleared.
 - **A step that ran more than once gets a number,** `quote (2)`. Every run is its own step, so a loop does not mix up results.
-- **Limits:** 5 MB, 2000 entries, 60 steps in the map. Very large whole numbers are refused, because JavaScript would round them. Change `LIMIT` and `MAP_LIMIT`.
+- **Limits:** 5 MB, 2000 entries, 60 steps in the map. Very large whole numbers are refused, because JavaScript would round them. Change `LIMIT` and `mapLimit`.
 - **The file stays in the browser.** Since task 6 it is saved there until another one is loaded.
 - **Entry numbers must grow but may have gaps.** The chain of hashes already shows whether an entry is missing.
 
@@ -152,3 +152,4 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **The map waits for the letters of the title,** 1.5 seconds at most, so that it looks the same after every reload. Change `letters` in `src/app/netmap.ts`.
 - **Deleting an account asks for the password again** and signs in with it first, because the computer may stand open. Runs saved in the browser stay, as after signing out. Change `deleteAccount` in `src/account/supabase.ts`.
 - **The sign-in for a deletion is a second one that is kept nowhere,** so it never replaces the sign-in of somebody else in another tab. At every start the app asks once whether the account still exists (`deleted` in `src/account/supabase.ts`). No answer counts as yes.
+- **Large own logs: the map shows a part,** the step somebody looks at and what it builds on, the nearest first, at most 36 steps (20 on a phone). The panel says so. What was built on the step later is only in the panel. Change `partOf` in `src/app/screens/own-log.ts`.

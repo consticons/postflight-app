@@ -21,7 +21,7 @@ Stand: 23. Dezember 2026, Branch `claude/night`. Alle 12 Aufgaben sind gebaut, g
 - **Nichts geht zurück und nichts verlässt die Firma ohne dein Ja.** In der Demo wird ohnehin nichts wirklich verschickt.
 - **Alle Zahlen aus der Spezifikation** kommen heraus und sind berechnet: 19 Schritte, 10 Verdächtige, 12 betroffen, 7 unberührt, 11 neu gelaufen, 1 wiederverwendet, 2 schon verschickt.
 - **Log** mit Prüfung, ob jemand etwas verändert hat. Nach dem Neuladen geht es dort weiter, wo du warst.
-- **Eigenes Log laden.** Ohne Regeln steht überall „not sure“, und neu ausführen geht damit nicht. Beides sagt die App.
+- **Eigenes Log laden.** Bei großen Logs (über 60 Schritte) zeigt die Karte den geöffneten Schritt und das, worauf er aufbaut. Ohne Regeln steht überall „not sure“, und neu ausführen geht damit nicht. Beides sagt die App.
 - **Läufe speichern** und umbenennen, ohne Konto in deinem Browser.
 - **Große Bildschirme:** Ab 1800 Pixel Breite wachsen Text, Knöpfe und das Feld neben der Karte mit, wie auf deiner Website.
 - **Handy:** Nach einem Lauf ist der nächste Knopf ohne Scrollen zu sehen. Die Namen auf der Karte sind jetzt etwa 13 statt 10 bis 11 Pixel groß.
@@ -50,7 +50,7 @@ Solange die Zugangsdaten fehlen, siehst du von beidem nichts.
 - echte KI: ob sie die Anweisungen befolgt, wie oft sie sich irrt, wie lange ein Lauf dauert, was er kostet
 - ein Log aus einem echten fremden System
 
-Automatisch bestehen 254 Tests ohne Browser und 116 im Browser, vor allem in den Größen 1440 × 900 und 390 × 844, dazu einige auf sehr kleinen und sehr großen Bildschirmen. Jede Aufgabe hat zusätzlich jemand geprüft, der sie nicht gebaut hat. Das waren andere Claude-Threads, kein Mensch. Einzelne letzte Korrekturen hat nur der Autor geprüft, sie stehen in `docs/STATUS.md`.
+Automatisch bestehen 254 Tests ohne Browser und 118 im Browser, vor allem in den Größen 1440 × 900 und 390 × 844, dazu einige auf sehr kleinen und sehr großen Bildschirmen. Jede Aufgabe hat zusätzlich jemand geprüft, der sie nicht gebaut hat. Das waren andere Claude-Threads, kein Mensch. Einzelne letzte Korrekturen hat nur der Autor geprüft, sie stehen in `docs/STATUS.md`.
 
 ## Annahmen
 
