@@ -17,7 +17,10 @@ test('the whole order story', async ({ page }, info) => {
   await expect(page.getByText('We ordered 12 boxes. Only 2 arrived.')).toBeVisible();
   await shot('1-ran');
 
-  await page.locator('.map [data-step=email]').click();
+  // On a phone the map is a strip around the result of the complaint, so that the way on is in sight.
+  await expect(page.getByRole('button', { name: 'Open Shipping' })).toBeInViewport({ ratio: 1 });
+  if (desktop) await page.locator('.map [data-step=email]').click();
+  else await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /^Email/ }).click();
   await expect(page.getByText('nothing to check it against')).toBeVisible();
   await expect(page.getByRole('button', { name: 'This looks wrong' })).toHaveCount(0);
   await press('Back');

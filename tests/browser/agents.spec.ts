@@ -123,7 +123,7 @@ test('nobody complains if the AI does not make the mistake', async ({ page }, in
   await fakeAgents(page, call => follow({ ...call, mistaken: false }));
   await page.goto(`${CONNECTED}#/run/ai`);
   await press(page, 'Run the company');
-  await expect(page.getByText('Nobody complained.')).toBeVisible();
+  await expect(page.getByText('Nobody complained.')).toBeInViewport({ ratio: 1 });
   await shot(page, info.project.name === 'desktop', info.outputPath('1-right.png'));
   await page.getByRole('link', { name: 'Break a step yourself' }).click();
   await expect(page).toHaveURL(/#\/break\/ai$/);

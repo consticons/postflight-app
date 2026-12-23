@@ -48,9 +48,11 @@ const SETTLE = 600;
 /** The step a panel is about. Nothing if it is about the whole company. */
 const near = (story: Story): string | undefined => {
   if (story.open) return story.open;
+  // A model takes its time. The strip follows its work, so that the words about it stay in sight.
+  if (story.busy && story.company.rules && ['rerunning', 'done'].includes(story.phase)) return story.again.ran.at(-1) ?? story.cause?.step;
   switch (story.phase) {
     case 'ready': return busiest(story.company.steps);
-    case 'ran': return story.noticed;
+    case 'ran': return story.own ? story.noticed : story.company.complaint.step; // the card says that somebody complained, or that nobody did
     case 'found': case 'preview': case 'fix': return story.cause?.step ?? story.complaint; // no cause if nothing is wrong
     case 'done': return story.halt?.step ?? story.drafts.keys().next().value; // the first one that waits for a yes
     default: return undefined;

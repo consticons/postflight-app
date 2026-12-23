@@ -119,3 +119,12 @@ Open points that were decided without asking: what was open, what was chosen, ho
 
 - **A removal is noted in `localStorage` before IndexedDB does it.** A page that is left stops what it has not finished writing. The next page finishes the removal before it reads anything, except for what was saved after it. Change `removals` in `src/storage/local.ts`.
 - **An email address goes along from form to form as soon as it is typed,** not only after it was sent. It stays in memory only and is forgotten after signing out. Change `typed` in `src/app/screens/account.ts`.
+
+## Task 11, phone, errors, wording (23 December 2026)
+
+- **Before the first run the map shows who works in the company,** dim and without lines. The lines still come from the log, one by one, while it runs. So the large area is not empty, and the map is ready when somebody presses "Run the company". Change `.net .off` in `src/app/story.css` and `map.update` in `src/app/screens/company.ts`.
+- **On a phone the map is a strip as soon as there is one thing to do next,** now also after a run with a complaint or with your own mistake, and while a model works. The full map stands there while you choose a step to break, during the search and at the end. Change `near` in `src/app/screens/company.ts`.
+- **Larger letters on the phone map, without the pin in the pills.** The pin took the room the letters needed. The names are now about 13 pixels in size and the files about 12 (before 10 to 11 and 9 to 10), and the map is 660 to 800 pixels high instead of 552 to 600. Change `type`, `PHONE` and `PHONE_SPACE` in `src/app/netsize.ts`.
+- **A line may meet a pill beside its middle,** so that it passes more of the words below. A line that still crosses a word is interrupted around it. Change `aim` in `src/app/netlayout.ts`.
+- **Two tabs:** a removal takes only what was there when somebody asked for it. What another tab saved later, or in the same millisecond, stays. A time more than a second in the future comes from a wrong clock and does not count. Change `removeUntil` in `src/storage/local.ts`.
+- **"Start over" no longer waits for a save that is still under way.** It drops it. Change `clear` in `src/app/keep.ts`.
