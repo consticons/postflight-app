@@ -272,7 +272,7 @@ test('a forgotten password', async ({ page }, info) => {
   await shot('new-password');
   await fill(undefined, 'long enough 2');
   await press('Save password');
-  await expect(title).toHaveText('Your company');
+  await expect(title).toHaveText('Pick a company.');
   await follow(email);
   await press('Sign out');
   await follow('Sign in');
@@ -281,7 +281,7 @@ test('a forgotten password', async ({ page }, info) => {
   await expect(page.getByRole('alert')).toHaveText('Email and password do not fit together.');
   await fill(undefined, 'long enough 2');
   await press('Sign in');
-  await expect(title).toHaveText('Your company');
+  await expect(title).toHaveText('Pick a company.');
   expect(problems).toEqual([]);
 });
 
@@ -305,7 +305,7 @@ test('opening a saved run asks before it replaces another one, and deleting asks
   await press('Save');
   await expect(page.getByText('Saved in this browser.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Sign in' }), 'without Supabase there is no sign-in').toHaveCount(0);
-  await press('See what goes back');
+  await press('See what gets undone');
   await expect(page.getByRole('button', { name: 'Save', exact: true }), 'something new to save').toBeVisible();
 
   await page.goto('./#/break');
@@ -486,7 +486,7 @@ for (const next of ['nobody', 'ben'] as const) test(`renaming a run and signing 
   await press('Sign out');
   await follow(next === 'ben' ? 'Sign in' : 'Try it without an account');
   if (next === 'ben') await enter('ben');
-  await expect(title).toHaveText('Your company');
+  await expect(title).toHaveText('Pick a company.');
   await answer;
   await page.waitForTimeout(500);
   await page.reload();
@@ -506,7 +506,7 @@ test('without a network the run goes on, and the app says what was not saved', a
   await expect(page.getByRole('alert')).toHaveText('No answer. Check your connection and try again.');
   fake.down = false;
   await press('Sign in');
-  await expect(title).toHaveText('Your company');
+  await expect(title).toHaveText('Pick a company.');
   await press('Run the company');
   await expect(title).toHaveText('Break any step.');
   fake.down = true;

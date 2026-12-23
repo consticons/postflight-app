@@ -43,7 +43,7 @@ test('real agents: the order story, stopped by a limit and by the check, and led
   await expect(page.getByText('Only 2 arrived.')).toBeVisible();
   await press(page, 'Open Shipping');
   await press(page, 'This looks wrong');
-  await press(page, 'See what goes back');
+  await press(page, 'See what gets undone');
   await press(page, 'Rewind 12 steps');
   quote = 'wrong';
   await press(page, 'Add it and run again');
@@ -66,7 +66,7 @@ test('real agents: the order story, stopped by a limit and by the check, and led
   await press(page, 'Approve shipping');
   await expect(title(page)).toHaveText('Everything is right again.');
   await expect(page.getByText('The fixed rule did the work for quote,')).toBeVisible();
-  await expect(page.getByText('12 steps ran again, 0 reused, 0 waiting. 7 steps never touched.')).toBeVisible();
+  await expect(page.getByText('12 steps ran again. 7 stayed as they were.')).toBeVisible();
   await shot(page, desktop, info.outputPath('3-done.png'));
   expect(problems).toEqual([]);
 });
@@ -98,7 +98,7 @@ test('a draft that does not match says so before it goes out, and what nobody co
   await press(page, 'Run the company');
   await press(page, 'Open Shipping');
   await press(page, 'This looks wrong');
-  await press(page, 'See what goes back');
+  await press(page, 'See what gets undone');
   await press(page, 'Rewind 12 steps');
   await press(page, 'Change it and run again');
   const card = page.getByRole('article').filter({ hasText: 'Would go out now' }).filter({ hasText: 'We confirm' });
@@ -173,7 +173,7 @@ test('a slow model: the screen says so in sight, and a saved run opens again', a
   await expect(page.getByRole('status').first()).toHaveText('0 of 19 steps');
   slow = false;
   release();
-  for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what goes back', 'Rewind 12 steps', 'Change it and run again']) await press(page, name);
+  for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what gets undone', 'Rewind 12 steps', 'Change it and run again']) await press(page, name);
   await expect(page.getByText('The AI was not sure.').first()).toBeVisible();
   slow = true;
   await press(page, 'Write it again');
@@ -205,7 +205,7 @@ test('a draft with two wrong fields names both before it goes out', async ({ pag
     return wrong && call.step === 'shipping' ? { body: { answer: { ...(right.body as any).answer, pieces: 7, boxes: 3 } } } : right;
   });
   await page.goto(`${CONNECTED}#/run/ai`);
-  for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what goes back', 'Rewind 12 steps']) await press(page, name);
+  for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what gets undone', 'Rewind 12 steps']) await press(page, name);
   wrong = true;
   await press(page, 'Change it and run again');
   await expect(page.getByText('expected 120, found 7')).toBeVisible();
@@ -221,7 +221,7 @@ test('a slow reload never blames the agent, whatever somebody presses meanwhile'
     return call.task === 'check' ? { body: { answer: { why: '' } } } : call.step === 'confirmation' ? { body: { answer: { text: 'Hello.' } } } : follow(call);
   });
   await page.goto(`${CONNECTED}#/run/ai`);
-  for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what goes back', 'Rewind 12 steps', 'Change it and run again']) await press(page, name);
+  for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what gets undone', 'Rewind 12 steps', 'Change it and run again']) await press(page, name);
   await expect(title(page)).toHaveText('2 steps wait for you.');
 
   const home = (url: URL) => url.href.startsWith(CONNECTED) && url.pathname.endsWith('/');

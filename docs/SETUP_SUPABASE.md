@@ -72,7 +72,7 @@ Diese zwei Werte sind im Browser sichtbar, das ist so vorgesehen. Was jemand seh
 1. `npm ci`, dann `npm run dev`, dann die angezeigte Adresse öffnen.
 2. Auf der Startseite stehen jetzt **Create account** und **Sign in**.
 3. **Create account** klicken und deine Adresse eingeben. Es muss die Adresse sein, mit der du bei Supabase angemeldet bist.
-4. Den Link in der E-Mail öffnen. Du landest angemeldet bei „Your company“.
+4. Den Link in der E-Mail öffnen. Du landest angemeldet bei „Pick a company.“.
 5. **Run the company**, dann **Save**. Es erscheint „Saved in your account.“
 6. In Supabase im **Table Editor** steht jetzt eine Zeile in `saved_runs`.
 7. Abmelden, dann **Forgot your password?** ausprobieren.

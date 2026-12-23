@@ -5,10 +5,10 @@ import { button, type DrawPanel } from './panel.ts';
 
 /** The suspects, last one first, and what came out for each so far. */
 export const searchPanel: DrawPanel = story => {
-  const ruledOut = story.entries.length - story.suspects.length;
+  const others = story.entries.length - story.suspects.length;
   return {
     body: [
-      el('p', { class: 'hint' }, `${stepName(story.complaint!)} builds on these steps. ${count(ruledOut, 'other step')} ruled out at once.`),
+      el('p', { class: 'hint' }, `${stepName(story.complaint!)} builds on these steps. ${others ? `The ${others === 1 ? 'other one' : `other ${others}`} cannot be the cause.` : ''}`),
       el('ol', { class: 'checks', 'aria-label': 'Possible causes' }, ...[...story.suspects].reverse().map(step => {
         const check = story.checks.get(step);
         return el('li', { class: check?.result ?? 'open' },
@@ -39,11 +39,11 @@ export const foundPanel: DrawPanel = story => {
       ...(story.isBroken(cause.step)
         ? [el('p', { class: 'hint found' }, 'This is the step you broke. The search was not told.')] : []),
       stepCard(story, cause.step),
-      el('p', { class: 'hint' }, `${count(cleared.length, 'other step')} cleared.`),
+      el('p', { class: 'hint' }, `${cleared.length} of ${count(suspects.length, 'possible cause')} cleared.`),
       ...notSure,
       ...(first.length > 1 ? [el('p', { class: 'hint' },
         `Also wrong: ${first.slice(1).map(({ step }) => stepName(step)).join(', ')}. Fix this one first, then look again.`)] : []),
     ],
-    actions: [back, button('See what goes back', () => story.preview())],
+    actions: [back, button('See what gets undone', () => story.preview())],
   };
 };

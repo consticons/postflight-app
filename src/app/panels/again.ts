@@ -9,7 +9,7 @@ import { button, type DrawPanel, fields, working } from './panel.ts';
 function change(story: Story, step: string, after: Json | undefined): HTMLElement {
   const now = new Map(fieldsOf(after)), right = story.checks.get(step)?.result === 'cleared';
   const rows = fieldsOf(story.previous(step)).filter(([key, value]) => plain(now.get(key)) !== plain(value));
-  if (!rows.length) return el('p', { class: 'same' }, 'Same result as before');
+  if (!rows.length) return el('p', { class: 'same' }, story.again.reused.includes(step) ? 'Did not have to run again' : 'Same result as before');
   return el('div', { class: 'change' }, ...rows.flatMap(([key, value]) => [
     el('span', { class: 'field' }, fieldName(key)), el('span', { class: 'was' }, plain(value)), el('span', { class: right ? 'now right' : 'now' }, plain(now.get(key)))]));
 }
@@ -20,7 +20,7 @@ function stopCard(story: Story, step: string, result: Json): HTMLElement {
   const differs = new Set(fieldsOf(result).filter(([key, value]) => right.get(key) !== value).map(([key]) => key));
   return el('article', { class: 'card' },
     el('h2', {}, 'The new check stopped it'),
-    el('div', { class: 'row wrong' }, el('b', {}, `The ${story.entry(step).agent} wrote ${canonical(result) === canonical(story.previous(step)) ? 'the same again' : 'this'}`), el('span', { class: 'state' }, 'nobody read it'), fields(result, differs)),
+    el('div', { class: 'row wrong' }, el('b', {}, `The ${story.entry(step).agent} wrote ${canonical(result) === canonical(story.previous(step)) ? 'the same again' : 'this'}`), el('span', { class: 'state' }, 'stopped in time'), fields(result, differs)),
     ...(second === undefined ? [] : [el('div', { class: 'row next' }, el('b', {}, story.spare.includes(step) ? 'The fixed rule wrote' : 'Second try'), fields(second, differs))]));
 }
 
@@ -30,7 +30,7 @@ function haltCard(story: Story): HTMLElement {
   const tries = why ? [] : story.stops.filter(stop => stop.step === step).slice(-2);
   return el('article', { class: 'card ask' },
     el('h2', {}, why ? `The ${agent} did not finish` : `The check stopped the ${agent} twice`),
-    ...tries.map(({ result }, i) => el('div', { class: 'row wrong' }, el('b', {}, i ? 'Second try' : 'First try'), el('span', { class: 'state' }, 'nobody read it'), fields(result))),
+    ...tries.map(({ result }, i) => el('div', { class: 'row wrong' }, el('b', {}, i ? 'Second try' : 'First try'), el('span', { class: 'state' }, 'stopped in time'), fields(result))),
     el('div', { class: 'row' }, el('p', {}, `${why ? `${why} ` : ''}Everything before the ${step} is done and stays. The rest waits.`)),
     button('Try again', () => story.goOn()),
     ...(final && story.hasSpare(step) ? [button('Use fixed rules for the rest', () => story.goOn('rules'), 'quiet')] : story.hasSpare(step) ? [button('Use the fixed rule for this step', () => story.goOn('rule'), 'quiet')] : []));
@@ -74,6 +74,9 @@ export const againPanel: DrawPanel = story => {
   const waiting = held.filter(step => story.drafts.has(step)), blocked = held.filter(step => !story.drafts.has(step));
   const stops = story.stopped.filter(({ step }) => step !== halt?.step).map(({ step, result }) => stopCard(story, step, result));
   const asks = done && waiting.length > 0;
+  // Whatever went out in any run so far and differs from what counts now.
+  const sent = [...new Set(story.flight!.log.flatMap(entry => (entry.type === 'step' && entry.external
+    && canonical(story.flight!.blobs.get(entry.out)) !== canonical(story.output(entry.step)) ? [entry.step] : [])))];
   const results = story.plan!.affected.filter(step => ran.includes(step) || reused.includes(step));
   return {
     body: [
@@ -90,8 +93,10 @@ export const againPanel: DrawPanel = story => {
       ] : []),
       ...(blocked.length && done ? [el('p', { class: 'hint' }, `${blocked.map(stepName).join(', ')} will run after that.`)] : []),
       ...(story.spare.length ? [el('p', { class: 'hint' }, `The fixed rule did the work for ${listed(story.spare)}.`)] : []),
-      ...(done && !halt ? [el('p', { class: 'hint' }, `${count(ran.length, 'step')} ran again, ${reused.length} reused, ${held.length} waiting. `
-        + `${count(story.plan!.untouched.length, 'step')} never touched.`)] : []),
+      ...(done && !halt ? [el('p', { class: 'hint' }, [`${count(ran.length, 'step')} ran again.`,
+        ...(reused.length ? [`${reused.length} did not have to, because nothing ${reused.length === 1 ? 'it' : 'they'} read had changed.`] : []),
+        `${story.plan!.untouched.length} stayed as ${story.plan!.untouched.length === 1 ? 'it was' : 'they were'}.`].join(' '))] : []),
+      ...(sent.length && story.allRight ? [el('p', { class: 'hint' }, `The old ${listed(sent)} had already gone out. Postflight cannot take that back.`)] : []),
       ...(results.length ? [el('div', { class: 'heads', 'aria-hidden': 'true' }, el('span', {}, 'Before'), el('span', {}, 'After'))] : []),
       el('ol', { class: 'changes', 'aria-label': 'Before and after' }, ...results.map(step => {
         const name = el('button', { type: 'button', 'aria-disabled': !done && 'true' }, stepName(step));
@@ -99,5 +104,7 @@ export const againPanel: DrawPanel = story => {
         return el('li', {}, name, change(story, step, story.output(step)));
       })),
     ],
+    // Whoever has seen the example can now try it with a mistake of their own.
+    ...(story.allRight && !story.own ? { actions: [el('a', { class: 'btn', href: location.hash.replace('#/run', '#/break') }, 'Now break a step yourself')] } : {}),
   };
 };

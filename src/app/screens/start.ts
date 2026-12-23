@@ -21,8 +21,8 @@ export const startScreen: Screen = (root, signal) => {
     el('div', { class: 'wrap' },
       el('div', { class: 'words' },
         el('h1', {}, 'Rewind', el('br'), 'your agent.'),
-        el('p', { class: 'lead' }, 'One agent makes a small mistake. The next one builds on it. '
-          + 'Break any step yourself, and Postflight finds it.'),
+        el('p', { class: 'lead' }, 'One AI agent makes a small mistake. The next ones build on it. '
+          + 'Postflight finds the step where it began. Break one yourself and see.'),
         el('div', { class: 'ways' },
           el('a', { class: 'btn', href: '#/break' }, account?.user ? 'Go to your company' : 'Try it without an account'),
           ...(offered ? [el('a', { class: 'btn quiet', href: '#/sign-up' }, 'Create account'), el('a', { class: 'btn quiet', href: '#/sign-in' }, 'Sign in')] : []),
