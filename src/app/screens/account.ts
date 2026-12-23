@@ -24,6 +24,9 @@ const NEW: Field = { name: 'password', label: 'Password', autocomplete: 'new-pas
 /** What was typed last, so that nobody types an address twice on the way from one form to the next. Never the password. */
 let typed = '';
 
+/** A form is on its way, and goes on by itself. */
+let sending = false;
+
 const link = (href: string, text: string) => el('a', { href }, text);
 
 const page = (title: [string, string], lead: string, ...box: Node[]) => el('section', { class: 'load entry wrap' },
@@ -55,7 +58,7 @@ const form = (root: HTMLElement, { title, lead, submit, fields, more, send }: Fo
     }
     const values = Object.fromEntries(inputs.map(({ name, input }) => [name, input.value])) as Record<Field['name'], string>;
     if (values.email) typed = values.email;
-    busy = true;
+    busy = sending = true;
     problem.hidden = true;
     go.setAttribute('aria-disabled', 'true');
     go.textContent = 'One moment';
@@ -65,7 +68,7 @@ const form = (root: HTMLElement, { title, lead, submit, fields, more, send }: Fo
       if (!(error instanceof AccountError)) console.error(error);
       if (box.isConnected) fail(error instanceof AccountError ? error.message : new AccountError('').message);
     } finally {
-      busy = false;
+      busy = sending = false;
       go.removeAttribute('aria-disabled');
       go.textContent = submit;
     }
@@ -94,6 +97,8 @@ const confirmFirst = (root: HTMLElement) =>
 const out = (draw: (root: HTMLElement, signal: AbortSignal) => void): Screen => (root, signal) => {
   if (account?.user) return location.replace(goal);
   draw(root, signal);
+  // On a slow network it turns out later that somebody is signed in.
+  account?.watch(() => { if (account?.user && !sending) location.replace(goal); }, signal);
 };
 
 export const signInScreen = out((root, signal) => form(root, {

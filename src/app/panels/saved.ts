@@ -49,6 +49,7 @@ export function savedRuns(current: string, reopen: () => void, signal: AbortSign
         asking = { id, what: 'open' };
         return;
       }
+      if (signal.aborted) return; // left meanwhile, perhaps to sign out
       asking = undefined;
       await store.put(screen, text);
       if (signal.aborted) return;

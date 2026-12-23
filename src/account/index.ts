@@ -24,12 +24,16 @@ async function clearVisits(): Promise<void> {
   for (const { id } of await store.list()) if (!id.startsWith(RUNS)) await store.remove(id);
 }
 
+/** Whose run this tab may show. It stays true after their session has ended by itself. Nothing for a visitor without an account. */
+let holder: string | undefined;
+
 /** Call it after somebody signed in. What was open before signing in stays, unless it belongs to somebody else. */
 async function takeOver(): Promise<void> {
   const id = account?.user?.id;
-  if (!id) return;
   try {
     const owner = await store.get(OWNER);
+    holder = id ?? owner;
+    if (!id) return;
     if (owner === id) return;
     if (owner) await clearVisits();
     await store.put(OWNER, id);
@@ -48,12 +52,13 @@ export async function connect(home: string): Promise<Arrived | undefined> {
   const { supabaseAccount } = await import('./supabase.ts');
   const { account: found, failed } = await supabaseAccount(url, key, home, arrival);
   account = found;
-  let person = account.user?.id;
+  let before = account.user?.id;
   account.watch(() => {
-    const before = person;
-    person = account!.user?.id;
-    if (!before) void takeOver();
-    else if (before !== person && !leaving) void startAgain(before);
+    const now = account!.user?.id, gone = holder ?? before, left = !!before && !now;
+    before = now;
+    if (here) return; // whoever clicked sees no run right now
+    if (gone && (left || now && now !== gone)) void startAgain(gone);
+    else if (now) void takeOver();
   });
   await Promise.race([takeOver(), new Promise(done => setTimeout(done, PATIENCE))]);
   if (failed) return { to: 'failed', error: new AccountError(failed === 'access_denied' ? 'otp_expired' : failed).message };
@@ -61,12 +66,12 @@ export async function connect(home: string): Promise<Arrived | undefined> {
 }
 
 export async function signIn(email: string, password: string): Promise<void> {
-  await account!.signIn(email, password);
+  await inThisTab(() => account!.signIn(email, password));
   await takeOver();
 }
 
 export async function signUp(email: string, password: string): Promise<'in' | 'mail'> {
-  const how = await account!.signUp(email, password);
+  const how = await inThisTab(() => account!.signUp(email, password));
   await takeOver();
   return how;
 }
@@ -79,14 +84,16 @@ async function startAgain(gone: string): Promise<void> {
   location.reload();
 }
 
-/** The visitor signs out here. This tab shows no run then, so it can simply go on. */
-let leaving = false;
+/** Somebody signs in or out in this tab. It shows a form then and no run, so it can simply go on. */
+let here = false;
+const inThisTab = async <T>(work: () => Promise<T>): Promise<T> => {
+  here = true;
+  try { return await work(); } finally { here = false; }
+};
 
 /** Signs out and removes the open visits from this browser. Runs that were saved in this browser stay. */
 export async function signOut(): Promise<void> {
-  leaving = true;
-  try {
-    await account!.signOut();
-    await clearVisits().catch(() => {});
-  } finally { leaving = false; }
+  await inThisTab(() => account!.signOut());
+  holder = undefined;
+  await clearVisits().catch(() => {});
 }

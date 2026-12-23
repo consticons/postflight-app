@@ -274,6 +274,54 @@ test('signing out in one tab closes the run in the other one', async ({ page, co
   expect(fake.rows.map(row => row.user_id), 'only what Anna saved herself').toEqual([fake.people[0]!.id]);
 });
 
+test('nothing of the last person comes back late', async ({ page, context }) => {
+  fakeOnly();
+  const { fake, press, fill, follow, title } = await begin(page, true, name => name, [/status of 400/]);
+  for (const name of ['anna', 'ben']) fake.people.push({ id: crypto.randomUUID(), email: `${name}@example.com`, password: 'long enough 1', confirmed: true });
+  await page.goto(`${CONNECTED}#/sign-in`);
+  await fill('anna@example.com', 'long enough 1');
+  await press('Sign in');
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+  await press('Save');
+  await expect(page.getByText('Saved in your account.')).toBeVisible();
+  await press('Start over');
+
+  // She opens a saved run on a slow network and signs out before it is there.
+  await page.route(/saved_runs\?select=body/, async route => {
+    await new Promise(done => setTimeout(done, 2000));
+    await route.fallback();
+  });
+  const answer = page.waitForResponse(/saved_runs\?select=body/);
+  await saved(page).getByRole('button', { name: /^Orders, no mistake/ }).click();
+  await follow('anna@example.com');
+  await press('Sign out');
+  await expect(page.getByRole('link', { name: 'Create account' })).toBeVisible();
+  await answer;
+  await page.waitForTimeout(500);
+  await follow('Try it without an account');
+  await expect(page.getByText('Nothing has run yet.')).toBeVisible();
+
+  // Her session ends by itself while a run is open. Then somebody else signs in, in another tab.
+  await page.goto(`${CONNECTED}#/sign-in`);
+  await fill('anna@example.com', 'long enough 1');
+  await press('Sign in');
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(title).toHaveText('Break any step.');
+  const other = await context.newPage();
+  await fake.serve(other);
+  await other.goto(`${CONNECTED}#/sign-in`);
+  await other.getByLabel('Email').fill('ben@example.com');
+  await other.getByLabel('Password').fill('long enough 1');
+  await other.getByRole('button', { name: 'Sign in' }).click();
+  await expect(other.getByText('Nothing has run yet.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'ben@example.com' })).toBeVisible();
+  await expect(page.getByText('Nothing has run yet.')).toBeVisible();
+});
+
 test('without a network the run goes on, and the app says what was not saved', async ({ page }, info) => {
   fakeOnly();
   const { fake, press, fill, title, shot } = await begin(page, info.project.name === 'desktop', name => info.outputPath(name));
