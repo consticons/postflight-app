@@ -97,3 +97,14 @@ test('hardly any line runs through the name of a file', async () => {
   }
   assert.ok(hits < lines * .03, `${hits} of ${lines} lines`);
 });
+
+test('own logs of up to 40 steps are not cut off on a phone', () => {
+  let seed = 11;
+  const dice = (below: number) => (seed = (seed * 16807) % 2147483647) % below;
+  for (const [steps, most] of [[20, 3], [28, 3], [36, 2], [36, 2], [36, 3], [40, 1]] as const) {
+    const items = Array.from({ length: steps }, (_, i) => ({ step: `step${i}`, agent: i % 5 ? `Agent ${i}` : 'Research agent',
+      reads: i < 3 ? [] : [...new Set(Array.from({ length: 1 + dice(most) }, () => dice(i)))].map(at => ({ step: `step${at}` })) }));
+    const { cut, clear } = planMap({ items, width: 390, height: 660, departments: {} });
+    if (clear) assert.ok(!cut, `${steps} steps`);
+  }
+});

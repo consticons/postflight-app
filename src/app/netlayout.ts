@@ -337,7 +337,8 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
   };
   /** At the end every line that runs through letters looks for a way past them, and steps turn round if that helps. */
   const spell = () => {
-    const cost = (link: Line) => around(nothing, new Set([link])) + crossed(link) * 400 + (all.some(spot => link.from !== spot && link.to !== spot && covers(link, spot)) ? 1e5 : 0);
+    const outside = ({ box }: Line) => box.left < 0 || box.top < 0 || box.right > width || box.bottom > height;
+    const cost = (link: Line) => around(nothing, new Set([link])) + crossed(link) * 400 + (outside(link) || all.some(spot => link.from !== spot && link.to !== spot && covers(link, spot)) ? 1e5 : 0);
     const settle = (some: readonly Line[]) => straighten(some.filter(crossed), cost);
     settle(links);
     for (let round = 0; round < 2; round++) {
@@ -424,7 +425,12 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
     judge();
   }
   keep();
+  const whole = !cut(), before = all.map(spot => spot.flip);
   spell();
+  if (whole && cut()) { // better a line through a word than a step at the edge
+    all.forEach((spot, i) => { if (spot.flip !== before[i]) flip(spot); });
+    keep();
+  }
 
   // The finished map goes into the middle.
   borders();

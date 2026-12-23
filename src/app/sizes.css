@@ -26,9 +26,12 @@
 }
 
 /* Where the window is low, what somebody decides about comes before the map, and the button of a fix stays in sight below its text. */
-@media(max-width:1100px) and (max-height:640px){
+@media(max-width:1100px) and (max-height:640px),(max-width:480px) and (max-height:700px){
   .company:has(.card.ask) .map.near{display:none}
   .company:has(.card.ask):not(.reading) .hint:first-child{padding-block:12px 0}
+}
+@media(max-width:480px) and (min-height:641px) and (max-height:700px){.map.near{height:140px}}
+@media(max-width:480px) and (max-height:700px){
   .company[data-phase=fix] .card.ask .btn{position:sticky;bottom:8px;box-shadow:0 0 0 8px #fff}
 }
 @media(max-width:480px) and (max-height:640px){
@@ -39,7 +42,7 @@
 @media(min-width:481px) and (max-width:1100px) and (max-height:480px){
   header{height:52px}.company{gap:10px}
   .bar{gap:8px 12px}.bar h1{flex:1 0 auto;font-size:34px}.bar .count b{font-size:30px}
-  .map.near{height:92px}
-  .complaint{margin-top:12px;padding:12px 18px}.complaint .quote{margin-bottom:10px}
+  .map.near{height:80px}
+  .complaint{margin-top:10px;padding:10px 18px}.complaint .quote{margin-bottom:8px;font-size:22px}
   .start h1{font-size:52px}.start .lead{margin-block:14px;max-width:none}.start .honest{margin-top:8px}.start{padding-bottom:16px}
 }
