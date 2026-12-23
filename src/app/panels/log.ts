@@ -16,15 +16,15 @@ function entryRow({ flight }: Story, entry: LogEntry, i: number): HTMLElement {
   const result = (out: string) => flight!.blobs.get(out);
   const line = (name: string, side: string, text: string) => el('summary', {},
     el('span', { class: 'nr' }, String(i + 1)), el('b', {}, name), el('span', { class: 'agent' }, side), el('span', { class: 'result' }, text));
-  const more = entry.type === 'rewind' ? [row('Went back', '', el('p', {}, listed(entry.affected.map(stepName))))] : [
+  const more = entry.type === 'rewind' ? [row('Undone', '', el('p', {}, listed(entry.affected.map(stepName))))] : [
     ...entry.reads.map(read => row(`Read the ${read.step}`, `entry ${read.seq + 1}`, fields(result(read.out)))),
-    row(entry.reads.length ? `Wrote the ${entry.step}` : 'What it says', entry.type === 'stop' ? 'nobody read it' : entry.external ? 'left the company' : '',
+    row(entry.reads.length ? `Wrote the ${entry.step}` : 'What it says', entry.type === 'stop' ? 'stopped in time' : entry.external ? 'left the company' : '',
       fields(result(entry.out))),
     ...(entry.type === 'step' && entry.note ? [row('Why it ran', '', el('p', {}, stepName(entry.note)))] : []),
     ...(entry.type === 'stop' && entry.why ? [row('Why it was stopped', '', el('p', {}, entry.why))] : []),
   ];
   return el('li', {}, el('details', { class: entry.type },
-    entry.type === 'rewind' ? line(`Rewind to the ${entry.step}`, '', `${count(entry.affected.length, 'step')} went back. Nothing was deleted.`)
+    entry.type === 'rewind' ? line(`Rewind to the ${entry.step}`, '', `${count(entry.affected.length, 'step')} undone. Nothing was deleted from the log.`)
       : line(entry.type === 'stop' ? `${stepName(entry.step)}, stopped` : stepName(entry.step), entry.agent, resultText(result(entry.out))),
     el('div', { class: 'card' }, ...more, hash('Hash of the entry before', entry.prev), hash('Hash of this entry', entry.hash))));
 }

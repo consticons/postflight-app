@@ -9,7 +9,7 @@ Stand: 23. Dezember 2026, 12:35 Uhr, Branch `claude/night`. Alle 12 Aufgaben sin
 `npm ci`, dann `npm run dev`, dann die angezeigte Adresse öffnen.
 
 1. **Eigener Fehler (der wichtigste Weg):** „Try it without an account“, „Run the company“, einen Schritt öffnen, einen Wert ändern, „Run with this mistake“. Dann „Open …“ und „This looks wrong“. Postflight findet deinen Schritt, ohne dass die Suche deine Änderung kennt.
-2. Danach „See what goes back“, „Rewind …“, einen der zwei Wege zum Beheben wählen und den Versand freigeben. Am Ende steht „Everything is right again“.
+2. Danach „See what gets undone“, „Rewind …“, einen der zwei Wege zum Beheben wählen und den Versand freigeben. Am Ende steht „Everything is right again“.
 3. **Geführtes Beispiel:** auf der Startseite „See an example first“.
 
 ## Was geht
@@ -24,6 +24,7 @@ Stand: 23. Dezember 2026, 12:35 Uhr, Branch `claude/night`. Alle 12 Aufgaben sin
 - **Eigenes Log laden.** Bei großen Logs (über 60 Schritte) zeigt die Karte den geöffneten Schritt und das, worauf er aufbaut. Ohne Regeln steht überall „not sure“, und neu ausführen geht damit nicht. Beides sagt die App.
 - **Läufe speichern** und umbenennen, ohne Konto in deinem Browser.
 - **Große Bildschirme:** Ab 1800 Pixel Breite wachsen Text, Knöpfe und das Feld neben der Karte mit, wie auf deiner Website.
+- **Erster Besuch:** Zwei Durchläufe wie von Erstnutzern haben unklare Stellen gezeigt. Die App sagt jetzt deutlicher, was als Nächstes zu tun ist, und nach deinem Fehler stehen die geänderten Ergebnisse ganz oben. Getestet haben das Claude-Agenten, keine Menschen.
 - **Handy:** Nach einem Lauf ist der nächste Knopf ohne Scrollen zu sehen. Die Namen auf der Karte sind jetzt etwa 13 statt 10 bis 11 Pixel groß.
 
 ## Gebaut, aber noch nicht eingeschaltet

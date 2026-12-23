@@ -43,7 +43,7 @@ test('load a log, open a step, see what a result builds on', async ({ page }, in
   await page.getByRole('button', { name: 'This looks wrong' }).click();
   await expect(title).toHaveText('Not sure which one.');
   await expect(status).toHaveText('10 possible causes');
-  await expect(page.getByText('9 other steps ruled out at once.')).toBeVisible();
+  await expect(page.getByText('9 other steps cannot be the cause.')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Possible causes' }).getByText('not sure')).toHaveCount(10);
   await expect(page.locator('.map [data-mark=unsure]')).toHaveCount(10);
   await shot('4-causes');
