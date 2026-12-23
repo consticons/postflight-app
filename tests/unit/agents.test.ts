@@ -525,24 +525,31 @@ test('a call that stops because the page is left is no failure, and is made agai
     return new Response(JSON.stringify({ answer: { text: 'Hello.' } }));
   }) as typeof fetch;
   const place = { url: 'http://x.test', key: 'k', fetch: go }, call: AgentCall = { company: 'Orders', step: 'confirmation', task: 'run', inputs: {} };
-  const { leave, stillHere } = departure(80);
+  const { leave, pause } = departure(80, 60);
+  assert.equal(pause(), undefined, 'nobody has asked to leave');
   leave();
   let settled = false;
-  const answer = askFunction(place, stillHere)(call).finally(() => { settled = true; });
+  const watched = (answer: Promise<unknown>) => { settled = false; return answer.finally(() => { settled = true; }); };
+  const answer = watched(askFunction(place, pause)(call));
   await new Promise(done => setTimeout(done, 30));
   assert.ok(!settled, 'nobody hears of it while the page may still go');
   assert.deepEqual(await answer, { text: 'Hello.' });
   assert.equal(calls, 2);
 
   calls = 0;
-  assert.equal(stillHere(), undefined, 'that is over');
-  await assert.rejects(askFunction(place, stillHere)(call), new AgentError('failed'));
-  assert.equal(calls, 1, 'without a departure a failure is told at once');
+  const late = assert.rejects(watched(askFunction(place, pause)(call)), new AgentError('failed'));
+  await new Promise(done => setTimeout(done, 30));
+  assert.ok(!settled, 'a reload may take longer, so there is a moment left for the new page');
+  await late;
+  assert.equal(calls, 1, 'but nobody is asked for ever');
+
+  calls = 0;
+  await assert.rejects(askFunction(place)(call), new AgentError('failed'));
 
   let clock = 0;
-  const page = departure(60_000, () => clock);
+  const page = departure(60_000, 0, () => clock);
   page.leave();
-  assert.ok(page.stillHere());
+  assert.equal(page.pause()?.again, true);
   page.back(0);
-  assert.equal(page.stillHere(), undefined, 'the page came back');
+  assert.equal(page.pause()?.again, false, 'the page came back');
 });

@@ -37,8 +37,8 @@ Solange die Zugangsdaten fehlen, siehst du von beidem nichts.
 
 - Ein Konto in der App selbst löschen, gespeicherte Läufe umbenennen, eigene Logs im Konto speichern.
 - Eine aufgezeichnete Vorführung mit echter KI gibt es nicht.
-- Auf sehr kleinen Handys (320 Pixel breit) und teils bei quer gehaltenem Handy muss man zu „Change it and run again“ und „Approve“ noch scrollen.
-- Manche Linie auf der Karte kreuzt noch ein kleines Wort. Sie ist dort unterbrochen, damit man es lesen kann.
+- Bei quer gehaltenem Handy muss man zu „Change it and run again“ und „Approve“ scrollen. Das ist Absicht, damit man vorher liest, was passiert.
+- Einzelne Linien auf der Karte kreuzen noch ein Wort, meist den Namen einer Abteilung. Sie sind dort unterbrochen, damit man es lesen kann.
 - Lädst du mitten in einer Suche oder einem Lauf neu, bist du wieder davor.
 - Bei zwei offenen Tabs auf derselben Firma gilt, was zuletzt gemacht wurde.
 - Alles Weitere steht in `docs/STATUS.md` unter „Open“.
@@ -50,7 +50,7 @@ Solange die Zugangsdaten fehlen, siehst du von beidem nichts.
 - echte KI: ob sie die Anweisungen befolgt, wie oft sie sich irrt, wie lange ein Lauf dauert, was er kostet
 - ein Log aus einem echten fremden System
 
-Automatisch bestehen 241 Tests ohne Browser und 101 im Browser, vor allem in den Größen 1440 × 900 und 390 × 844, dazu einige auf sehr kleinen und sehr großen Bildschirmen. Jede Aufgabe hat zusätzlich jemand geprüft, der sie nicht gebaut hat. Das waren andere Claude-Threads, kein Mensch. Einzelne letzte Korrekturen hat nur der Autor geprüft, sie stehen in `docs/STATUS.md`.
+Automatisch bestehen 243 Tests ohne Browser und 102 im Browser, vor allem in den Größen 1440 × 900 und 390 × 844, dazu einige auf sehr kleinen und sehr großen Bildschirmen. Jede Aufgabe hat zusätzlich jemand geprüft, der sie nicht gebaut hat. Das waren andere Claude-Threads, kein Mensch. Einzelne letzte Korrekturen hat nur der Autor geprüft, sie stehen in `docs/STATUS.md`.
 
 ## Annahmen
 

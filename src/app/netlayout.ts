@@ -7,9 +7,14 @@ export interface Room {
   fileX: number; fileY: number;
   /** How far from the middle a line may end. Nothing for a dot. */
   reach: number;
+  /** How wide the name of the file is, and the words about the state below it, if there is room for them. */
+  name: number; state: number;
 }
 /** Where the middle of a step stands. */
-export interface Spot extends Room { step: string; x: number; y: number; land: string }
+export interface Spot extends Room { step: string; x: number; y: number; land: string;
+  /** Are the dot and its words the other way round, so that the lines pass them? */
+  flip: boolean;
+}
 /** A line from the file one step wrote to the step that read it, bent a little like on the map of the website. */
 export interface Link {
   from: Spot; to: Spot; bend: number;
@@ -45,6 +50,8 @@ export interface Plan {
 const TITLE = 34, PAD = 14;
 /** Half the height of a pill. */
 const PILL_HALF = 18;
+/** From the middle of the dot of a source to the letters above or below it. */
+const DOT_GAP = 15;
 /** How finely a line is followed. */
 const SAMPLES = 16;
 /** How often the map starts anew, and the moves it tries each time for a company of about twenty steps. */
@@ -78,6 +85,21 @@ const boxOf = (spots: Spot[], title: number): Box => ({
 
 export const titleWidth = (name: string) => name.length * 11.5;
 
+/** Where the letters stand: the name of the file, and the words about the state. */
+export function letterBoxes(spot: Spot): Box[] {
+  const { x, y, height, fileX, fileY, head, flip, name, state } = spot, source = fileY === head;
+  const top = y + fileY + (!source ? -6 : flip ? -DOT_GAP - 11 : DOT_GAP), left = source ? x - name / 2 : flip ? x + fileX - 10 - name : x + fileX + 10;
+  const low = source && flip ? y - height / 2 + 1 : y + height / 2 - 14;
+  return [{ left, right: left + name, top, bottom: top + 11 }, ...(state ? [{ left: x - state / 2, right: x + state / 2, top: low, bottom: low + 11 }] : [])];
+}
+
+/** Turns a step round. It takes the same room as before. */
+const flip = (spot: Spot) => {
+  spot.flip = !spot.flip;
+  if (spot.fileY === spot.head) spot.fileY = spot.head = -spot.head;
+  else spot.fileX = -spot.fileX;
+};
+
 /** How deep two ranges reach into each other. */
 const shared = (a1: number, a2: number, b1: number, b2: number) => Math.max(0, Math.min(a2, b2) - Math.max(a1, b1));
 
@@ -92,7 +114,7 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
     if (spots.has(entry.step)) continue;
     const reads = [...new Set(entry.reads.map(read => read.step))].filter(step => spots.has(step));
     depth.set(entry.step, Math.max(-1, ...reads.map(step => depth.get(step)!)) + 1);
-    const spot = { step: entry.step, x: 0, y: 0, ...room(entry), land: land(entry) ?? '' };
+    const spot = { step: entry.step, x: 0, y: 0, ...room(entry), land: land(entry) ?? '', flip: false };
     spots.set(entry.step, spot);
     for (const step of reads) links.push({ from: spots.get(step)!, to: spot, bend: 0, lean: .5, aim: 0, rank: links.length, dots: [], box: { left: 0, top: 0, right: 0, bottom: 0 } });
   }
@@ -164,9 +186,10 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
   /** How much of a line runs behind a step it has nothing to do with, or through the words under its own two. */
   const behind = (link: Line, spot: Spot) => {
     if (link.from === spot || link.to === spot) {
-      const left = link.from === spot ? spot.x + spot.fileX + 12 : spot.x - spot.width / 2;
-      const top = spot.y + spot.fileY + (spot.fileY === spot.head ? 14 : -8);
-      return inside(link, left, spot.x + spot.width / 2, top, spot.y + spot.height / 2) * 90;
+      let left = spot.x - spot.width / 2, right = spot.x + spot.width / 2, top = spot.y + spot.fileY - 8, bottom = spot.y + spot.height / 2;
+      if (spot.fileY === spot.head) [top, bottom] = spot.flip ? [spot.y - spot.height / 2, spot.y + spot.fileY - 14] : [spot.y + spot.fileY + 14, bottom];
+      if (link.from === spot) [left, right] = spot.flip ? [left, spot.x + spot.fileX - 12] : [spot.x + spot.fileX + 12, right];
+      return inside(link, left, right, top, bottom) * 90;
     }
     const w = spot.width / 2 + 4, h = spot.height / 2 + 2;
     const hits = inside(link, spot.x - w, spot.x + w, spot.y - h, spot.y + h);
@@ -297,17 +320,52 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
       edge = borders();
     };
   };
+  /** How many letters a line runs through, looked at closely. */
+  const crossed = (link: Link) => {
+    const [x1, y1, cx, cy, x2, y2] = curve(link), left = Math.min(x1, cx, x2), right = Math.max(x1, cx, x2), top = Math.min(y1, cy, y2), bottom = Math.max(y1, cy, y2);
+    let sum = 0;
+    for (const spot of all) {
+      letterBoxes(spot).forEach((box, i) => {
+        if (box.right < left || box.left > right || box.bottom < top || box.top > bottom) return;
+        for (let u = 0; u <= 1; u += .0125) {
+          const v = 1 - u, x = v * v * x1 + 2 * v * u * cx + u * u * x2, y = v * v * y1 + 2 * v * u * cy + u * u * y2;
+          if (x > box.left - 2 && x < box.right + 2 && y > box.top - 1 && y < box.bottom + 1) { sum += i ? .4 : 1; return; }
+        }
+      });
+    }
+    return sum;
+  };
+  /** At the end every line that runs through letters looks for a way past them, and steps turn round if that helps. */
+  const spell = () => {
+    const outside = ({ box }: Line) => box.left < 0 || box.top < 0 || box.right > width || box.bottom > height;
+    const cost = (link: Line) => around(nothing, new Set([link])) + crossed(link) * 400 + (outside(link) || all.some(spot => link.from !== spot && link.to !== spot && covers(link, spot)) ? 1e5 : 0);
+    const settle = (some: readonly Line[]) => straighten(some.filter(crossed), cost);
+    settle(links);
+    for (let round = 0; round < 2; round++) {
+      for (const spot of all) {
+        const mine = touching.get(spot)!, sum = () => links.reduce((all, link) => all + cost(link), 0);
+        if (!mine.some(crossed)) continue;
+        const before = sum(), back = remember();
+        flip(spot);
+        mine.forEach(trace);
+        settle(mine);
+        if (sum() < before - 50) continue;
+        flip(spot);
+        back();
+      }
+      settle(links);
+    }
+  };
   /** These lines take the bend that passes the fewest steps and names. */
-  const straighten = (some: readonly Line[]) => {
+  const straighten = (some: readonly Line[], price = (link: Line) => around(nothing, new Set([link]))) => {
     for (const link of some) {
-      const alone = new Set([link]);
-      let least = around(nothing, alone), best = { bend: link.bend, lean: link.lean, aim: link.aim };
+      let least = price(link), best = { bend: link.bend, lean: link.lean, aim: link.aim };
       for (const aim of [0, -1, 1]) {
         for (const lean of [.1, .3, .5, .7, .9]) {
           for (let bend = -1; bend <= 1; bend += .1) {
             Object.assign(link, { bend, lean, aim });
             trace(link);
-            const cost = around(nothing, alone);
+            const cost = price(link);
             if (cost < least) { least = cost; best = { bend, lean, aim }; }
           }
         }
@@ -367,6 +425,12 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
     judge();
   }
   keep();
+  const whole = !cut(), before = all.map(spot => spot.flip);
+  spell();
+  if (whole && cut()) { // better a line through a word than a step at the edge
+    all.forEach((spot, i) => { if (spot.flip !== before[i]) flip(spot); });
+    keep();
+  }
 
   // The finished map goes into the middle.
   borders();

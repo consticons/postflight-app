@@ -56,7 +56,7 @@ export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step:
       paths.push({ from: link.from.step, to: step, path });
       line.append(path);
     }
-    const label = svg('text', { class: 'label', x: spot.x, y: spot.y + spot.height / 2 - 3 });
+    const label = svg('text', { class: 'label', x: spot.x, y: spot.flip && !reads.length ? spot.y - spot.height / 2 + 12 : spot.y + spot.height / 2 - 3 });
     const pill = svg('g', { 'data-step': step, class: !spot.land && 'alone' }, svg('rect', {
       class: 'hit', x: spot.x - spot.width / 2, y: spot.y - spot.height / 2, width: spot.width, height: spot.height,
     }));
@@ -69,11 +69,11 @@ export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step:
         ...(compact ? [] : [svg('path', { class: 'glyph', d: `M${left + 13.5} ${top + .5}a5.8 5.8 0 1 1 9 0l-4.500 7.500z` })]),
         svg('text', { class: 'name', x: left + beside, y: top + 5.5 }, short(agent)),
         svg('circle', { class: 'dot', cx: spot.x + spot.fileX, cy: dot, r: 4.5 }),
-        svg('text', { class: 'file', x: spot.x + spot.fileX + 10, y: dot + 5 }, file),
+        svg('text', { class: 'file', x: spot.x + spot.fileX + (spot.flip ? -10 : 10), y: dot + 5, 'text-anchor': spot.flip && 'end' }, file),
         box(3, 'ring')); // last, or the edge around the letters would cut it
     } else {
       pill.append(svg('circle', { class: 'ring', cx: spot.x, cy: top, r: DOT + 4 }), svg('circle', { class: 'dot', cx: spot.x, cy: top, r: DOT }),
-        svg('text', { class: 'file', x: spot.x, y: top + DOT + 16, 'text-anchor': 'middle' }, file));
+        svg('text', { class: 'file', x: spot.x, y: spot.flip ? top - DOT - 7 : top + DOT + 16, 'text-anchor': 'middle' }, file));
     }
     if (words) pill.append(label);
     if (onPick) pill.addEventListener('click', () => onPick(step));

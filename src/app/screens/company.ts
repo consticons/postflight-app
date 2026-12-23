@@ -149,6 +149,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     log.toggleAttribute('aria-disabled', !story.canRead);
     log.setAttribute('aria-pressed', String(story.reading));
     screen.classList.toggle('reading', story.reading);
+    screen.dataset.phase = story.phase;
     const text = story.save();
     if (text !== tried) note = [];
     save.hidden = log.hidden;
