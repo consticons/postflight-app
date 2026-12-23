@@ -2,6 +2,7 @@ import { canonical, type Json } from '../../core/index.ts';
 import { el } from '../dom.ts';
 import type { Story } from '../story.ts';
 import { count, fieldName, listed, fieldsOf, plain, stepName } from '../text.ts';
+import { shouldBe } from './card.ts';
 import { button, type DrawPanel, fields, working } from './panel.ts';
 
 /** Before and after, side by side. Fields that stayed the same are left out. */
@@ -38,11 +39,11 @@ function haltCard(story: Story): HTMLElement {
 /** What would go out, what its check says, and the ways on. */
 function draftRows(story: Story, step: string): HTMLElement[] {
   const check = story.draftChecks.get(step), doubt = !!story.company.rules && check !== undefined && check.result !== 'cleared';
-  const wrong = check?.result === 'wrong';
+  const wrong = check?.result === 'wrong', also = check?.also ?? [];
   return [
     el('div', { class: `row ${wrong ? 'wrong' : 'next'}` }, el('b', {}, 'Would go out now'), ...(doubt ? [el('span', { class: 'state' }, wrong ? 'does not match' : 'not sure')] : []),
-      fields(story.drafts.get(step), new Set(wrong && check.field ? [check.field] : []))),
-    ...(doubt ? [el('div', { class: 'row' }, el('p', {}, check.why)), button('Write it again', () => story.goOn('again', step))] : []),
+      fields(story.drafts.get(step), new Set(wrong && check.field ? [check.field, ...also.map(({ field }) => field)] : []))),
+    ...(doubt ? [el('div', { class: 'row' }, el('p', {}, check.why), ...also.map(other => el('p', {}, shouldBe(other)))), button('Write it again', () => story.goOn('again', step))] : []),
     ...(doubt && story.hasSpare(step) ? [button('Use the fixed rule for this step', () => story.goOn('rule', step), 'quiet')] : []),
     button(doubt ? `Approve ${step} anyway` : `Approve ${step}`, () => story.approve(step), doubt ? 'quiet' : 'main'),
   ];

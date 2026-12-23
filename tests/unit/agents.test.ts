@@ -547,7 +547,7 @@ test('a call that stops because the page is left is no failure, and is made agai
   await assert.rejects(askFunction(place)(call), new AgentError('failed'));
 
   let clock = 0;
-  const page = departure(60_000, 0, () => clock);
+  const page = departure(50, 0, () => clock);
   page.leave();
   assert.equal(page.pause()?.again, true);
   page.back(0);

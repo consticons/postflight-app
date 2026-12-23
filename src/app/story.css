@@ -29,6 +29,7 @@
 
 .card{margin:18px 22px 0;padding:18px 8px 8px;border-radius:12px;background:#fff;color:var(--ink);font-size:16px;line-height:1.4}.card h2{padding:0 12px 10px}
 .card .should{overflow-wrap:anywhere;padding:0 12px 12px;color:#d92f0f;font-weight:600;font-size:18px}
+.card .should.also{margin-top:-8px;font-size:16px;font-weight:500}
 .card .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 12px;border-top:1px solid var(--line)}
 .card .row>:nth-child(n+3),.card .row>p,.card .row>.fields{grid-column:1/-1}.card .row>b{font-weight:600}.card .state{color:var(--soft)}
 .card .wrong{border:0;border-radius:8px;background:var(--red);color:#250500}.card .wrong .state{color:inherit}

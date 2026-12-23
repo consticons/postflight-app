@@ -41,6 +41,14 @@ test('break a step yourself, and it is found', async ({ page }, info) => {
   await expect(page.getByText('Pieces needs a number')).toBeVisible();
   await shot('4-problem');
   await page.getByLabel('Pieces').fill('1200');
+  await press('Back');
+  if (desktop) await page.locator('.map [data-step=quote]').click();
+  else await page.getByRole('button', { name: /^Quote / }).click();
+  await expect(page.getByLabel('Pieces'), 'every step has its own').toHaveValue('120');
+  await press('Back');
+  if (desktop) await page.locator('.map [data-step=order]').click();
+  else await page.getByRole('button', { name: /^Order Order agent/ }).click();
+  await expect(page.getByLabel('Pieces'), 'a look at another step keeps what was typed').toHaveValue('1200');
   await page.getByLabel('Pieces').press('Enter');
 
   await expect(title).toHaveText('Something is wrong now.');
@@ -62,6 +70,23 @@ test('break a step yourself, and it is found', async ({ page }, info) => {
   await press('Start over');
   await press('Run the company');
   await expect(title).toHaveText('Break any step.');
+  expect(problems).toEqual([]);
+});
+
+test('two wrong fields in one step are both named', async ({ page }, info) => {
+  const problems = watch(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./#/break');
+  await page.getByRole('button', { name: 'Run the company' }).click();
+  await page.getByRole('button', { name: /^Quote Quote agent/ }).click();
+  await page.getByLabel('Pieces').fill('7');
+  await page.getByLabel('Total').fill('5');
+  await page.getByRole('button', { name: 'Run with this mistake' }).click();
+  await page.getByRole('button', { name: 'Open Report' }).click();
+  await page.getByRole('button', { name: 'This looks wrong' }).click();
+  await expect(page.getByText('Pieces should be 120, not 7.')).toBeVisible();
+  await expect(page.getByText('Total should be 480, not 5.')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('two-fields.png'), fullPage: true });
   expect(problems).toEqual([]);
 });
 

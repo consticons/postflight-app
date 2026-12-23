@@ -29,7 +29,7 @@ const when = (at: number): string => new Date(at).toLocaleString('en-GB', { day:
  */
 export function savedRuns(current: string, reopen: () => void, signal: AbortSignal): { element: HTMLElement; refresh(): void } {
   const box = el('section', { class: 'saved', 'aria-label': 'Saved runs', hidden: true });
-  let latest = 0, problem = '', asking: { id: string; what: 'open' | 'delete' } | undefined;
+  let latest = 0, problem = '', asking: { id: string; what: 'open' | 'delete' | 'rename' } | undefined;
 
   /** Does something with a list that may be gone by the time it is done. */
   const attempt = async (work: () => Promise<void>, sorry: string) => {
@@ -75,6 +75,36 @@ export function savedRuns(current: string, reopen: () => void, signal: AbortSign
   }, 'Not everything could be moved. Try again.');
 
   const row = ({ id, title, at }: Item): HTMLElement => {
+    if (asking?.id === id && asking.what === 'rename') {
+      const name = el('input', { type: 'text', value: title, maxlength: 80, autocomplete: 'off', 'aria-label': 'Name' });
+      const note = el('p', { class: 'error', role: 'alert' }), yes = el('button', { type: 'submit', class: 'btn' }, 'Rename');
+      let busy = false;
+      const close = () => {
+        asking = undefined;
+        problem = '';
+        void draw();
+      };
+      const form = el('form', { class: 'sure', 'aria-label': `Rename ${title}` }, name, note, button('Cancel', close, 'quiet'), yes);
+      form.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const next = name.value.trim();
+        note.textContent = next ? '' : 'A run needs a name.';
+        if (!next) return name.focus();
+        if (busy) return;
+        busy = true;
+        try { // what was typed stays there if it fails
+          const text = next === title ? undefined : await runs().get(id);
+          if (next !== title && text === undefined) throw new Error('gone');
+          if (text !== undefined) await runs().put(id, text, next);
+          close();
+        } catch {
+          note.textContent = 'This run could not be renamed. Try again.';
+          busy = false;
+        }
+      });
+      return el('li', {}, form);
+    }
     if (asking?.id === id) {
       const { what } = asking, no = button('Cancel', () => { asking = undefined; void draw(); }, 'quiet');
       const yes = what === 'open' ? button('Open it', () => open(id, true)) : button('Delete', () => {
@@ -88,7 +118,9 @@ export function savedRuns(current: string, reopen: () => void, signal: AbortSign
     main.addEventListener('click', () => void open(id));
     const drop = el('button', { type: 'button', class: 'drop-it', 'aria-label': `Delete ${title}` }, 'Delete');
     drop.addEventListener('click', () => { asking = { id, what: 'delete' }; void draw(); });
-    return el('li', {}, main, drop);
+    const rename = el('button', { type: 'button', class: 'drop-it', 'aria-label': `Rename ${title}` }, 'Rename');
+    rename.addEventListener('click', () => { asking = { id, what: 'rename' }; void draw(); });
+    return el('li', {}, main, rename, drop);
   };
 
   const draw = async (): Promise<void> => {
@@ -108,7 +140,7 @@ export function savedRuns(current: string, reopen: () => void, signal: AbortSign
       ...(sorry ? [button('Try again', () => void draw(), 'quiet')] : []),
       ...(all.length ? [el('ul', {}, ...all.map(row))] : []),
       ...(user && here.length && !sorry ? [button(`Move ${count(here.length, 'run')} from this browser to your account`, () => move(here, user.runs), 'quiet')] : []));
-    if (focused) (box.querySelector<HTMLElement>('.sure .btn') ?? box.querySelector<HTMLElement>('button'))?.focus();
+    if (focused) (box.querySelector<HTMLElement>('.sure input') ?? box.querySelector<HTMLElement>('.sure .btn') ?? box.querySelector<HTMLElement>('button'))?.focus();
   };
   const refresh = () => {
     asking = undefined;

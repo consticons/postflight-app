@@ -197,6 +197,23 @@ test('a slow model: the screen says so in sight, and a saved run opens again', a
   expect(problems).toEqual([]);
 });
 
+test('a draft with two wrong fields names both before it goes out', async ({ page }, info) => {
+  const problems = watch(page);
+  let wrong = false;
+  await fakeAgents(page, async call => {
+    const right = await follow(call);
+    return wrong && call.step === 'shipping' ? { body: { answer: { ...(right.body as any).answer, pieces: 7, boxes: 3 } } } : right;
+  });
+  await page.goto(`${CONNECTED}#/run/ai`);
+  for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what goes back', 'Rewind 12 steps']) await press(page, name);
+  wrong = true;
+  await press(page, 'Change it and run again');
+  await expect(page.getByText('expected 120, found 7')).toBeVisible();
+  await expect(page.getByText('Boxes should be 12, not 3.')).toBeVisible();
+  await shot(page, info.project.name === 'desktop', info.outputPath('two-wrong.png'));
+  expect(problems).toEqual([]);
+});
+
 test('a slow reload never blames the agent, whatever somebody presses meanwhile', async ({ page }) => {
   let slow = false, release = () => {};
   await fakeAgents(page, async call => {

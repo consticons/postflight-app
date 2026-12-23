@@ -13,6 +13,8 @@ export interface Verdict {
   /** What this field should be, and what it is. */
   expected?: Json;
   found?: Json;
+  /** Further fields that do not match either, when there are any. */
+  also?: { field: string; expected: Json; found: Json }[];
 }
 
 /** One field in the result of a step. */
@@ -121,6 +123,8 @@ export interface Finding {
   field?: string;
   expected?: Json;
   found?: Json;
+  /** Further fields that do not match either, when there are any. */
+  also?: { field: string; expected: Json; found: Json }[];
 }
 
 /** One step checked against its own inputs. */
