@@ -25,9 +25,9 @@ const when = (at: number): string => new Date(at).toLocaleString('en-GB', { day:
 
 /**
  * The saved runs beside a company that has not run yet. A click opens a copy of the run, on the screen it was saved on.
- * `reopen` draws the current screen again. Stays hidden while there is nothing to say.
+ * `reopen` draws the current screen again. Empty until `refresh` is called, and hidden while there is nothing to say.
  */
-export function savedRuns(current: string, reopen: () => void, signal: AbortSignal): HTMLElement {
+export function savedRuns(current: string, reopen: () => void, signal: AbortSignal): { element: HTMLElement; refresh(): void } {
   const box = el('section', { class: 'saved', 'aria-label': 'Saved runs', hidden: true });
   let latest = 0, problem = '', asking: { id: string; what: 'open' | 'delete' } | undefined;
 
@@ -101,7 +101,11 @@ export function savedRuns(current: string, reopen: () => void, signal: AbortSign
       ...(user && here.length && !sorry ? [button(`Move ${count(here.length, 'run')} from this browser to your account`, () => move(here, user.runs), 'quiet')] : []));
     if (focused) (box.querySelector<HTMLElement>('.sure .btn') ?? box.querySelector<HTMLElement>('button'))?.focus();
   };
-  account?.watch(() => { asking = undefined; void draw(); }, signal);
-  void draw();
-  return box;
+  const refresh = () => {
+    asking = undefined;
+    problem = '';
+    void draw();
+  };
+  account?.watch(refresh, signal);
+  return { element: box, refresh };
 }

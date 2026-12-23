@@ -37,6 +37,8 @@ export type Arrived = { to: 'in' | 'reset' } | { to: 'failed'; error: string };
 export async function connect(home: string): Promise<Arrived | undefined> {
   if (!url || !key) return undefined;
   const arrival = readArrival(location.hash);
+  // Such a link can also be opened in a tab in which the app is already there. Only the start of the app reads it.
+  addEventListener('hashchange', () => { if (readArrival(location.hash)) location.reload(); });
   const { supabaseAccount } = await import('./supabase.ts');
   const { account: found, failed } = await supabaseAccount(url, key, home, arrival);
   account = found;

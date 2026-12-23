@@ -76,8 +76,8 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   let story: Story, visit: AbortController, shown = '', settled = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const place = `${own ? 'break' : 'run'}${choice.path}`;
-  /** The visit that was saved last, and what to say about it. */
-  let kept = '', note: Node[] = [];
+  /** The visit that was saved last, and what to say about the last try. It is said until the visit goes on. */
+  let kept = '', tried = '', note: Node[] = [];
   const saved = keep(place, () => { honest.textContent = `${HONEST} This browser cannot save, so a reload starts from the beginning.`; });
 
   const company = choice.make({ mistake: !own }), map = netMap({
@@ -128,7 +128,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     log.setAttribute('aria-pressed', String(story.reading));
     screen.classList.toggle('reading', story.reading);
     const text = story.save();
-    if (text !== kept) note = [];
+    if (text !== tried) note = [];
     save.hidden = log.hidden;
     save.textContent = text && text === kept ? 'Saved' : 'Save';
     save.toggleAttribute('aria-disabled', !text || text === kept);
@@ -142,7 +142,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     const top = body.scrollTop;
     body.replaceChildren(...[story.altered ? 'Somebody changed the saved log. Open the log and check it to see where.' : '', story.error]
       .filter(Boolean).map(text => el('p', { class: 'error', role: 'alert' }, text)), ...note,
-      ...(story.phase === 'ready' ? [chooser(choice, own)] : []), ...panel.body, ...(story.phase === 'ready' ? [others] : []));
+      ...(story.phase === 'ready' ? [chooser(choice, own)] : []), ...panel.body, ...(story.phase === 'ready' ? [others.element] : []));
     actions.replaceChildren(...panel.actions ?? []);
     const growing = story.phase === 'running' || story.phase === 'rerunning';
     body.scrollTop = growing ? body.scrollHeight : page === shown ? top : 0;
@@ -163,6 +163,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   const begin = () => {
     fresh();
     render();
+    others.refresh();
     map.prepare(company.steps.map(({ id, agent, reads }) => ({ step: id, agent, reads: reads.map(step => ({ step })) })));
   };
 
@@ -182,6 +183,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
       said = el('p', { class: 'error', role: 'alert' }, whySaveFailed(error));
     }
     if (leaving.aborted || story.save() !== text) return story.busy ? undefined : render();
+    tried = text;
     note = [said];
     render();
     side.querySelector('.body')!.scrollTop = 0;

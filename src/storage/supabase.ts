@@ -17,6 +17,7 @@ export function supabaseStore(client: SupabaseClient, user: string): Store {
     last = mine.catch(() => {});
     return mine;
   };
+  /* Reading is not tried again and again in the background (`retry`). The screen says at once that it failed. */
   const table = () => client.from(TABLE);
   const check = <T>({ data, error }: { data: T; error: { message: string; code?: string } | null }): T => {
     if (error?.message.includes('saved_runs_full')) throw new FullError(error.message);
@@ -25,7 +26,7 @@ export function supabaseStore(client: SupabaseClient, user: string): Store {
   };
 
   return {
-    get: id => then(async () => check(await table().select('body').eq('user_id', user).eq('id', id).maybeSingle())?.body as string | undefined),
+    get: id => then(async () => check(await table().select('body').eq('user_id', user).eq('id', id).maybeSingle().retry(false))?.body as string | undefined),
     put: (id, text, title = '') => then(async () => {
       if (new TextEncoder().encode(text).length > CLOUD_LIMIT) throw new FullError('too large');
       check(await table().upsert({ user_id: user, id, title, body: text }));
@@ -33,7 +34,7 @@ export function supabaseStore(client: SupabaseClient, user: string): Store {
     remove: id => then(async () => { check(await table().delete().eq('user_id', user).eq('id', id)); }),
     list: (start = '') => then(async () => {
       const like = `${start.replace(/[\\%_]/g, '\\$&')}%`;
-      const rows = check(await table().select('id, title, saved_at').eq('user_id', user).like('id', like).order('saved_at', { ascending: false })) ?? [];
+      const rows = check(await table().select('id, title, saved_at').eq('user_id', user).like('id', like).order('saved_at', { ascending: false }).retry(false)) ?? [];
       return rows.map(({ id, title, saved_at }) => ({ id: id as string, title: title as string, at: Date.parse(saved_at as string) }));
     }),
   };

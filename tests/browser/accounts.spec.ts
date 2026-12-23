@@ -1,0 +1,265 @@
+import { expect, type Page, test } from '@playwright/test';
+import { CONNECTED } from './connected.ts';
+import { FakeSupabase, RealSupabase } from './fake-supabase.ts';
+
+/** With TEST_SUPABASE_URL the same clicks go to a Supabase that really runs. Tests that need a fault are left out then. */
+const REAL = !!process.env.TEST_SUPABASE_URL;
+const fakeOnly = () => test.skip(REAL, 'needs the made-up service');
+
+const begin = async (page: Page, desktop: boolean, output: (name: string) => string, expected: RegExp[] = []) => {
+  const problems: string[] = [], fake = new FakeSupabase(), service = REAL ? new RealSupabase() : fake;
+  const note = (text: string) => { if (!expected.some(one => one.test(text))) problems.push(text); };
+  page.on('console', message => { if (['error', 'warning'].includes(message.type())) note(message.text()); });
+  page.on('pageerror', error => note(error.message));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  if (!REAL) await fake.serve(page);
+  return {
+    problems, fake, service,
+    title: page.getByRole('heading', { level: 1 }),
+    press: (name: string | RegExp) => page.getByRole('button', { name, exact: true }).click(),
+    follow: (name: string) => page.getByRole('link', { name, exact: true }).click(),
+    fill: async (email: string | undefined, password?: string) => {
+      if (email !== undefined) await page.getByLabel('Email').fill(email);
+      if (password !== undefined) await page.getByLabel(/assword$/).fill(password);
+    },
+    shot: async (name: string) => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
+      await page.screenshot({ path: output(`${name}.png`), fullPage: !desktop });
+    },
+  };
+};
+const someone = () => `anna-${crypto.randomUUID().slice(0, 8)}@example.com`;
+const saved = (page: Page) => page.getByRole('region', { name: 'Saved runs' });
+const WRONG = /status of 400/;
+
+test('from an empty account to a run that is saved in it', async ({ page, browser }, info) => {
+  const desktop = info.project.name === 'desktop', email = someone();
+  const { problems, title, press, follow, fill, shot, service } = await begin(page, desktop, name => info.outputPath(name), [WRONG]);
+  await page.goto(CONNECTED);
+  await expect(page.getByRole('link', { name: 'Try it without an account' })).toBeVisible();
+  await shot('0-start');
+
+  // Run something first. It must still be there after signing up.
+  await follow('Try it without an account');
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+  await press('Save');
+  await expect(page.getByText('Saved in this browser.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  await shot('1-saved-here');
+  await page.getByRole('status').getByRole('link', { name: 'Sign in' }).click();
+  await expect(title).toHaveText('Welcomeback.');
+  await shot('2-sign-in');
+
+  await follow('Create account');
+  await press('Create account');
+  await expect(page.getByRole('alert')).toHaveText('Type your email address.');
+  await fill('anna', 'long enough 1');
+  await press('Create account');
+  await expect(page.getByRole('alert')).toHaveText('Check the email address.');
+  await fill(email, 'short');
+  await press('Create account');
+  await expect(page.getByRole('alert')).toHaveText('The password needs at least 8 characters.');
+  await shot('3-sign-up');
+  await fill(email, 'long enough 1');
+  await press('Create account');
+  await expect(title).toHaveText('Check youremail.');
+  await shot('4-check-mail');
+  if (REAL) await page.waitForTimeout(1100); // the limit between two emails
+  await press('Send it again');
+  await expect(page.getByText('Sent again.')).toBeVisible();
+
+  // Not confirmed yet.
+  await follow('Back to sign in');
+  await expect(page.getByLabel('Email')).toHaveValue(email);
+  await fill(undefined, 'wrong password');
+  await press('Sign in');
+  await expect(page.getByRole('alert')).toHaveText('Email and password do not fit together.');
+  await fill(undefined, 'long enough 1');
+  await press('Sign in');
+  await expect(title).toHaveText('Check youremail.');
+
+  await page.goto(await service.link(email));
+  await expect(title).toHaveText('Break any step.');
+  await expect(page).toHaveURL(`${CONNECTED}#/break`);
+  await expect(page.getByRole('link', { name: email })).toBeVisible();
+
+  await press('Start over');
+  await expect(saved(page).getByText('Nothing saved yet.')).toBeVisible();
+  await press('Move 1 run from this browser to your account');
+  await expect(saved(page).getByRole('button', { name: /^Orders, no mistake/ })).toBeVisible();
+  await expect(saved(page).getByRole('button', { name: /^Move/ })).toHaveCount(0);
+  await press('Run the company');
+  await page.getByRole('button', { name: /^Shipping Route agent/ }).click();
+  await press('Save');
+  await expect(page.getByText('Saved in your account.')).toBeVisible();
+  await shot('5-saved-in-account');
+  await press('Start over');
+  await expect(saved(page).getByRole('listitem')).toHaveCount(2);
+  await saved(page).scrollIntoViewIfNeeded();
+  await shot('6-list');
+
+  await page.reload();
+  await expect(saved(page).getByRole('listitem')).toHaveCount(2);
+  await saved(page).getByRole('button', { name: /^Orders, no mistake/ }).first().click();
+  await expect(page.getByRole('heading', { name: 'What the Route agent did' }), 'the run opens as it was saved').toBeVisible();
+
+  // Signing out leaves nothing behind.
+  await follow(email);
+  await shot('7-account');
+  await press('Sign out');
+  await expect(page.getByRole('link', { name: 'Create account' })).toBeVisible();
+  await follow('Try it without an account');
+  await expect(page.getByRole('button', { name: 'Run the company' })).toBeVisible();
+  await expect(saved(page)).toBeHidden();
+  if (REAL) {
+    const other = await browser.newPage();
+    await other.goto(`${CONNECTED}#/sign-in`);
+    await other.getByLabel('Email').fill(email);
+    await other.getByLabel('Password').fill('long enough 1');
+    await other.getByRole('button', { name: 'Sign in' }).click();
+    await expect(saved(other).getByRole('listitem'), 'the runs are there in another browser').toHaveCount(2);
+    await other.close();
+  }
+  expect(problems).toEqual([]);
+});
+
+test('a forgotten password', async ({ page }, info) => {
+  const email = someone();
+  const { problems, title, press, follow, fill, shot, service } = await begin(page, info.project.name === 'desktop', name => info.outputPath(name), [WRONG, /status of 422/]);
+  await page.goto(`${CONNECTED}#/sign-up`);
+  await fill(email, 'long enough 1');
+  await press('Create account');
+  await expect(title).toHaveText('Check youremail.');
+  await page.goto(await service.link(email));
+  await expect(page).toHaveURL(`${CONNECTED}#/break`);
+  await follow(email);
+  await press('Sign out');
+  await follow('Sign in');
+  await follow('Forgot your password?');
+  await fill(email);
+  if (REAL) await page.waitForTimeout(1100);
+  await press('Send the link');
+  await expect(page.getByText('If there is an account with this address')).toBeVisible();
+  await page.goto(await service.link(email));
+  await expect(title).toHaveText('Choose a newpassword.');
+  await expect(page).toHaveURL(`${CONNECTED}#/new-password`);
+  await page.reload();
+  await expect(title, 'a reload keeps the form').toHaveText('Choose a newpassword.');
+  await fill(undefined, 'long enough 1');
+  await press('Save password');
+  await expect(page.getByRole('alert')).toHaveText('This is your old password. Choose another one.');
+  await shot('new-password');
+  await fill(undefined, 'long enough 2');
+  await press('Save password');
+  await expect(title).toHaveText('Your company');
+  await follow(email);
+  await press('Sign out');
+  await follow('Sign in');
+  await fill(email, 'long enough 1');
+  await press('Sign in');
+  await expect(page.getByRole('alert')).toHaveText('Email and password do not fit together.');
+  await fill(undefined, 'long enough 2');
+  await press('Sign in');
+  await expect(title).toHaveText('Your company');
+  expect(problems).toEqual([]);
+});
+
+test('a link that was used or is too old says so', async ({ page }) => {
+  const { problems, title } = await begin(page, true, name => name);
+  await page.goto(`${CONNECTED}#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired`);
+  await expect(title).toHaveText('Welcomeback.');
+  await expect(page.getByRole('alert')).toContainText('This link does not work any more.');
+  await expect(page).toHaveURL(`${CONNECTED}#/sign-in`);
+  expect(problems).toEqual([]);
+});
+
+test('opening a saved run asks before it replaces another one, and deleting asks too', async ({ page }, info) => {
+  const { problems, title, press, shot } = await begin(page, info.project.name === 'desktop', name => info.outputPath(name));
+  await page.goto('./#/run/support');
+  await press('Run the company');
+  await press('Open Reply');
+  await press('This looks wrong');
+  await expect(title).toHaveText('The first wrong step.');
+  await press('Save');
+  await expect(page.getByText('Saved in this browser.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in' }), 'without Supabase there is no sign-in').toHaveCount(0);
+  await press('See what goes back');
+  await expect(page.getByRole('button', { name: 'Save', exact: true }), 'something new to save').toBeVisible();
+
+  await page.goto('./#/break');
+  await saved(page).getByRole('button', { name: /^Support, example, cause found/ }).click();
+  await expect(saved(page).getByText('Another run is still open there.')).toBeVisible();
+  await saved(page).scrollIntoViewIfNeeded();
+  await shot('1-asks');
+  await press('Cancel');
+  await saved(page).getByRole('button', { name: /^Support, example, cause found/ }).click();
+  await press('Open it');
+  await expect(page).toHaveURL(/#\/run\/support$/);
+  await expect(title, 'as it was saved, not as it was left').toHaveText('The first wrong step.');
+
+  await press('Start over');
+  await press('Delete Support, example, cause found');
+  await expect(saved(page).getByText('for good?')).toBeVisible();
+  await press('Delete');
+  await expect(saved(page)).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Run the company' })).toBeVisible();
+  await expect(saved(page)).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
+test('without Supabase nobody is offered a sign-in', async ({ page }) => {
+  for (const path of ['./', './#/sign-in', './#/account', './#access_token=a&refresh_token=b']) {
+    await page.goto(path);
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'Try it without an account' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /sign in|create account/i })).toHaveCount(0);
+  }
+});
+
+test('somebody else on the same computer does not find the open run', async ({ page }) => {
+  fakeOnly();
+  const { fake, press, fill, title } = await begin(page, true, name => name);
+  for (const name of ['anna', 'ben']) fake.people.push({ id: crypto.randomUUID(), email: `${name}@example.com`, password: 'long enough 1', confirmed: true });
+  const enter = async (email: string) => {
+    await page.goto(`${CONNECTED}#/sign-in`);
+    await fill(email, 'long enough 1');
+    await press('Sign in');
+  };
+  await enter('anna@example.com');
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+  // Her sign-in ends without a click on "Sign out".
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await enter('ben@example.com');
+  await expect(page.getByRole('button', { name: 'Run the company' })).toBeVisible();
+});
+
+test('without a network the run goes on, and the app says what was not saved', async ({ page }, info) => {
+  fakeOnly();
+  const { fake, press, fill, title, shot } = await begin(page, info.project.name === 'desktop', name => info.outputPath(name));
+  fake.people.push({ id: crypto.randomUUID(), email: 'anna@example.com', password: 'long enough 1', confirmed: true });
+  await page.goto(`${CONNECTED}#/sign-in`);
+  fake.down = true;
+  await fill('anna@example.com', 'long enough 1');
+  await press('Sign in');
+  await expect(page.getByRole('alert')).toHaveText('No answer. Check your connection and try again.');
+  fake.down = false;
+  await press('Sign in');
+  await expect(title).toHaveText('Your company');
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+  fake.down = true;
+  await press('Save');
+  await expect(page.getByRole('alert')).toHaveText('Not saved. Check your connection and try again.');
+  await shot('not-saved');
+  await page.reload();
+  await expect(title).toHaveText('Break any step.');
+  await press('Start over');
+  await expect(saved(page).getByRole('alert')).toHaveText('Your saved runs could not be loaded.');
+  fake.down = false;
+  await press('Try again');
+  await expect(saved(page).getByText('Nothing saved yet.')).toBeVisible();
+});
