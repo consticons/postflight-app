@@ -53,13 +53,13 @@ const PILL_HALF = 18;
 /** From the middle of the dot of a source to the letters above or below it. */
 const DOT_GAP = 15;
 /** What it costs if a line runs through a name, or if two lines cross. A detour of one step is about 100. */
-const WORD = 400, CROSSING = 100;
+const WORD = 400, CROSSING = 140;
 /** How finely a line is followed. */
 const SAMPLES = 16;
 /** How often the map starts anew, and the moves it tries each time for a company of about twenty steps. */
-const TRIES = 5, ROUNDS = 3000;
+const TRIES = 12, ROUNDS = 1200;
 /** How often the best map is improved after that, and how much it may change each time. */
-const KICKS = 9, KICK = 2500, HEAT = 500, REACH = 350;
+const KICKS = 9, KICK = 2500, HEAT = 350, REACH = 350;
 
 /** A line while the map is being laid out: some points on it, and the box around them. */
 interface Line extends Link { rank: number; dots: number[]; box: Box }
@@ -78,12 +78,19 @@ export const curve = ({ from, to, bend, lean, aim }: Link) => {
   return [x1, y1, x1 + (x2 - x1) * lean - (y2 - y1) * bend, y1 + (y2 - y1) * lean + (x2 - x1) * bend, x2, y2] as const;
 };
 
-const boxOf = (spots: Spot[], title: number): Box => ({
-  left: Math.min(...spots.map(s => s.x - s.width / 2), spots.reduce((sum, s) => sum + s.x, 0) / spots.length - title / 2) - PAD,
-  right: Math.max(...spots.map(s => s.x + s.width / 2), spots.reduce((sum, s) => sum + s.x, 0) / spots.length + title / 2) + PAD,
-  top: Math.min(...spots.map(s => s.y - s.height / 2)) - TITLE,
-  bottom: Math.max(...spots.map(s => s.y + s.height / 2)) + PAD,
-});
+/** The area around these steps, wide enough for its name. Asked for very often, so it is one loop. */
+const boxOf = (spots: readonly Spot[], title: number): Box => {
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity, sum = 0;
+  for (const { x, y, width, height } of spots) {
+    if (x - width / 2 < left) left = x - width / 2;
+    if (x + width / 2 > right) right = x + width / 2;
+    if (y - height / 2 < top) top = y - height / 2;
+    if (y + height / 2 > bottom) bottom = y + height / 2;
+    sum += x;
+  }
+  const middle = sum / spots.length;
+  return { left: Math.min(left, middle - title / 2) - PAD, right: Math.max(right, middle + title / 2) + PAD, top: top - TITLE, bottom: bottom + PAD };
+};
 
 export const titleWidth = (name: string) => name.length * 11.5;
 
@@ -427,13 +434,19 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
     judge();
   }
   // Then the best one is loosened and settled again, until nothing lies on something else, nothing is cut off and no line misleads.
-  for (let i = 0; i < KICKS && (i < 3 || best >= 1e5); i++) {
+  for (let i = 0; i < KICKS && (i < 6 || best >= 1e5); i++) {
     keep();
     improve(KICK * effort, HEAT, REACH);
     straighten(i < 3 ? links : wrongLinks());
     judge();
   }
   keep();
+  // The last touch: small moves only, so that lines slip past the names they still run through.
+  if (links.some(crossed)) {
+    improve(KICK * effort, 40, 60);
+    judge();
+    keep();
+  }
   const whole = !cut();
   spell();
   if (whole && cut()) keep(); // better a line through a word than a step at the edge
