@@ -11,7 +11,7 @@ const limit = (name: string, normal: number) => (/^\d{1,9}$/.test(env(name) ?? '
 
 const url = env('SUPABASE_URL') ?? '';
 const secret = (JSON.parse(env('SUPABASE_SECRET_KEYS') ?? '{}') as Record<string, string>).default ?? env('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-const limits = { perVisitor: limit('AI_CALLS_PER_VISITOR', 100), perDay: limit('AI_CALLS_PER_DAY', 500) };
+const limits = { perVisitor: limit('AI_CALLS_PER_VISITOR', 80), perDay: limit('AI_CALLS_PER_DAY', 300) };
 const apiKey = env('ANTHROPIC_API_KEY'), model = env('AI_MODEL') ?? MODEL;
 const client = apiKey ? new Anthropic({ apiKey, timeout: 40_000, maxRetries: 1 }) : undefined;
 

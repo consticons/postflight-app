@@ -61,6 +61,8 @@ export class Story {
   drafts = new Map<string, Json>();
   /** The mistake the visitor built in. Only the screen reads it. The search is never told. */
   mistake: Mistake | undefined;
+  /** Steps whose agent failed, so that the fixed rule does their work since the last rewind. */
+  spare: string[] = [];
   /** Why running again came to a stop. `goOn` leads on from here. */
   halt: Halt | undefined;
   busy = false;
@@ -174,6 +176,7 @@ export class Story {
       const { untouched } = await this.core.rewind(this.cause!.step, name, this.branch);
       this.branch = name;
       this.halt = undefined;
+      this.spare = [];
       this.plan = { affected: this.core.pending(name), untouched }; // with steps that waited already before this rewind
       this.again = { ran: [], reused: [], held: [] };
       this.proposal = undefined;
@@ -200,8 +203,11 @@ export class Story {
     if (!this.halt) return Promise.resolve();
     return this.act('rerunning', async () => {
       const { step } = this.halt!;
-      if (how === 'rule') this.core.change(step, this.company.rules![step]!);
-      await this.advance(() => this.core.resume(this.branch, this.options()));
+      if (how === 'rule') {
+        this.core.change(step, this.company.rules![step]!);
+        this.spare.push(step);
+      }
+      await this.advance(() => this.core.resume(this.branch, this.options(), how === 'rule' ? { [step]: 'fixed rule in place of the agent' } : {}));
     });
   }
 

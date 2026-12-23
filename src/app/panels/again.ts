@@ -1,7 +1,7 @@
 import { canonical, type Json } from '../../core/index.ts';
 import { el } from '../dom.ts';
 import type { Story } from '../story.ts';
-import { count, fieldName, fieldsOf, plain, stepName } from '../text.ts';
+import { count, fieldName, listed, fieldsOf, plain, stepName } from '../text.ts';
 import { button, type DrawPanel, fields } from './panel.ts';
 
 /** Before and after, side by side. Fields that stayed the same are left out. */
@@ -20,7 +20,7 @@ function stopCard(story: Story, step: string, result: Json): HTMLElement {
   return el('article', { class: 'card' },
     el('h2', {}, 'The new check stopped it'),
     el('div', { class: 'row wrong' }, el('b', {}, `The ${story.entry(step).agent} wrote ${canonical(result) === canonical(story.previous(step)) ? 'the same again' : 'this'}`), el('span', { class: 'state' }, 'nobody read it'), fields(result, differs)),
-    ...(second === undefined ? [] : [el('div', { class: 'row next' }, el('b', {}, 'Second try'), fields(second, differs))]));
+    ...(second === undefined ? [] : [el('div', { class: 'row next' }, el('b', {}, story.spare.includes(step) ? 'The fixed rule wrote' : 'Second try'), fields(second, differs))]));
 }
 
 /** A step ended without a result. There is always a way on, and what is done stays done. */
@@ -54,7 +54,8 @@ export const againPanel: DrawPanel = story => {
           button(`Approve ${step}`, () => story.approve(step)))),
       ] : []),
       ...(blocked.length && done ? [el('p', { class: 'hint' }, `${blocked.map(stepName).join(', ')} will run after that.`)] : []),
-      ...(done ? [el('p', { class: 'hint' }, `${count(ran.length, 'step')} ran again, ${reused.length} reused, ${held.length} waiting. `
+      ...(story.spare.length ? [el('p', { class: 'hint' }, `The fixed rule did the work for ${listed(story.spare)}.`)] : []),
+      ...(done && !halt ? [el('p', { class: 'hint' }, `${count(ran.length, 'step')} ran again, ${reused.length} reused, ${held.length} waiting. `
         + `${count(story.plan!.untouched.length, 'step')} never touched.`)] : []),
       ...(results.length ? [el('div', { class: 'heads', 'aria-hidden': 'true' }, el('span', {}, 'Before'), el('span', {}, 'After'))] : []),
       el('ol', { class: 'changes', 'aria-label': 'Before and after' }, ...results.map(step => {

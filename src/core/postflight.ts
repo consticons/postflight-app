@@ -236,9 +236,9 @@ export class Postflight {
     return this.replay(name, options, { [id]: `${checked ? 'check added' : 'fixed'} by ${by}` });
   }
 
-  /** Goes on after a step failed: everything that still has no result gets its turn again. */
-  resume(name: string, options: RerunOptions = {}): Promise<RerunResult> {
-    return this.replay(name, options);
+  /** Goes on after a step failed: everything that still has no result gets its turn again. `notes` go into the log, by step. */
+  resume(name: string, options: RerunOptions = {}, notes: Record<string, string> = {}): Promise<RerunResult> {
+    return this.replay(name, options, notes);
   }
 
   /** From now on the step runs another way. Nothing runs yet. */
@@ -268,11 +268,11 @@ export class Postflight {
 
   /** Gives every step that has no result on the branch yet its turn. */
   private async replay(
-    name: string, { approve = () => false, onStep }: RerunOptions, fixed: Record<string, string> = {},
+    name: string, { approve = () => false, onStep }: RerunOptions, notes: Record<string, string> = {},
   ): Promise<RerunResult> {
     const head = this.head(name), result: RerunResult = { ran: [], reused: [], held: [] };
     for (const step of this.pending(name)) {
-      const def = this.defs.get(step), before = this.history(step, name)[0]!, note = fixed[step];
+      const def = this.defs.get(step), before = this.history(step, name)[0]!, note = notes[step];
       if (!def) throw new Error(`no way to run ${step}`);
       if (def.human && !note) continue; // people are not replayed
       let what: keyof RerunResult = 'ran';

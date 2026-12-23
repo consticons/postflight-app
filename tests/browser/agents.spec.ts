@@ -63,6 +63,7 @@ test('real agents: the order story, stopped by a limit and by the check, and led
   await press(page, 'Approve confirmation');
   await press(page, 'Approve shipping');
   await expect(title(page)).toHaveText('Everything is right again.');
+  await expect(page.getByText('The fixed rule did the work for quote and credit.')).toBeVisible();
   await expect(page.getByText('11 steps ran again, 1 reused, 0 waiting. 7 steps never touched.')).toBeVisible();
   await shot(page, desktop, info.outputPath('3-done.png'));
   expect(problems).toEqual([]);

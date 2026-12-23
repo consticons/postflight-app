@@ -94,6 +94,8 @@ for (const choice of companies) for (const way of ['instruction', 'check'] as Wa
       assert.ok(story.flight!.log.length >= done);
       await approveAll(story);
       same(story, clean, what);
+      const notes = story.flight!.log.filter(entry => entry.type === 'step' && entry.note?.startsWith('fixed rule')).length;
+      assert.equal(notes, how === 'rule' && !story.entry(broken).external ? 1 : 0, 'the log says who did it');
       assert.equal(await story.flight!.verify(), true);
     }
   });
