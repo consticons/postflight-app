@@ -94,12 +94,14 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **The browser never sends an instruction,** only the name of a step and what it read. Results that visitors change do reach the model as data, up to 300 characters.
 - **Rules still check the results of a model.** They are certain and free. Only the two sentences (`confirmation`, `reply`) are checked by the model, because they can be right in many ways. Change `SENTENCES` in `src/ai/jobs.ts`.
 - **On its second try the model hears which field is wrong,** not what would be right.
-- **Limits:** 80 calls per visitor and 300 in total per day (UTC), set by two secrets. A visitor is a signed hash of the address that changes daily. People behind one connection share a limit. If nobody can count, nobody is asked.
+- **Limits:** 80 calls per visitor and 100 in total per day (UTC), set by two secrets. A visitor is a signed hash of the address that changes daily. People behind one connection share a limit. If nobody can count, nobody is asked.
 - **The function is open without an account,** as the app is. The limits protect it, together with a spending limit at Anthropic.
 - **A failing agent can be replaced by the fixed rule** of its step. This is not correcting by hand: the visitor types nothing. The screen and the log name it.
 - **If a model gets a step wrong again,** the next fix is a reminder in its instruction, and after that the fixed rule. Change `later` in `src/ai/company.ts`.
 - **Drafts are checked before anybody approves them.** With doubts the button says "Approve ... anyway".
 - **Addresses:** `#/run/ai` and `#/break/ai`, offered only if the function says that it has a key.
+- **`npm run check:ai` measures the uploaded function** (`scripts/`). It asks before it spends anything, and it only makes a call if even the dearest possible outcome of it stays below 2 dollars in total. Change `budget` in `scripts/check-ai.ts`. The prices stand in `scripts/ai-run.ts` and have to be kept up by hand.
+- **The function says which model it asks and how many tokens an answer used.** Anybody can read that. It gives nothing away about the key or about other visitors.
 - **New development package:** `@anthropic-ai/sdk`, only for the function and its tests. It is not in the app.
 
 ## Task 9, accounts and saving (23 December 2026)

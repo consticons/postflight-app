@@ -16,10 +16,12 @@ const QUOTE: AgentCall = {
   },
 };
 const RIGHT = { item: 'M8 bracket', pieces: 120, unitPrice: 4, total: 480 }, WRONG = { ...RIGHT, pieces: 12, total: 48 };
+const USED = [{ model: 'claude-opus-5-6', input: 1, output: 1 }];
 const post = (body: unknown) => new Request('http://x/agent', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) });
 const ask = async (api: ReturnType<typeof fakeApi>, body: unknown) => {
-  const { call, job } = await readCall(body);
-  return answer(api.client, call, job, MODEL);
+  const { call, job } = await readCall(body), { answer: found, problem } = await answer(api.client, call, job, MODEL);
+  if (problem !== undefined) throw new Error(problem);
+  return found;
 };
 
 test('the request has the format of the Messages API', async () => {
@@ -79,6 +81,15 @@ test('an answer that cannot be used is refused', async () => {
   }
 });
 
+test('what a call used is counted for every model that worked on it', async () => {
+  const { call, job } = await readCall(QUOTE), tokens = { cache_creation_input_tokens: 2, cache_read_input_tokens: 3, output_tokens: 7 };
+  const usage = { input_tokens: 10, output_tokens: 9, iterations: [
+    { type: 'message', model: 'claude-opus-5-6', input_tokens: 10, ...tokens }, { type: 'fallback_message', model: 'claude-opus-4-8', input_tokens: 20, ...tokens },
+  ] };
+  const { used } = await answer(fakeApi(() => ({ body: message(JSON.stringify(RIGHT), { usage }) })).client, call, job, MODEL);
+  assert.deepEqual(used, [{ model: 'claude-opus-5-6', input: 15, output: 7 }, { model: 'claude-opus-4-8', input: 25, output: 7 }]);
+});
+
 test('only real steps with fitting inputs are accepted', async () => {
   const request = QUOTE.inputs.request as Record<string, Json>, catalogue = QUOTE.inputs.catalogue!;
   const bad: Record<string, unknown> = {
@@ -115,10 +126,10 @@ test('the function: status, answers, limits, and nothing without a key', async t
   const logged = t.mock.method(console, 'error', () => {}), api = fakeApi(() => RIGHT);
   let taken: 'ok' | 'visitor' | 'day' = 'ok', counted = 0;
   const count = async () => { counted++; return taken; };
-  const on = handler({ answer: (call, job) => answer(api.client, call, job, MODEL), take: count }), off = handler({ take: count });
+  const on = handler({ answer: (call, job) => answer(api.client, call, job, MODEL), take: count, model: MODEL }), off = handler({ take: count });
   const read = async (response: Response) => [response.status, await response.json()];
 
-  assert.deepEqual(await read(await on(new Request('http://x'))), [200, { ready: true }]);
+  assert.deepEqual(await read(await on(new Request('http://x'))), [200, { ready: true, model: MODEL }]);
   assert.deepEqual(await read(await off(new Request('http://x'))), [200, { ready: false }]);
   assert.deepEqual(await read(await off(post(QUOTE))), [503, { error: 'off' }]);
   assert.equal((await on(new Request('http://x', { method: 'OPTIONS' }))).status, 204);
@@ -126,15 +137,15 @@ test('the function: status, answers, limits, and nothing without a key', async t
   for (const body of ['{', '"x"', 'x'.repeat(20_001), { ...QUOTE, step: 'x' }]) assert.deepEqual(await read(await on(post(body))), [400, { error: 'bad' }]);
   assert.deepEqual([counted, api.sent.length], [0, 0], 'a call that is refused is not counted and not asked');
 
-  assert.deepEqual(await read(await on(post(QUOTE))), [200, { answer: RIGHT }]);
+  assert.deepEqual(await read(await on(post(QUOTE))), [200, { answer: RIGHT, used: USED }]);
   for (taken of ['visitor', 'day'] as const) assert.deepEqual(await read(await on(post(QUOTE))), [429, { error: taken }]);
   assert.equal(api.sent.length, 1, 'over the limit nobody is asked');
 
-  const broken = handler({ answer: async () => RIGHT, take: async () => { throw new Error('no database'); } });
-  assert.deepEqual(await read(await broken(post(QUOTE))), [502, { error: 'failed' }], 'without counting there is no answer');
+  const broken = handler({ answer: async () => ({ answer: RIGHT, used: [] }), take: async () => { throw new Error('no database'); } });
+  assert.deepEqual(await read(await broken(post(QUOTE))), [502, { error: 'failed', used: [] }], 'without counting there is no answer');
   const secret = fakeApi(() => ({ body: message('{"item":"M8 secret') }));
   taken = 'ok';
-  assert.deepEqual(await read(await handler({ answer: (call, job) => answer(secret.client, call, job, MODEL), take: count })(post(QUOTE))), [502, { error: 'failed' }]);
+  assert.deepEqual(await read(await handler({ answer: (call, job) => answer(secret.client, call, job, MODEL), take: count })(post(QUOTE))), [502, { error: 'failed', used: USED }]);
   assert.ok(logged.mock.calls.every(call => !String(call.arguments).includes('M8')), 'no content in the logs');
 });
 

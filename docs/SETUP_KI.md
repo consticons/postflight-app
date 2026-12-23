@@ -1,62 +1,79 @@
 # Echte KI-Agenten einschalten
 
-Ohne diese Schritte läuft Postflight mit festen Regeln weiter. **Mit einem echten Schlüssel ist noch nie etwas gelaufen**, geprüft ist alles nur mit nachgemachten Antworten. Plane beim ersten Mal also Zeit zum Ausprobieren ein.
+Dauert etwa 15 Minuten, wenn das Supabase-Projekt aus [SETUP_SUPABASE.md](SETUP_SUPABASE.md) steht und die zwei Werte in `.env` eingetragen sind. Ohne diese Schritte läuft Postflight mit festen Regeln weiter.
 
-Du brauchst dafür ein Terminal und Node.js ab Version 22.18 (<https://nodejs.org>). Vor dem ersten Mal im Ordner des Repositorys einmal `npm ci` ausführen.
+**Mit einem echten Schlüssel ist noch nie etwas gelaufen.** Geprüft ist alles nur mit nachgemachten Antworten, und die Menüs der Webseiten können etwas anders heißen.
 
-Voraussetzung: Das Supabase-Projekt für Postflight gibt es schon, und die App kennt `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY`.
+Du brauchst Node.js ab Version 22.18 (<https://nodejs.org>). Öffne die **Eingabeaufforderung** (Windows-Taste, `cmd`, Enter), nicht die PowerShell, denn die blockiert `npx` manchmal. Dann in den Ordner des Repositorys wechseln:
 
-## 1. Schlüssel holen und Ausgaben begrenzen
+```
+cd /d C:\PFAD\ZU\postflight-app
+git checkout claude/night
+git pull
+npm ci
+```
+
+## 1. Schlüssel holen (4 Minuten)
 
 1. Auf <https://platform.claude.com> anmelden.
-2. Dort ein monatliches Ausgabenlimit einstellen. Das ist die wichtigste Sicherung, denn jeder Besucher löst Aufrufe aus, die du bezahlst.
-3. Einen API-Schlüssel anlegen, am besten nur für Postflight. Er wird nur einmal angezeigt.
+2. Bei der Abrechnung das **automatische Aufladen ausschalten**. Dann ist beim Guthaben sicher Schluss.
+3. Einen API-Schlüssel nur für Postflight anlegen und kopieren. Er wird nur einmal angezeigt.
 
-Der Schlüssel gehört nur zu Supabase, nie in dieses Repository und nie in eine Variable, die mit `VITE_` beginnt. Alles mit `VITE_` landet im Browser.
+## 2. Schlüssel in Supabase eintragen (2 Minuten)
 
-## 2. In Supabase eintragen
+Im Dashboard des Projekts **Edge Functions**, dann **Secrets**. Name `ANTHROPIC_API_KEY`, Wert der Schlüssel, speichern.
 
-Im Dashboard des Projekts unter **Edge Functions**, dann **Secrets**:
+Er gehört nur hierher: nie in `.env`, nie ins Repository, nie in einen Befehl.
 
-| Name | Wert |
+## 3. Zähler anlegen (2 Minuten)
+
+Im **Table Editor** nachsehen. Gibt es `ai_calls` schon, weiter mit Schritt 4. Sonst:
+
+1. Im Terminal `type supabase\migrations\20261223010000_ai_calls.sql | clip` eingeben. Das kopiert die Datei.
+2. Im Dashboard **SQL Editor** öffnen, mit Strg+V einfügen und **Run** klicken.
+
+Ohne diese Tabelle antwortet die Funktion nicht, damit nie ungezählt Geld ausgegeben wird.
+
+## 4. Funktion hochladen (4 Minuten)
+
+`DEINE-REF` ist der Teil vor `.supabase.co` in der Adresse deines Projekts.
+
+```
+npx supabase@3 login
+npx supabase@3 functions deploy agent --remote=DEINE-REF --use-api --no-verify-jwt
+```
+
+Fragt `npx`, ob es etwas installieren darf, `y` tippen. `login` öffnet den Browser. Die Frage, ob hochgeladen werden soll, mit Ja beantworten. Docker brauchst du nicht.
+
+## 5. Prüfen (3 Minuten)
+
+```
+npm run check:ai
+```
+
+Das Skript nennt zuerst die höchstmöglichen Kosten und startet erst, wenn du `j` tippst. Dann spielt es die Bestellgeschichte einmal ganz durch, mit etwa 27 Aufrufen, und zeigt, wie viele Ergebnisse stimmen, wie lange es dauert und was es kostet. Bevor es 2 Dollar überschreiten könnte, bricht es ab. Die zweite Firma prüfst du mit `npm run check:ai -- support`, wieder mit höchstens 2 Dollar.
+
+Danach `npm run dev` starten und die angezeigte Adresse öffnen. Vor dem Start stehen jetzt „Fixed rules“ und „Real AI agents“ zur Wahl.
+
+## Wenn etwas nicht klappt
+
+| Meldung | Was hilft |
 |---|---|
-| `ANTHROPIC_API_KEY` | der Schlüssel |
-| `AI_CALLS_PER_VISITOR` | freiwillig, Aufrufe pro Besucher und Tag, sonst 80 |
-| `AI_CALLS_PER_DAY` | freiwillig, Aufrufe aller Besucher pro Tag, sonst 300 |
-| `AI_MODEL` | freiwillig, sonst `claude-opus-5-6` |
+| nicht erreichbar | `VITE_SUPABASE_URL` in `.env` prüfen, Schritt 4 wiederholen |
+| in `.env` fehlen Werte | Die Datei muss im Ordner des Repositorys liegen und genau `.env` heißen, nicht `.env.txt`. Im Editor mit der Codierung „UTF-8“ speichern, nicht „UTF-8 mit BOM“ |
+| keinen Schlüssel | Schritt 2, der Name muss genau stimmen |
+| zweimal keine brauchbare Antwort | Meist fehlt die Tabelle (Schritt 3), oder der Schlüssel ist falsch oder ohne Guthaben. Der Grund steht unter **Edge Functions**, `agent`, **Logs** |
+| Limit erreicht | Morgen wieder. Der Zähler beginnt um Mitternacht UTC neu, bei uns im Winter um 1 Uhr |
 
-## 3. Datenbank und Funktion hochladen
+## Limits und Kosten
 
-Im Ordner des Repositorys:
-
-```
-npx supabase login
-npx supabase link
-npx supabase db push
-npx supabase functions deploy agent
-```
-
-`link` fragt, welches Projekt gemeint ist, und eventuell nach dem Datenbank-Passwort. Das hast du beim Anlegen des Projekts festgelegt, im Dashboard lässt es sich unter **Database**, **Settings** neu setzen.
-
-`db push` legt die Tabelle für die Limits an. Ohne sie antwortet die Funktion nicht, damit nie ungezählt Geld ausgegeben wird.
-
-## 4. Prüfen
-
-1. `https://DEIN-PROJEKT.supabase.co/functions/v1/agent` im Browser öffnen. Dort muss `{"ready":true}` stehen. Steht dort `false`, fehlt das Secret `ANTHROPIC_API_KEY` oder sein Name ist falsch geschrieben. Bei einer Fehlermeldung ist die Funktion noch nicht hochgeladen.
-2. In der App steht vor dem Start jetzt „Fixed rules“ und „Real AI agents“ zur Wahl.
-3. „Real AI agents“ wählen, die Firma laufen lassen und die Geschichte bis zum Ende durchgehen. Steht dort „The AI agent did not answer.“, dann fehlt meist die Tabelle (`db push`), oder der Schlüssel ist ungültig oder ohne Guthaben. Der Grund steht in Supabase unter **Edge Functions**, `agent`, **Logs**.
-4. In Supabase unter **Table Editor**, `ai_calls`, zählt die Zahl mit.
-
-## Kosten
-
-Ein Durchlauf mit eigenem Fehler braucht ungefähr 40 Aufrufe. Was ein Aufruf wirklich kostet, ist nicht gemessen. Gerechnet mit den Preisen vom Dezember 2026 (4 Dollar je Million Token hinein, 20 Dollar heraus) und der größten erlaubten Antwort sind es höchstens etwa 9 Cent, mit 300 Aufrufen also höchstens etwa 27 Dollar am Tag. Wiederholt die Funktion einen Aufruf oder springt ein Ersatzmodell ein, kann es mehr werden. Normalerweise sollte es deutlich weniger sein.
-
-## Ausschalten
-
-Das Secret `ANTHROPIC_API_KEY` löschen. Die App bietet dann nur noch die festen Regeln an.
+- Pro Tag gehen höchstens **100 Aufrufe** hinaus, je Besucher höchstens 80. Das sind etwa drei Durchläufe. Dein Prüfskript zählt mit. Ändern kannst du das mit den Secrets `AI_CALLS_PER_DAY` und `AI_CALLS_PER_VISITOR`.
+- Gerechnet, nicht gemessen: Ein Aufruf kostet höchstens etwa 9 Cent, 100 also höchstens etwa 9 Dollar am Tag (`claude-opus-5-6`, Preise vom Dezember 2026). Wiederholt die Funktion einen Aufruf oder springt ein Ersatzmodell ein, kann es mehr werden. Normalerweise sollte es viel weniger sein, das Prüfskript zeigt es dir.
+- Ein anderes Modell trägst du als Secret `AI_MODEL` ein. Vorbereitet ist nur Opus, andere sind nicht geprüft.
+- **Ausschalten:** das Secret `ANTHROPIC_API_KEY` löschen.
 
 ## Gut zu wissen
 
-- Gesendet werden nur die Schritte der beiden Beispielfirmen. Eigene Logs gehen nie an die KI.
-- Von der Internetadresse eines Besuchers wird nur eine Prüfsumme gespeichert, die jeden Tag anders ist. Beim nächsten Aufruf nach einer Woche wird sie gelöscht. Wer sich ein Büro oder WLAN teilt, teilt sich auch das Limit.
+- An die KI gehen nur die Schritte der beiden Beispielfirmen, nie eigene Logs.
+- Von der Internetadresse eines Besuchers wird nur eine Prüfsumme gespeichert, die jeden Tag anders ist. Wer sich ein WLAN teilt, teilt sich auch das Limit.
 - `claude-opus-5-6` verlangt, dass Anthropic Anfragen 30 Tage aufbewahren darf.
