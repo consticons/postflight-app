@@ -96,7 +96,7 @@ export function netMap({ departments = {}, onPick, empty, crowded, signal }: Opt
     const high = element.clientHeight, keyed = !strip || high >= ROOM;
     element.classList.toggle('keyed', keyed);
     net?.look(strip, element.clientWidth, keyed ? high - KEY : high);
-    const words = keyOf(looks, way), said = words.join();
+    const words = keyOf(new Map(items.flatMap(({ step }) => looks.has(step) ? [[step, looks.get(step)!]] : [])), way), said = words.join();
     if (key.dataset.said !== said) {
       key.dataset.said = said;
       key.replaceChildren(...words.map(([look, word]) => el('span', { 'data-look': look }, word)));
@@ -112,7 +112,7 @@ export function netMap({ departments = {}, onPick, empty, crowded, signal }: Opt
     if (!net) now = lastSize(of, now);
     drawn = now;
     let made: NetPlan;
-    try { made = await planNet({ items: [...items], width: now[0], height: now[1], departments }); } catch (error) {
+    try { made = await planNet({ items: [...items], width: now[0], height: now[1], departments }, () => mine === latest && !signal.aborted); } catch (error) {
       console.error(error);
       if (mine === latest && !net) say('The map could not be drawn. All steps are in the list.');
       return;

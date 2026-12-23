@@ -278,7 +278,7 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
   const around = (moved: ReadonlySet<Spot>, mine: ReadonlySet<Line>) => {
     let sum = 0;
     const shifted = moved.size ? lands.filter(one => one.spots.some(spot => moved.has(spot))) : [];
-    for (const link of links) {
+    for (const link of moved.size ? links : mine) { // a line that only bends changes nothing for the others
       if (mine.has(link)) {
         sum += through(link, lands) + stretch(link) + Math.abs(link.bend) * 60;
         for (const spot of all) sum += behind(link, spot);

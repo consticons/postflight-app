@@ -22,6 +22,8 @@
 .net.compact .name{font-size:18px}.net.compact .file{font-size:16.5px}.net.compact .title{fill:#6d7ca3}
 .net [data-line=out]{stroke:#222b41}.net [data-line=lit]{stroke:#7484a8}.net [data-line=walked]{stroke:#fff;stroke-width:2.6}.net [data-line=way]{stroke:#fff;stroke-width:6}
 .net [data-line=right]{stroke:var(--blue-dark);stroke-width:2.6}
+/* Nobody can check a source, so it does not look like a step that did its job. */
+.net .source[data-mark=cleared] .dot{stroke:var(--dim)}
 /* Where the mistake went from the cause on. */
 .net [data-line=spread]{stroke:var(--red);stroke-width:2.6}
 

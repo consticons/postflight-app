@@ -31,3 +31,27 @@ test('a key says what the looks on the map mean', async ({ page }, info) => {
   expect(inside).toBe(true);
   await page.screenshot({ path: info.outputPath('key.png') });
 });
+
+test('the map comes even if another one is asked for late, and only the last of many', async ({ page }) => {
+  // Slow hashes: the first screen asks for its picture when the visitor has already gone on.
+  await page.addInitScript(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest = async (...all) => { await new Promise(done => setTimeout(done, 5)); return digest(...all); };
+  });
+  await page.goto('./');
+  await page.waitForTimeout(50);
+  await page.evaluate(() => { location.hash = '#/run'; });
+  await expect(page.locator('.map .hit')).toHaveCount(19);
+  for (const hash of ['#/run/support', '#/run', '#/run/support']) await page.evaluate(to => { location.hash = to; }, hash);
+  await expect(page.locator('.map .hit')).toHaveCount(18);
+});
+
+test('what has just become right is shown once', async ({ page }) => {
+  await page.goto('./#/run');
+  for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what gets undone', 'Rewind 12 steps', 'Change it and run again']) {
+    await page.getByRole('button', { name, disabled: false }).click();
+  }
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('2 steps wait for you.');
+  await expect(page.locator('.map [data-mark=right]')).toHaveCount(10);
+  await expect(page.locator('.map .done')).toHaveCount(0);
+});

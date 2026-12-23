@@ -63,7 +63,7 @@ export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step:
       line.append(path);
     }
     const label = svg('text', { class: 'label', x: spot.x, y: spot.flip && !reads.length ? spot.y - spot.height / 2 + 12 : spot.y + spot.height / 2 - 3 });
-    const pill = svg('g', { 'data-step': step, class: !spot.land && 'alone' }, svg('rect', {
+    const pill = svg('g', { 'data-step': step, class: [!spot.land && 'alone', !reads.length && 'source'].filter(Boolean).join(' ') }, svg('rect', {
       class: 'hit', x: spot.x - spot.width / 2, y: spot.y - spot.height / 2, width: spot.width, height: spot.height,
     }));
     let sign: SVGPathElement | undefined, wave: SVGGElement;
@@ -86,6 +86,8 @@ export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step:
     }
     waves.append(wave);
     if (words) pill.append(label);
+    // Whatever has just happened is shown once, also if the map is hidden for a while and comes back.
+    pill.addEventListener('animationend', () => pill.classList.remove('done', 'checked'));
     if (onPick) pill.addEventListener('click', () => onPick(step));
     steps.set(step, { pill, wave, label, sign });
     lines.append(line);
@@ -144,7 +146,7 @@ export function keyOf(looks: ReadonlyMap<string, Look>, way: readonly string[] =
   if (![...marks.keys()].some(mark => mark !== 'plain')) return [['source', 'original data'], ['agent', 'agent'], ['file', 'what it wrote']];
   const preview = marks.has('back'), again = marks.has('right') || marks.has('held');
   const words: [KeyWord[0], string][] = [
-    ['wrong', preview || way.length || marks.has('gone') ? 'cause' : 'wrong'], ['way', 'way back'], ['back', 'undone'], ['held', marks.get('held') ?? 'waits'],
+    ['wrong', preview || way.length ? 'cause' : 'wrong'], ['way', 'way back'], ['back', 'undone'], ['held', marks.get('held') ?? 'waits'],
     ['suspect', 'possible cause'], ['cleared', 'did its job'], ['unsure', 'not sure'], ['right', 'right'],
     ['gone', again ? 'still to run' : 'taken back'], ['out', preview ? 'stays' : 'ruled out'], ['plain', 'not touched'],
   ];
