@@ -21,6 +21,20 @@ function removals(name: string) {
   };
 }
 
+/**
+ * Removes what was there at this time. What another tab has saved since then stays. A time that has not come yet is
+ * from a clock that was wrong, and says nothing.
+ */
+function removeUntil(texts: IDBObjectStore, table: IDBObjectStore, id: string, at: number): IDBRequest {
+  const about: IDBRequest<About | undefined> = table.get(id);
+  about.onsuccess = () => {
+    if (about.result && about.result.at >= at && about.result.at < Date.now() + 1000) return;
+    texts.delete(id);
+    table.delete(id);
+  };
+  return about;
+}
+
 /** Keeps everything in this browser (IndexedDB). */
 export function localStore(name = 'postflight'): Store {
   const removing = removals(name);
@@ -40,12 +54,7 @@ export function localStore(name = 'postflight'): Store {
       if (left.length) { // before anything else is asked for
         const work = db.transaction([TEXTS, ABOUT], 'readwrite'), texts = work.objectStore(TEXTS), table = work.objectStore(ABOUT);
         for (const { id, at } of left) {
-          const about: IDBRequest<About | undefined> = table.get(id);
-          about.onsuccess = () => {
-            if (about.result && about.result.at > at) return; // saved after that, by another tab
-            texts.delete(id);
-            table.delete(id);
-          };
+          removeUntil(texts, table, id, at);
         }
         work.oncomplete = () => left.forEach(({ id, at }) => removing.done(id, at));
       }
@@ -58,13 +67,13 @@ export function localStore(name = 'postflight'): Store {
   });
 
   /** Asks for several things at once and answers when all of it is really written. */
-  const ask = async <T>(mode: IDBTransactionMode, requests: (texts: IDBObjectStore, about: IDBObjectStore) => IDBRequest[], answer: (results: any[]) => T): Promise<T> => {
+  const ask = async <T>(mode: IDBTransactionMode, requests: (texts: IDBObjectStore, about: IDBObjectStore) => IDBRequest[], answer: (results: any[]) => T, commit = false): Promise<T> => {
     const db = await open();
     return new Promise<T>((resolve, reject) => {
       const work = db.transaction([TEXTS, ABOUT], mode), all = requests(work.objectStore(TEXTS), work.objectStore(ABOUT));
       work.oncomplete = () => resolve(answer(all.map(request => request.result)));
       work.onabort = () => reject(work.error);
-      if (mode === 'readwrite') work.commit(); // at once, so that a reload right after a click undoes as little as possible
+      if (commit) work.commit(); // at once, so that a reload right after a click undoes as little as possible
     });
   };
 
@@ -75,12 +84,12 @@ export function localStore(name = 'postflight'): Store {
     get: id => ask('readonly', texts => [texts.get(id)], ([text]) => text as string | undefined),
     put: (id, text, title = '') => {
       const about: About = { title, at: now() };
-      return ask('readwrite', (texts, table) => [texts.put(text, id), table.put(about, id)], () => undefined);
+      return ask('readwrite', (texts, table) => [texts.put(text, id), table.put(about, id)], () => undefined, true);
     },
     remove: id => {
       const at = now();
       removing.note(id, at);
-      return ask('readwrite', (texts, about) => [texts.delete(id), about.delete(id)], () => undefined).finally(() => removing.done(id, at));
+      return ask('readwrite', (texts, about) => [removeUntil(texts, about, id, at)], () => undefined).finally(() => removing.done(id, at));
     },
     list: (start = '') => ask('readonly', (texts, about) => [texts.getAllKeys(), about.getAllKeys(), about.getAll()], ([ids, keys, abouts]) => {
       const known = new Map((keys as string[]).map((id, i) => [id, abouts[i] as About]));

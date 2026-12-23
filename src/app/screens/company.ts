@@ -45,9 +45,23 @@ const title = (story: Story): string => {
  */
 const SETTLE = 600;
 
-/** The step a panel is about (the one complained about, if nothing is wrong), or the first one that waits for a yes. */
-const near = (story: Story): string | undefined => story.open
-  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step ?? story.complaint : story.phase === 'done' ? story.halt?.step ?? story.drafts.keys().next().value : undefined);
+/** The step a panel is about. Nothing if it is about the whole company. */
+const near = (story: Story): string | undefined => {
+  if (story.open) return story.open;
+  switch (story.phase) {
+    case 'ready': return busiest(story.company.steps);
+    case 'ran': return story.noticed;
+    case 'found': case 'preview': case 'fix': return story.cause?.step ?? story.complaint; // no cause if nothing is wrong
+    case 'done': return story.halt?.step ?? story.drafts.keys().next().value; // the first one that waits for a yes
+    default: return undefined;
+  }
+};
+
+/** The step most others read. Around it there is the most to see. */
+const busiest = (steps: readonly { id: string; reads: readonly string[] }[]): string | undefined => {
+  const readers = (id: string) => steps.filter(({ reads }) => reads.includes(id)).length;
+  return steps.reduce((most, one) => (readers(one.id) > readers(most.id) ? one : most), steps[0]!)?.id;
+};
 
 /** The number beside the title. It always comes from the core. */
 const figure = (story: Story): [number, string] => {
@@ -82,7 +96,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   const saved = keep(place, () => { honest.textContent = `${about} This browser cannot save, so a reload starts from the beginning.`; });
 
   const company = choice.make({ mistake: !own }), map = netMap({
-    departments: company.departments, empty: 'Nothing has run yet.', crowded: 'This company is too large for the map. All steps are in the list.',
+    departments: company.departments, empty: '', crowded: 'This company is too large for the map. All steps are in the list.',
     signal: leaving,
     onPick: step => {
       if (!story.drafts.has(step) || story.output(step) !== undefined) story.show(step);
@@ -136,8 +150,8 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     save.textContent = text && text === kept ? 'Saved' : 'Save';
     save.toggleAttribute('aria-disabled', !text || text === kept);
 
-    // A model takes its time. The map stands from its first step on and fills up.
-    map.update(story.entries.length && company.rules ? planned : story.entries, {
+    // Before the run the map shows who works here. The lines come with the steps. A model takes its time, so its map fills up too.
+    map.update(story.entries.length && !company.rules ? story.entries : planned, {
       looks: story.looks(), shown: story.shown, open: story.open, focus: near(story), pick: story.canOpen,
       way: story.phase === 'found' && story.cause ? wayBack(story.entries, story.complaint!, story.cause.step) : [],
     });
@@ -168,7 +182,6 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     fresh();
     render();
     others.refresh();
-    map.prepare(planned);
   };
 
   save.addEventListener('click', async () => {

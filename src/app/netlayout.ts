@@ -5,6 +5,8 @@ export interface Room {
   head: number;
   /** The file the step wrote. Lines start here. */
   fileX: number; fileY: number;
+  /** How far from the middle a line may end. Nothing for a dot. */
+  reach: number;
 }
 /** Where the middle of a step stands. */
 export interface Spot extends Room { step: string; x: number; y: number; land: string }
@@ -13,6 +15,8 @@ export interface Link {
   from: Spot; to: Spot; bend: number;
   /** Where along the way the bend is: .5 is the middle. */
   lean: number;
+  /** Where it meets the pill: 0 is the middle, -1 and 1 are near its ends, so that it passes the words below. */
+  aim: number;
 }
 /** A department: the area around its steps. */
 export interface Land { name: string; spots: Spot[]; box: Box }
@@ -46,7 +50,7 @@ const SAMPLES = 16;
 /** How often the map starts anew, and the moves it tries each time for a company of about twenty steps. */
 const TRIES = 5, ROUNDS = 3000;
 /** How often the best map is improved after that, and how much it may change each time. */
-const KICKS = 16, KICK = 2500, HEAT = 500, REACH = 350;
+const KICKS = 9, KICK = 2500, HEAT = 500, REACH = 350;
 
 /** A line while the map is being laid out: some points on it, and the box around them. */
 interface Line extends Link { rank: number; dots: number[]; box: Box }
@@ -60,8 +64,8 @@ const dice = (seed = 7) => () => {
 };
 
 /** Start, pull and end of the curve: from the file to the step that read it. */
-export const curve = ({ from, to, bend, lean }: Link) => {
-  const x1 = from.x + from.fileX, y1 = from.y + from.fileY, x2 = to.x, y2 = to.y + to.head;
+export const curve = ({ from, to, bend, lean, aim }: Link) => {
+  const x1 = from.x + from.fileX, y1 = from.y + from.fileY, x2 = to.x + aim * to.reach, y2 = to.y + to.head;
   return [x1, y1, x1 + (x2 - x1) * lean - (y2 - y1) * bend, y1 + (y2 - y1) * lean + (x2 - x1) * bend, x2, y2] as const;
 };
 
@@ -90,7 +94,7 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
     depth.set(entry.step, Math.max(-1, ...reads.map(step => depth.get(step)!)) + 1);
     const spot = { step: entry.step, x: 0, y: 0, ...room(entry), land: land(entry) ?? '' };
     spots.set(entry.step, spot);
-    for (const step of reads) links.push({ from: spots.get(step)!, to: spot, bend: 0, lean: .5, rank: links.length, dots: [], box: { left: 0, top: 0, right: 0, bottom: 0 } });
+    for (const step of reads) links.push({ from: spots.get(step)!, to: spot, bend: 0, lean: .5, aim: 0, rank: links.length, dots: [], box: { left: 0, top: 0, right: 0, bottom: 0 } });
   }
   const all = [...spots.values()], names = [...new Set(all.map(spot => spot.land))];
   const lands: Land[] = names.filter(Boolean).map(name => ({
@@ -132,7 +136,7 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
       keepIn(spot);
     });
     lands.forEach(({ spots: group }) => { tidy(group); group.forEach(keepIn); });
-    links.forEach(link => { link.bend = (random() - .5) * .3; link.lean = .5; });
+    links.forEach(link => { link.bend = (random() - .5) * .3; link.lean = .5; link.aim = 0; });
   };
 
   const touching = new Map<Spot, Line[]>(all.map(spot => [spot, []]));
@@ -162,7 +166,7 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
     if (link.from === spot || link.to === spot) {
       const left = link.from === spot ? spot.x + spot.fileX + 12 : spot.x - spot.width / 2;
       const top = spot.y + spot.fileY + (spot.fileY === spot.head ? 14 : -8);
-      return inside(link, left, spot.x + spot.width / 2, top, spot.y + spot.height / 2) * 25;
+      return inside(link, left, spot.x + spot.width / 2, top, spot.y + spot.height / 2) * 90;
     }
     const w = spot.width / 2 + 4, h = spot.height / 2 + 2;
     const hits = inside(link, spot.x - w, spot.x + w, spot.y - h, spot.y + h);
@@ -175,7 +179,7 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
     let sum = 0;
     for (const one of some) {
       const { box } = one, middle = (box.left + box.right) / 2, half = titleWidth(one.name) / 2;
-      sum += inside(link, middle - half, middle + half, box.top + 4, box.top + TITLE - 4) * 40;
+      sum += inside(link, middle - half, middle + half, box.top + 4, box.top + TITLE - 4) * 110;
     }
     return sum;
   };
@@ -250,10 +254,10 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
       const kind = random();
       let moved = nothing, mine: ReadonlySet<Line>, undo: () => void, change: () => void;
       if (links.length && kind < .3) {
-        const link = pick(links), { bend, lean } = link;
+        const link = pick(links), { bend, lean, aim } = link;
         mine = new Set([link]);
-        change = () => { link.bend = (random() - .5) * .9; link.lean = .1 + random() * .8; };
-        undo = () => { link.bend = bend; link.lean = lean; };
+        change = () => { link.bend = (random() - .5) * .9; link.lean = .1 + random() * .8; link.aim = Math.floor(random() * 3) - 1; };
+        undo = () => { link.bend = bend; link.lean = lean; link.aim = aim; };
       } else {
         const spot = pick(all), other = pick(all), home = lands.find(one => one.name === spot.land), swap = kind > .92, rows = kind > .52 && kind < .58;
         moved = new Set(swap ? [spot, other] : kind < .58 && home ? home.spots : [spot]);
@@ -285,7 +289,7 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
 
   const effort = Math.min(1, Math.max(.3, 480 / (all.length * (links.length + 1)))), everywhere = new Set(all), every = new Set(links);
   const remember = () => {
-    const places = all.map(({ x, y }) => [x, y] as const), bends = links.map(({ bend, lean }) => ({ bend, lean }));
+    const places = all.map(({ x, y }) => [x, y] as const), bends = links.map(({ bend, lean, aim }) => ({ bend, lean, aim }));
     return () => {
       all.forEach((spot, i) => { [spot.x, spot.y] = places[i]!; });
       links.forEach((link, i) => { Object.assign(link, bends[i]); });
@@ -297,14 +301,15 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
   const straighten = (some: readonly Line[]) => {
     for (const link of some) {
       const alone = new Set([link]);
-      let least = around(nothing, alone), best = { bend: link.bend, lean: link.lean };
-      for (const lean of [.1, .3, .5, .7, .9]) {
-        for (let bend = -1; bend <= 1; bend += .05) {
-          link.bend = bend;
-          link.lean = lean;
-          trace(link);
-          const cost = around(nothing, alone);
-          if (cost < least) { least = cost; best = { bend, lean }; }
+      let least = around(nothing, alone), best = { bend: link.bend, lean: link.lean, aim: link.aim };
+      for (const aim of [0, -1, 1]) {
+        for (const lean of [.1, .3, .5, .7, .9]) {
+          for (let bend = -1; bend <= 1; bend += .1) {
+            Object.assign(link, { bend, lean, aim });
+            trace(link);
+            const cost = around(nothing, alone);
+            if (cost < least) { least = cost; best = { bend, lean, aim }; }
+          }
         }
       }
       Object.assign(link, best);

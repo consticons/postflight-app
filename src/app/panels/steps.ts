@@ -43,7 +43,7 @@ export const stepsPanel: DrawPanel = story => {
     return {
       body: [
         notice(`You changed the ${step}`, damaged.length
-          ? `${count(damaged.length, 'other result')} came out different.` : 'No other result changed.', damaged.at(-1) ?? step, story),
+          ? `${count(damaged.length, 'other result')} came out different.` : 'No other result changed.', story.noticed!, story),
         hint('The search is not told what you changed. Start with this result, or with any other that looks wrong to you.'),
         list(story, 'Steps'),
       ],
@@ -59,10 +59,10 @@ export const stepsPanel: DrawPanel = story => {
       ],
     };
   }
-  const { step, from, text } = story.company.complaint;
+  const { from, text } = story.company.complaint;
   return {
     body: [
-      notice(`${from} writes`, text(id => story.output(id)), step, story),
+      notice(`${from} writes`, text(id => story.output(id)), story.noticed!, story),
       hint('Or open any result that looks wrong to you.'),
       list(story, 'Steps'),
     ],
