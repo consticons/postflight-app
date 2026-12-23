@@ -58,13 +58,15 @@ test('real agents: the order story, stopped by a limit and by the check, and led
   await expect(page.getByText('The Finance agent did not finish')).toBeVisible();
   await expect(page.getByText('You have used all your AI calls for today.')).toBeVisible();
   await shot(page, desktop, info.outputPath('2-limit.png'));
-  await press(page, 'Use the fixed rule for this step');
+  await page.reload();
+  await expect(page.getByText('You have used all your AI calls for today.')).toBeVisible();
+  await press(page, 'Use fixed rules for the rest');
   await expect(title(page)).toHaveText('2 steps wait for you.');
   await press(page, 'Approve confirmation');
   await press(page, 'Approve shipping');
   await expect(title(page)).toHaveText('Everything is right again.');
-  await expect(page.getByText('The fixed rule did the work for quote and credit.')).toBeVisible();
-  await expect(page.getByText('11 steps ran again, 1 reused, 0 waiting. 7 steps never touched.')).toBeVisible();
+  await expect(page.getByText('The fixed rule did the work for quote,')).toBeVisible();
+  await expect(page.getByText('12 steps ran again, 0 reused, 0 waiting. 7 steps never touched.')).toBeVisible();
   await shot(page, desktop, info.outputPath('3-done.png'));
   expect(problems).toEqual([]);
 });
@@ -83,6 +85,48 @@ test('a sentence the model finds wrong shows its reason, and a mistake of your o
   await expect(page.getByText('The settlement says card, not voucher.')).toBeVisible();
   await expect(page.getByText('This is the step you broke.')).toBeVisible();
   await shot(page, info.project.name === 'desktop', info.outputPath('1-reason.png'));
+  expect(problems).toEqual([]);
+});
+
+test('a draft that does not match says so before it goes out, and what nobody could check is not called right', async ({ page }, info) => {
+  const desktop = info.project.name === 'desktop', problems = watch(page);
+  let text = 'We confirm 12 pieces.', verdict: Record<string, unknown> = { ok: false, field: 'text', found: '', why: 'The order says 120 pieces, not 12.' };
+  await fakeAgents(page, call => (call.task === 'check' ? { body: { answer: verdict as never } }
+    : call.step === 'confirmation' ? { body: { answer: { text } } } : follow(call)));
+  await page.goto(`${CONNECTED}#/run/ai`);
+  await press(page, 'Run the company');
+  await press(page, 'Open Shipping');
+  await press(page, 'This looks wrong');
+  await press(page, 'See what goes back');
+  await press(page, 'Rewind 12 steps');
+  await press(page, 'Change it and run again');
+  const card = page.getByRole('article').filter({ hasText: 'Would go out now' }).filter({ hasText: 'We confirm' });
+  await expect(card).toContainText('The order says 120 pieces, not 12.');
+  await shot(page, desktop, info.outputPath('1-draft.png'));
+  text = 'Dear customer, 120 pieces are on their way.';
+  verdict = { why: 'I cannot tell.' };
+  await press(page, 'Write it again');
+  await expect(page.getByText('not sure').first()).toBeVisible();
+  await press(page, 'Approve confirmation anyway');
+  await press(page, 'Approve shipping');
+  await expect(title(page)).toHaveText('Not everything is checked yet.');
+  await expect(page.getByText('Nobody could check the confirmation')).toBeVisible();
+  await shot(page, desktop, info.outputPath('2-unsure.png'));
+  verdict = { ok: true, why: '' };
+  await press(page, 'Check again');
+  await expect(title(page)).toHaveText('Everything is right again.');
+  expect(problems).toEqual([]);
+});
+
+test('nobody complains if the AI does not make the mistake', async ({ page }, info) => {
+  const problems = watch(page);
+  await fakeAgents(page, call => follow({ ...call, mistaken: false }));
+  await page.goto(`${CONNECTED}#/run/ai`);
+  await press(page, 'Run the company');
+  await expect(page.getByText('Nobody complained.')).toBeVisible();
+  await shot(page, info.project.name === 'desktop', info.outputPath('1-right.png'));
+  await page.getByRole('link', { name: 'Break a step yourself' }).click();
+  await expect(page).toHaveURL(/#\/break\/ai$/);
   expect(problems).toEqual([]);
 });
 

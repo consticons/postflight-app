@@ -99,6 +99,22 @@ export type StepFix = Pick<StepDef, 'run'> | Required<Pick<StepDef, 'retry'>>;
 /** An entry before it has its place in the chain. */
 export type NewEntry = Omit<StepEntry, keyof Chained> | Omit<RewindEntry, keyof Chained> | Omit<StopEntry, keyof Chained>;
 
+/** Everything a `Postflight` holds except the functions, as plain JSON. */
+export interface Snapshot {
+  log: LogEntry[];
+  /** Hash and content. */
+  results: [string, Json][];
+  branches: {
+    name: string;
+    /** The branch it was rewound from. */
+    from?: string;
+    /** The entry that counts for each step, by its place in the log. */
+    head: [step: string, seq: number][];
+  }[];
+  /** For every entry, which way to run its step was used: 0 for the first one, 1 after the first fix. -1 for no step. */
+  ways: number[];
+}
+
 export interface Finding {
   step: string;
   why: string;
@@ -141,6 +157,8 @@ export interface RerunOptions {
   by?: string;
   /** Asked for every step that leaves the company. Without a yes it is held. */
   approve?: (step: string) => boolean;
+  /** Who does the work of a step, if it is not its agent. Goes into the log. */
+  wroteBy?: (step: string) => string | undefined;
   /** Hears about every step as soon as it is decided. The next one waits for it. */
   onStep?: (step: string, what: keyof RerunResult) => void | Promise<void>;
 }

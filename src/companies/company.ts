@@ -21,6 +21,8 @@ export interface Company {
   instructions: Readonly<Record<string, string>>;
   /** Fixes for the mistakes the company brings itself, by step. */
   fixes: Readonly<Record<string, Fix>>;
+  /** What comes next for a step if the model gets it wrong with the right instruction as well, in this order. */
+  later?: Readonly<Record<string, readonly Fix[]>>;
   /** The fixed rule of every step whose agent is a model. It can step in when the model fails. */
   rules?: Readonly<Record<string, StepDef['run']>>;
 }

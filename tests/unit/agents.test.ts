@@ -94,8 +94,8 @@ for (const choice of companies) for (const way of ['instruction', 'check'] as Wa
       assert.ok(story.flight!.log.length >= done);
       await approveAll(story);
       same(story, clean, what);
-      const notes = story.flight!.log.filter(entry => entry.type === 'step' && entry.note?.startsWith('fixed rule')).length;
-      assert.equal(notes, how === 'rule' && !story.entry(broken).external ? 1 : 0, 'the log says who did it');
+      const notes = story.flight!.log.filter(entry => entry.type === 'step' && entry.note?.endsWith('written by the fixed rule')).length;
+      assert.equal(notes, how === 'rule' ? 1 : 0, 'the log says who did it');
       assert.equal(await story.flight!.verify(), true);
     }
   });
@@ -140,7 +140,7 @@ test('a step that fails after an approval: the approved step stays sent, and it 
   await story.approve('b');
   assert.deepEqual([story.halt?.step, story.error, story.drafts.size, story.again.held], ['c', '', 0, []]);
   assert.equal(story.output('b'), 2, 'what was approved is recorded');
-  assert.equal(story.hasSpare, false, 'no rule, so only another try');
+  assert.equal(story.hasSpare('c'), false, 'no rule, so only another try');
   last = () => 4;
   await story.goOn();
   assert.deepEqual(story.again, { ran: ['b', 'c'], reused: [], held: [] });
@@ -192,6 +192,163 @@ test('a sentence is checked by the model, once, and without an answer it is not 
   verdict = () => ({ ok: true, why: 'Right number.' });
   for (let i = 0; i < 2; i++) { story.leaveSearch(); await story.search('confirmation'); }
   assert.deepEqual([story.checks.get('confirmation')!.result, checks()], ['cleared', 2]);
+});
+
+test('a draft is checked before anybody approves it, and can be written again or by the fixed rule', async () => {
+  let text = 'We confirm 12 pieces.', verdict: Json = { ok: false, field: 'text', found: '', why: 'It is 120 pieces.' };
+  const { ask } = model(call => (call.task === 'check' ? verdict : call.step === 'confirmation' ? { text } : undefined));
+  const start = async () => {
+    const story = await begin(withModel(companies[0]!, { mistake: true }, ask));
+    await story.search('shipping');
+    await toFix(story);
+    await story.rerun();
+    return story;
+  };
+  let story = await start();
+  assert.deepEqual([story.draftChecks.get('confirmation')!.result, story.draftChecks.get('shipping')!.result], ['wrong', 'cleared']);
+  const sent = story.flight!.log.length;
+  text = 'We confirm 120 pieces.';
+  await story.goOn('again', 'confirmation');
+  assert.deepEqual([story.drafts.get('confirmation'), story.draftChecks.get('confirmation')!.result, story.flight!.log.length], [{ text }, 'cleared', sent]);
+  await approveAll(story);
+  same(story, await cleanRun(companies[0]!));
+
+  text = 'Yours truly.';
+  verdict = { why: '' };
+  story = await start();
+  assert.equal(story.draftChecks.get('confirmation')!.result, 'unsure');
+  await story.goOn('rule', 'confirmation');
+  assert.deepEqual([...story.drafts.keys()].sort(), ['confirmation', 'shipping']);
+  await approveAll(story);
+  same(story, await cleanRun(companies[0]!));
+  assert.deepEqual(story.spare, ['confirmation']);
+  assert.ok(story.flight!.log.some(entry => entry.type === 'step' && entry.note === 'approved by a person, written by the fixed rule'));
+});
+
+test('approved although nobody could check it: said so, and checked again later', async () => {
+  let verdict: () => Json = () => { throw new AgentError('visitor'); };
+  const { ask } = model(call => (call.task === 'check' ? verdict() : call.step === 'confirmation' ? { text: '120 pieces, promised.' } : undefined));
+  const story = await begin(withModel(companies[0]!, { mistake: true }, ask));
+  await story.search('shipping');
+  await toFix(story);
+  await story.rerun();
+  await approveAll(story);
+  assert.deepEqual([story.allRight, story.onlyUnsure, story.checks.get('confirmation')!.result], [false, true, 'unsure']);
+  verdict = () => ({ ok: true, why: '' });
+  await story.recheck();
+  assert.equal(story.allRight, true);
+});
+
+test('nobody complains if the model does not make the prepared mistake', async () => {
+  for (const choice of companies) {
+    const { ask } = model(call => (call.mistaken ? choice.make({ mistake: false }).steps.find(({ id }) => id === call.step)!.run(call.inputs) as Json : undefined));
+    assert.equal((await begin(withModel(choice, { mistake: true }, ask))).complains, false);
+    assert.equal((await begin(withModel(choice, { mistake: true }, model().ask))).complains, true);
+    assert.equal((await begin(choice.make({ mistake: true }))).complains, true);
+  }
+});
+
+test('used up: fixed rules do all the rest, also after a later rewind, and a reload knows it', async t => {
+  quiet(t);
+  let over = false;
+  const { ask } = model(() => { if (over) throw new AgentError('day'); return undefined; });
+  const company = withModel(companies[0]!, { mistake: true }, ask), clean = await cleanRun(companies[0]!);
+  const story = await begin(company);
+  await story.search('shipping');
+  await toFix(story);
+  over = true;
+  await story.rerun();
+  assert.equal(story.halt!.final, true);
+  const copy = new Story(company, () => {}, new AbortController().signal, async () => {});
+  await copy.restore(story.save()!);
+  assert.deepEqual(copy.halt, story.halt);
+  for (const one of [story, copy]) {
+    await one.goOn('rules');
+    assert.equal(one.halt, undefined);
+    assert.equal(one.spare.length, 12);
+  }
+  await approveAll(story);
+  same(story, clean);
+  const later = new Story(company, () => {}, new AbortController().signal, async () => {});
+  await later.restore(story.save()!);
+  same(later, clean);
+  assert.equal(later.spare.length, 12);
+});
+
+test('the same step wrong again: the next fix follows, not the one that did not help', async () => {
+  const { ask } = model((call, right) => (call.step === 'quote' ? { ...right as Fields, pieces: 7 } : undefined));
+  const company = withModel(companies[0]!, { mistake: true }, ask);
+  let story = await begin(company);
+  const seen: string[] = [];
+  for (let round = 0; round < 3; round++) {
+    await story.search('order');
+    assert.equal(story.cause!.step, 'quote');
+    seen.push(story.fix!.was);
+    await toFix(story);
+    await story.rerun();
+    const next = new Story(company, () => {}, new AbortController().signal, async () => {});
+    await next.restore(story.save()!);
+    story = next;
+  }
+  assert.deepEqual(seen, ['Write the quantity from the request into the quote.', company.instructions.quote, `${company.instructions.quote} ${CAREFUL}`]);
+  assert.equal(story.checks.get('quote')!.result, 'cleared');
+  assert.deepEqual(story.spare, ['quote']);
+});
+
+test('random visits always end right, and nothing leaves without a yes', async t => {
+  quiet(t);
+  let seed = 1;
+  const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const any = <T>(all: readonly T[]) => all[Math.floor(random() * all.length)]!;
+  for (let visit = 0; visit < 150; visit++) {
+    const choice = any(companies), own = random() < .5, what = `visit ${visit}`;
+    const { ask } = model((call, right) => {
+      if (random() < .12) throw new AgentError(any(['failed', 'visitor'] as const));
+      if (call.task === 'check') return any<Json>([{ ok: true, why: '' }, { why: '' }, { ok: false, field: 'text', why: 'x' }]);
+      if (random() > .15) return undefined;
+      const [field, value] = any(Object.entries(right as Fields));
+      return { ...right as Fields, [field]: typeof value === 'number' ? value + 3 : typeof value === 'boolean' ? !value : `${value}!` };
+    });
+    const company = withModel(choice, { mistake: !own }, ask), said = new Map<string, string>();
+    let story = await begin(company, own);
+    while (story.phase === 'ready') await story.run();
+    const { step } = any(story.entries.filter(entry => story.hasRule(entry.step)));
+    const other = (value: Json) => (typeof value === 'number' ? value + 1 : typeof value === 'boolean' ? !value : 'z');
+    // The model may have made a mistake here already, so the change starts from what it wrote.
+    if (own) while (!story.mistake) await story.breakStep(step, Object.fromEntries(Object.entries(story.output(step) as Fields).map(([key, value]) => [key, other(value)])));
+    for (let turn = 0; !(story.phase === 'done' && story.allRight); turn++) {
+      assert.ok(turn < 200, `${what} never ends: ${story.phase} ${JSON.stringify([story.halt, story.error, story.again, [...story.checks.values()].filter(check => check.result !== 'cleared'), [...story.drafts.keys()]])}`);
+      if (random() < .1) {
+        const copy = new Story(company, () => {}, new AbortController().signal, async () => {}, own);
+        await copy.restore(story.save()!);
+        story = copy;
+      }
+      const doubt = [...story.drafts.keys()].find(one => story.draftChecks.get(one)!.result !== 'cleared');
+      const wrong = [...story.checks.values()].find(check => check.result === 'wrong');
+      if (story.phase === 'found') {
+        if (!story.cause) { story.leaveSearch(); await story.recheck(); continue; }
+        await toFix(story);
+        await story.rerun(any(['instruction', 'check'] as const));
+      } else if (story.phase === 'fix') await story.rerun();
+      else if (story.halt) await story.goOn(turn > 60 ? 'rule' : any(['again', 'rule'] as const));
+      else if (wrong) await story.search(wrong.step);
+      else if (doubt && random() < .7) await story.goOn(any(['again', 'rule'] as const), doubt);
+      else if (story.drafts.size) {
+        const one = any([...story.drafts.keys()]);
+        said.set(`${story.branch} ${one}`, JSON.stringify(story.drafts.get(one)));
+        await story.approve(one);
+      } else if (story.phase === 'done') await story.recheck();
+      else await story.search(any(story.entries.filter(entry => entry.reads.length)).step);
+    }
+    const flight = story.flight!, seen = new Set<string>();
+    for (const entry of flight.log) if (entry.type === 'step' && entry.external && entry.branch !== 'main') {
+      const key = `${entry.branch} ${entry.step}`;
+      assert.ok(!seen.has(key), `${what}: ${key} was sent twice`);
+      seen.add(key);
+      assert.equal(JSON.stringify(flight.blobs.get(entry.out)), said.get(key), `${what}: ${key} was not approved`);
+    }
+    assert.equal(await flight.verify(), true);
+  }
 });
 
 test('a run can be recorded and shown again, always labelled', async () => {

@@ -2,6 +2,8 @@
 
 Ohne diese Schritte läuft Postflight mit festen Regeln weiter. **Mit einem echten Schlüssel ist noch nie etwas gelaufen**, geprüft ist alles nur mit nachgemachten Antworten. Plane beim ersten Mal also Zeit zum Ausprobieren ein.
 
+Du brauchst dafür ein Terminal und Node.js ab Version 22.18 (<https://nodejs.org>). Vor dem ersten Mal im Ordner des Repositorys einmal `npm ci` ausführen.
+
 Voraussetzung: Das Supabase-Projekt für Postflight gibt es schon, und die App kennt `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
 ## 1. Schlüssel holen und Ausgaben begrenzen
@@ -34,13 +36,15 @@ npx supabase db push
 npx supabase functions deploy agent
 ```
 
+`link` fragt, welches Projekt gemeint ist, und eventuell nach dem Datenbank-Passwort. Das hast du beim Anlegen des Projekts festgelegt, im Dashboard lässt es sich unter **Database**, **Settings** neu setzen.
+
 `db push` legt die Tabelle für die Limits an. Ohne sie antwortet die Funktion nicht, damit nie ungezählt Geld ausgegeben wird.
 
 ## 4. Prüfen
 
-1. `https://DEIN-PROJEKT.supabase.co/functions/v1/agent` im Browser öffnen. Dort muss `{"ready":true}` stehen.
+1. `https://DEIN-PROJEKT.supabase.co/functions/v1/agent` im Browser öffnen. Dort muss `{"ready":true}` stehen. Steht dort `false`, fehlt das Secret `ANTHROPIC_API_KEY` oder sein Name ist falsch geschrieben. Bei einer Fehlermeldung ist die Funktion noch nicht hochgeladen.
 2. In der App steht vor dem Start jetzt „Fixed rules“ und „Real AI agents“ zur Wahl.
-3. „Real AI agents“ wählen, die Firma laufen lassen und die Geschichte bis zum Ende durchgehen.
+3. „Real AI agents“ wählen, die Firma laufen lassen und die Geschichte bis zum Ende durchgehen. Steht dort „The AI agent did not answer.“, dann fehlt meist die Tabelle (`db push`), oder der Schlüssel ist ungültig oder ohne Guthaben. Der Grund steht in Supabase unter **Edge Functions**, `agent`, **Logs**.
 4. In Supabase unter **Table Editor**, `ai_calls`, zählt die Zahl mit.
 
 ## Kosten

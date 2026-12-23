@@ -23,7 +23,7 @@ export const foundPanel: DrawPanel = story => {
   const { cleared, first, unsure, suspects } = story.found!, cause = story.cause;
   const back = button('Back', () => story.leaveSearch(), 'quiet');
   const notSure = unsure.length
-    ? [el('p', { class: 'hint' }, `Not sure about ${unsure.map(({ step }) => stepName(step)).join(', ')}. There is no check for it.`)] : [];
+    ? [el('p', { class: 'hint' }, `Not sure about ${unsure.map(({ step }) => stepName(step)).join(', ')}. ${story.company.rules ? unsure[0]!.why : 'There is no check for it.'}`)] : [];
   const checked = cleared.filter(({ step }) => !story.isSource(step)).length;
   if (!cause) {
     return {
@@ -31,12 +31,12 @@ export const foundPanel: DrawPanel = story => {
         ? 'None of the checked ones is wrong.' : 'Each result follows from what the step read.'}`), ...notSure,
       ...(story.mistake && !suspects.includes(story.mistake.step)
         ? [el('p', { class: 'hint' }, `${stepName(story.complaint!)} does not build on the ${story.mistake.step} you changed.`)] : [])],
-      actions: [back],
+      actions: [back, ...(unsure.length && story.company.rules ? [button('Check again', () => story.search(story.complaint!))] : [])],
     };
   }
   return {
     body: [
-      ...(story.mistake?.step === cause.step
+      ...(story.isBroken(cause.step)
         ? [el('p', { class: 'hint found' }, 'This is the step you broke. The search was not told.')] : []),
       stepCard(story, cause.step),
       el('p', { class: 'hint' }, `${count(cleared.length, 'other step')} cleared.`),

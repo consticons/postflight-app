@@ -12,7 +12,7 @@ import { isSentence } from './jobs.ts';
  */
 export function withModel(choice: Choice, options: { mistake: boolean }, ask: Ask): Company {
   const company = choice.make(options), rules = choice.make({ mistake: false });
-  const fixes: Record<string, Fix> = {};
+  const fixes: Record<string, Fix> = {}, later: Record<string, Fix[]> = {}, spare: Record<string, StepDef['run']> = {};
 
   const steps = company.steps.map((def): StepDef => {
     const instruction = company.instructions[def.id];
@@ -21,20 +21,20 @@ export function withModel(choice: Choice, options: { mistake: boolean }, ask: As
     const agent = (how: Pick<AgentCall, 'mistaken' | 'careful'>): StepDef['run'] => (inputs: Inputs, stopped?: Json) => ask({
       company: choice.name, step: def.id, task: 'run', inputs, ...how, ...(stopped === undefined ? {} : { stopped }),
     });
-    const prepared = company.fixes[def.id], rule = rules.steps.find(({ id }) => id === def.id)!;
-    fixes[def.id] = prepared ? { ...prepared, run: agent({}) }
-      // The instruction was right and the model did not follow it, so all it can get is a reminder.
-      : { was: instruction, now: `${instruction} ${CAREFUL}`, run: agent({ careful: true }) };
+    const prepared = options.mistake ? company.fixes[def.id] : undefined, rule = rules.steps.find(({ id }) => id === def.id)!;
+    const careful = `${instruction} ${CAREFUL}`;
+    if (prepared) fixes[def.id] = { ...prepared, run: agent({}) };
+    // The instruction was right and the model did not follow it. It gets a reminder, and after that it is replaced.
+    later[def.id] = [{ was: instruction, now: careful, run: agent({ careful: true }) },
+      { was: careful, now: 'No model any more. A fixed rule does this step.', run: rule.run }];
+    spare[def.id] = rule.run;
     return {
       ...def,
-      run: agent(options.mistake && prepared ? { mistaken: true } : {}),
+      run: agent(prepared ? { mistaken: true } : {}),
       ...(isSentence(choice.name, def.id) ? { check: modelCheck(choice.name, rule, ask) } : {}),
     };
   });
-  return {
-    ...company, steps, fixes,
-    rules: Object.fromEntries(rules.steps.filter(({ id }) => fixes[id]).map(({ id, run }) => [id, run])),
-  };
+  return { ...company, steps, fixes, later, rules: spare };
 }
 
 /** A check that asks the model. What the rule would have written is right anyway. Without an answer the step is "not sure". */
@@ -47,7 +47,7 @@ function modelCheck(company: string, rule: StepDef, ask: Ask): NonNullable<StepD
     if (before) return before;
     try {
       const verdict = await ask({ company, step: rule.id, task: 'check', inputs, result }) as Verdict;
-      known.set(key, verdict);
+      if (verdict.ok !== undefined) known.set(key, verdict); // "not sure" may be asked again
       return verdict;
     } catch (error) {
       if (!(error instanceof AgentError)) throw error;

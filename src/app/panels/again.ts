@@ -25,14 +25,44 @@ function stopCard(story: Story, step: string, result: Json): HTMLElement {
 
 /** A step ended without a result. There is always a way on, and what is done stays done. */
 function haltCard(story: Story): HTMLElement {
-  const { step, why } = story.halt!, { agent } = story.entry(step);
+  const { step, why, final } = story.halt!, { agent } = story.entry(step);
   const tries = why ? [] : story.stops.filter(stop => stop.step === step).slice(-2);
   return el('article', { class: 'card ask' },
     el('h2', {}, why ? `The ${agent} did not finish` : `The check stopped the ${agent} twice`),
     ...tries.map(({ result }, i) => el('div', { class: 'row wrong' }, el('b', {}, i ? 'Second try' : 'First try'), el('span', { class: 'state' }, 'nobody read it'), fields(result))),
     el('div', { class: 'row' }, el('p', {}, `${why ? `${why} ` : ''}Everything before the ${step} is done and stays. The rest waits.`)),
     button('Try again', () => story.goOn()),
-    ...(story.hasSpare ? [button('Use the fixed rule for this step', () => story.goOn('rule'), 'quiet')] : []));
+    ...(final && story.hasSpare(step) ? [button('Use fixed rules for the rest', () => story.goOn('rules'), 'quiet')] : story.hasSpare(step) ? [button('Use the fixed rule for this step', () => story.goOn('rule'), 'quiet')] : []));
+}
+
+/** What would go out, what its check says, and the ways on. */
+function draftRows(story: Story, step: string): HTMLElement[] {
+  const check = story.draftChecks.get(step), doubt = !!story.company.rules && check !== undefined && check.result !== 'cleared';
+  const wrong = check?.result === 'wrong';
+  return [
+    el('div', { class: `row ${wrong ? 'wrong' : 'next'}` }, el('b', {}, 'Would go out now'), ...(doubt ? [el('span', { class: 'state' }, wrong ? 'does not match' : 'not sure')] : []),
+      fields(story.drafts.get(step), new Set(wrong && check.field ? [check.field] : []))),
+    ...(doubt ? [el('div', { class: 'row' }, el('p', {}, check.why)), button('Write it again', () => story.goOn('again', step))] : []),
+    ...(doubt && story.hasSpare(step) ? [button('Use the fixed rule for this step', () => story.goOn('rule', step), 'quiet')] : []),
+    button(doubt ? `Approve ${step} anyway` : `Approve ${step}`, () => story.approve(step), doubt ? 'quiet' : 'main'),
+  ];
+}
+
+/** Results that are wrong or that nobody could check. Only a model leaves some behind. */
+function openEnds(story: Story): HTMLElement[] {
+  if (!story.company.rules) return [];
+  const now = story.entries.map(({ step }) => step).filter(step => story.output(step) !== undefined).map(step => story.checks.get(step));
+  const wrong = now.filter(check => check?.result === 'wrong'), unsure = now.filter(check => check?.result === 'unsure');
+  return [
+    ...wrong.slice(0, 1).map(check => el('article', { class: 'card ask' },
+      el('h2', {}, `The ${story.entry(check!.step).agent} got it wrong`),
+      el('div', { class: 'row' }, el('p', {}, `The ${check!.step} does not follow from what the agent read. Look at it before you approve anything.`)),
+      button(`Open ${stepName(check!.step)}`, () => story.show(check!.step)))),
+    ...(unsure.length ? [el('article', { class: 'card ask' },
+      el('h2', {}, `Nobody could check ${listed(unsure.map(check => `the ${check!.step}`))}`),
+      el('div', { class: 'row' }, el('p', {}, unsure[0]!.why || 'The AI was not sure.')),
+      button('Check again', () => story.recheck()))] : []),
+  ];
 }
 
 /** Runs again: steps, held steps that wait for a yes, and what came out before and after. */
@@ -43,15 +73,14 @@ export const againPanel: DrawPanel = story => {
   const results = story.plan!.affected.filter(step => ran.includes(step) || reused.includes(step));
   return {
     body: [
-      ...(halt ? [haltCard(story)] : []),
+      ...(halt ? [haltCard(story)] : done ? openEnds(story) : []),
       ...story.stopped.filter(({ step }) => step !== halt?.step).map(({ step, result }) => stopCard(story, step, result)),
       ...(done && waiting.length ? [
         el('p', { class: 'hint' }, 'These would leave the company. They wait for your yes. In this demo nothing is really sent.'),
         ...waiting.map(step => el('article', { class: 'card ask', 'data-asks': step },
           el('h2', {}, stepName(step)),
           el('div', { class: 'row' }, el('b', {}, 'Sent before'), fields(story.previous(step))),
-          el('div', { class: 'row next' }, el('b', {}, 'Would go out now'), fields(story.drafts.get(step))),
-          button(`Approve ${step}`, () => story.approve(step)))),
+          ...draftRows(story, step))),
       ] : []),
       ...(blocked.length && done ? [el('p', { class: 'hint' }, `${blocked.map(stepName).join(', ')} will run after that.`)] : []),
       ...(story.spare.length ? [el('p', { class: 'hint' }, `The fixed rule did the work for ${listed(story.spare)}.`)] : []),

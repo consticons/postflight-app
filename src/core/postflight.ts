@@ -2,7 +2,7 @@ import { StepError } from './errors.ts';
 import { sha } from './hash.ts';
 import type {
   Check, Finding, FindResult, Inputs, Json, LogEntry, NewEntry, Place, RerunOptions, RerunResult, RewindPlan, RewindResult,
-  StepDef, StepEntry, StepFix,
+  Snapshot, StepDef, StepEntry, StepFix,
 } from './types.ts';
 
 /** Step id -> the log entry that currently counts on a branch. */
@@ -18,11 +18,13 @@ export class Postflight {
   /** Hash -> content. The same content is stored once. */
   readonly blobs = new Map<string, Json>();
   readonly defs = new Map<string, StepDef>();
+  /** Every way each step was run so far, the current one last. */
+  private readonly ways = new Map<string, StepDef[]>();
   readonly branches = new Map<string, Head>([['main', new Map()]]);
   /** Branch -> the branch it was rewound from. */
   private readonly origin = new Map<string, string>();
   /** How a step ran for this entry. After a fix, an older result must not be reused. */
-  private readonly ranWith = new WeakMap<StepEntry, Pick<StepDef, 'run' | 'retry'>>();
+  private readonly ranWith = new WeakMap<StepEntry, StepDef>();
 
   /* ---------- 1. Record ---------- */
 
@@ -39,9 +41,16 @@ export class Postflight {
     return hash;
   }
 
+  /** From now on the step runs this way. */
+  private define(def: StepDef): void {
+    if (this.defs.get(def.id) === def) return;
+    this.defs.set(def.id, def);
+    this.ways.set(def.id, [...this.ways.get(def.id) ?? [], def]);
+  }
+
   /** Runs a step and records what it read and what it wrote. */
   async step(def: StepDef, branch = 'main'): Promise<StepEntry> {
-    this.defs.set(def.id, def);
+    this.define(def);
     return this.execute(def, branch);
   }
 
@@ -170,9 +179,21 @@ export class Postflight {
 
   /** Checks one step. Without a check, or without a clear answer, the result is "unsure". */
   async check(step: string, branch = 'main'): Promise<Check> {
-    const entry = this.entry(step, branch), def = this.defs.get(step);
+    const entry = this.entry(step, branch);
+    return this.judge(step, entry.reads, this.blobs.get(entry.out) as Json);
+  }
+
+  /** Checks what a held step would send, before anybody says yes to it. */
+  checkDraft(step: string, branch: string, draft: Json): Promise<Check> {
+    const def = this.defs.get(step);
+    if (!def) throw new Error(`no way to run ${step}`);
+    return this.judge(step, this.reads(def, branch), draft);
+  }
+
+  private async judge(step: string, reads: StepEntry['reads'], output: Json): Promise<Check> {
+    const def = this.defs.get(step);
     if (!def?.check) return { step, result: 'unsure', why: 'no check for this step' };
-    const { ok, why = '', ...where } = await def.check(this.inputsOf(entry), this.blobs.get(entry.out) as Json);
+    const { ok, why = '', ...where } = await def.check(this.inputsOf({ reads }), output);
     return { step, result: ok === true ? 'cleared' : ok === false ? 'wrong' : 'unsure', why, ...where };
   }
 
@@ -232,20 +253,20 @@ export class Postflight {
     const change: StepFix = typeof fix === 'function' ? { run: fix } : fix, checked = 'retry' in change;
     if (checked && !def.check) throw new Error(`${id} has no check to build in`);
     if (head.has(id)) [id, ...this.descendants(id, name)].forEach(step => head.delete(step));
-    this.defs.set(id, { ...def, ...change });
+    this.define(fixed(def, change));
     return this.replay(name, options, { [id]: `${checked ? 'check added' : 'fixed'} by ${by}` });
   }
 
-  /** Goes on after a step failed: everything that still has no result gets its turn again. `notes` go into the log, by step. */
-  resume(name: string, options: RerunOptions = {}, notes: Record<string, string> = {}): Promise<RerunResult> {
-    return this.replay(name, options, notes);
+  /** Goes on after a step failed: everything that still has no result gets its turn again. */
+  resume(name: string, options: RerunOptions = {}): Promise<RerunResult> {
+    return this.replay(name, options);
   }
 
   /** From now on the step runs another way. Nothing runs yet. */
   change(id: string, run: StepDef['run']): void {
     const def = this.defs.get(id);
     if (!def) throw new Error(`no way to run ${id}`);
-    this.defs.set(id, { ...def, run });
+    this.define(fixed(def, { run }));
   }
 
   /** What a held step would send. Nothing leaves, and nothing is recorded except what a built-in check stopped. */
@@ -257,10 +278,10 @@ export class Postflight {
 
   /** A person said yes to exactly this content. It is recorded, then whatever waited for it runs. */
   async approve(step: string, name: string, content: Json, options: RerunOptions = {}): Promise<RerunResult> {
-    const def = this.defs.get(step), { by = 'a person', onStep } = options;
+    const def = this.defs.get(step), { by = 'a person', onStep, wroteBy } = options;
     if (!def) throw new Error(`no way to run ${step}`);
     if (this.head(name).has(step)) throw new Error(`${step} already has a result on ${name}`);
-    await this.execute(def, name, `approved by ${by}`, { content });
+    await this.execute(def, name, `approved by ${by}${written(wroteBy?.(step))}`, { content });
     await onStep?.(step, 'ran');
     const rest = await this.replay(name, options);
     return { ...rest, ran: [step, ...rest.ran] };
@@ -268,11 +289,11 @@ export class Postflight {
 
   /** Gives every step that has no result on the branch yet its turn. */
   private async replay(
-    name: string, { approve = () => false, onStep }: RerunOptions, notes: Record<string, string> = {},
+    name: string, { approve = () => false, onStep, wroteBy }: RerunOptions, fixes: Record<string, string> = {},
   ): Promise<RerunResult> {
     const head = this.head(name), result: RerunResult = { ran: [], reused: [], held: [] };
     for (const step of this.pending(name)) {
-      const def = this.defs.get(step), before = this.history(step, name)[0]!, note = notes[step];
+      const def = this.defs.get(step), before = this.history(step, name)[0]!, note = fixes[step];
       if (!def) throw new Error(`no way to run ${step}`);
       if (def.human && !note) continue; // people are not replayed
       let what: keyof RerunResult = 'ran';
@@ -284,7 +305,7 @@ export class Postflight {
       } else if (def.external && !approve(step)) { // nothing leaves the company without a yes
         what = 'held';
       } else {
-        await this.execute(def, name, note ?? 'run again');
+        await this.execute(def, name, `${note ?? 'run again'}${written(wroteBy?.(step))}`);
       }
       result[what].push(step);
       await onStep?.(step, what);
@@ -295,6 +316,49 @@ export class Postflight {
   private sameWay(entry: StepEntry, def: StepDef): boolean {
     const ran = this.ranWith.get(entry);
     return ran?.run === def.run && ran.retry === def.retry;
+  }
+
+  /* ---------- 6. Keep: everything but the functions ---------- */
+
+  snapshot(): Snapshot {
+    return {
+      log: [...this.log],
+      results: [...this.blobs],
+      branches: [...this.branches].map(([name, head]) => {
+        const from = this.origin.get(name);
+        return { name, ...(from === undefined ? {} : { from }), head: [...head].map(([step, entry]) => [step, this.log.indexOf(entry)]) };
+      }),
+      ways: this.log.map(entry => (entry.type === 'step' ? this.ways.get(entry.step)!.indexOf(this.ranWith.get(entry)!) : -1)),
+    };
+  }
+
+  /**
+   * Goes on where a snapshot ended. `ways` brings the functions: for each step every way it was run, in the same order.
+   * A snapshot that does not fit together is refused. Changed content is not, `checkLog` finds it.
+   */
+  static restore({ log, results, branches, ways: used }: Snapshot, ways: ReadonlyMap<string, readonly StepDef[]>): Postflight {
+    const flight = new Postflight();
+    for (const all of ways.values()) all.forEach(def => flight.define(def));
+    for (const [hash, content] of results) flight.blobs.set(hash, content);
+    log.forEach((entry, i) => {
+      if (entry.type === 'step') {
+        const def = ways.get(entry.step)?.[used[i]!];
+        if (!def) throw new Error(`no way to run ${entry.step} in entry ${i}`);
+        flight.ranWith.set(entry, def);
+      }
+      flight.log.push(Object.freeze(entry));
+    });
+    for (const { name, from, head } of branches) {
+      flight.branches.set(name, new Map(head.map(([step, seq]) => {
+        const entry = log[seq];
+        if (entry?.type !== 'step' || entry.step !== step) throw new Error(`no entry ${seq} for ${step}`);
+        return [step, entry];
+      })));
+      if (from === undefined) continue;
+      if (!flight.branches.has(from)) throw new Error(`no branch ${from}`);
+      flight.origin.set(name, from);
+    }
+    return flight;
   }
 
   /* ---------- Lookups that fail loudly ---------- */
@@ -311,6 +375,11 @@ export class Postflight {
     return entry;
   }
 }
+
+/** The step after a fix. */
+export const fixed = (def: StepDef, change: StepFix): StepDef => ({ ...def, ...change });
+
+const written = (by: string | undefined): string => (by ? `, written by ${by}` : '');
 
 /** Everything reachable from `id`, without `id` itself. */
 function walk(id: string, next: (id: string) => string[]): Set<string> {

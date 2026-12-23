@@ -2,7 +2,8 @@ import { canonical, type Inputs, type Json } from '../core/index.ts';
 
 /**
  * One question to a real AI agent. The browser names the step and hands over what the step read. It never sends an
- * instruction of its own, so the function that holds the key cannot be used for anything else.
+ * instruction of its own, so the function that holds the key is of little use for anything else. Results that visitors
+ * change do reach the model, as data and only a few hundred characters long.
  */
 export interface AgentCall {
   /** The name of the company, as in `companies`. */

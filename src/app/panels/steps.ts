@@ -49,6 +49,16 @@ export const stepsPanel: DrawPanel = story => {
       ],
     };
   }
+  if (!story.complains) {
+    return {
+      body: [
+        el('div', { class: 'complaint' }, el('p', { class: 'quote' }, 'Nobody complained.'),
+          el('p', {}, 'This time the AI did not make the mistake we expected. Open any result, or break a step yourself.'),
+          el('a', { class: 'btn', href: location.hash.replace('#/run', '#/break') }, 'Break a step yourself')),
+        list(story, 'Steps'),
+      ],
+    };
+  }
   const { step, from, text } = story.company.complaint;
   return {
     body: [
