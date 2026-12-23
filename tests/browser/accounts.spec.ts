@@ -164,6 +164,51 @@ test('an account can be deleted, with the password', async ({ page }, info) => {
   expect(problems).toEqual([]);
 });
 
+test('an account is kept as long as somebody can say so, and gone even if nobody hears of it', async ({ page }) => {
+  fakeOnly();
+  const { fake, title, press, follow, fill } = await begin(page, true, name => name);
+  fake.people.push({ id: crypto.randomUUID(), email: 'anna@example.com', password: 'long enough 1', confirmed: true });
+  await page.goto(`${CONNECTED}#/sign-in`);
+  await fill('anna@example.com', 'long enough 1');
+  await press('Sign in');
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+
+  // "Keep it" while the password is checked.
+  await page.route(/grant_type=password/, async route => {
+    await new Promise(done => setTimeout(done, 1500));
+    await route.fallback();
+  });
+  await follow('anna@example.com');
+  await follow('Delete account');
+  await fill(undefined, 'long enough 1');
+  const checked = page.waitForResponse(/grant_type=password/);
+  await press('Delete for good');
+  await follow('Keep it');
+  await checked;
+  await page.waitForTimeout(500);
+  await expect(title).toHaveText('Youraccount.');
+  expect(fake.people).toHaveLength(1);
+
+  // The account is deleted, but the answer gets lost. The first question about it as well.
+  let lost = true;
+  await page.route(/rpc\/delete_account/, async route => {
+    fake.people.splice(0);
+    await route.abort();
+  });
+  await page.route(/auth\/v1\/user/, route => (lost ? route.abort() : route.fallback()));
+  await follow('Delete account');
+  await fill(undefined, 'long enough 1');
+  await press('Delete for good');
+  await expect(page.getByRole('link', { name: 'Keep it' }), 'no way back any more').toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveText('No answer. Check your connection and try again.', { timeout: 40_000 });
+  lost = false;
+  await page.goto(`${CONNECTED}#/break`);
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByText('0 of 19 steps'), 'the open run is gone too').toBeVisible();
+});
+
 test('a forgotten password', async ({ page }, info) => {
   const email = someone();
   const { problems, title, press, follow, fill, shot, service } = await begin(page, info.project.name === 'desktop', name => info.outputPath(name), [WRONG, /status of 422/]);

@@ -156,22 +156,19 @@ export const newPasswordScreen: Screen = (root, signal) => {
   });
 };
 
-/** Forgets who was here and where they were. */
-const goodbye = () => {
-  typed = '';
-  goal = '#/break';
-  location.hash = '#/';
-};
-
-export const deleteScreen: Screen = root => {
+/** Leaves for good, if the password is right. */
+export const deleteScreen: Screen = (root, signal) => {
   if (!account?.user) return location.replace('#/sign-in');
   form(root, {
-    title: ['Delete your', 'account?'], lead: `${account.user.email} and all runs saved in this account are deleted for good.`, submit: 'Delete for good',
+    title: ['Delete your', 'account?'], lead: `${account.user.email} and all runs saved in this account are deleted for good. Runs you saved in this browser without an account stay.`, submit: 'Delete for good',
     fields: [{ name: 'password', label: 'Password', autocomplete: 'current-password' }],
     more: [link('#/account', 'Keep it'), link('#/forgot', 'Forgot your password?')],
     async send({ password }) {
-      await deleteAccount(password);
-      goodbye();
+      await deleteAccount(password, () => {
+        if (signal.aborted) return false; // "Keep it" was the last word
+        root.querySelector('.more')!.remove(); // from here on there is no way back
+        return true;
+      });
     },
   });
 };
@@ -181,7 +178,9 @@ export const accountScreen: Screen = root => {
   const leave = button('Sign out', async () => {
     leave.setAttribute('aria-disabled', 'true');
     await signOut();
-    goodbye();
+    typed = '';
+    goal = '#/break';
+    location.hash = '#/';
   });
   const said = news;
   news = '';

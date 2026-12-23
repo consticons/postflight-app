@@ -60,7 +60,7 @@ export class FakeSupabase implements Service {
         if (known?.password !== body.password) return refuse(400, 'invalid_credentials');
         return known!.confirmed ? send(200, this.session(known!)) : refuse(400, 'email_not_confirmed');
       case '/auth/v1/user':
-        if (!me) return refuse(403, 'bad_jwt');
+        if (!me) return refuse(403, id ? 'user_not_found' : 'bad_jwt');
         me.confirmed = true; // only the link in the email leads here without a password
         if (method === 'PUT') {
           if (body.password === me.password) return refuse(422, 'same_password');

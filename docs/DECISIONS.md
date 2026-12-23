@@ -151,3 +151,4 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **The check of the log offers "Show entry 8"** instead of jumping there, because the reason stands at the top. Change `src/app/panels/log.ts`.
 - **The map waits for the letters of the title,** 1.5 seconds at most, so that it looks the same after every reload. Change `letters` in `src/app/netmap.ts`.
 - **Deleting an account asks for the password again** and signs in with it first, because the computer may stand open. Runs saved in the browser stay, as after signing out. Change `deleteAccount` in `src/account/supabase.ts`.
+- **The sign-in for a deletion is a second one that is kept nowhere,** so it never replaces the sign-in of somebody else in another tab. At every start the app asks once whether the account still exists (`deleted` in `src/account/supabase.ts`). No answer counts as yes.

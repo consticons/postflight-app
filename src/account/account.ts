@@ -17,8 +17,11 @@ export interface Account {
   /** Sends a link that leads to a new password. Does not say whether there is an account. */
   forgot(email: string): Promise<void>;
   setPassword(password: string): Promise<void>;
-  /** Deletes the account of whoever is signed in and the runs in it, if the password is right. Signs out. */
-  deleteAccount(password: string): Promise<void>;
+  /**
+   * Deletes the account of whoever is signed in and the runs in it, if the password is right. Signs out.
+   * `last` is asked right before the step that cannot be undone. If it says no, the account stays.
+   */
+  deleteAccount(password: string, last: () => boolean): Promise<void>;
 }
 
 /** Its message is meant for the visitor. */
@@ -48,6 +51,7 @@ const WORDS: Record<string, string> = {
   session_not_found: 'You are not signed in any more. Ask for a new link.',
   otp_expired: 'This link does not work any more.',
   delete_failed: 'Your account could not be deleted. Nothing has changed.',
+  kept: 'Your account was not deleted.',
   offline: 'No answer. Check your connection and try again.',
 };
 

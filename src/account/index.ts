@@ -93,13 +93,19 @@ const inThisTab = async <T>(work: () => Promise<T>): Promise<T> => {
 };
 
 /** Signs out and removes the open visits from this browser. Runs that were saved in this browser stay. */
-export const signOut = (): Promise<void> => leave(() => account!.signOut());
-
-/** Deletes the account with its runs. Runs that were saved in this browser stay. */
-export const deleteAccount = (password: string): Promise<void> => leave(() => account!.deleteAccount(password));
-
-async function leave(how: () => Promise<void>): Promise<void> {
-  await inThisTab(how);
+export async function signOut(): Promise<void> {
+  await inThisTab(() => account!.signOut());
   holder = undefined;
   await clearVisits().catch(() => {});
+}
+
+/**
+ * Deletes the account with its runs, and starts the app again without them. Runs that were saved in this browser stay.
+ * `last` is asked right before the step that cannot be undone.
+ */
+export async function deleteAccount(password: string, last: () => boolean): Promise<void> {
+  const { id } = account!.user!;
+  await inThisTab(() => account!.deleteAccount(password, last));
+  history.replaceState(null, '', '#/');
+  await startAgain(id); // also if this page was left meanwhile and shows a run
 }
