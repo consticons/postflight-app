@@ -57,7 +57,7 @@ test('the whole order story', async ({ page }, info) => {
   await press('Approve shipping');
   await expect(title).toHaveText('Everything is right again.');
   await expect(page.getByText('11 steps ran again. 1 did not have to, because nothing it read had changed. 7 stayed as they were.')).toBeVisible();
-  await expect(page.getByText('The wrong confirmation and shipping had already gone out.')).toBeVisible();
+  await expect(page.getByText('The old confirmation and shipping had already gone out.')).toBeVisible();
   await expect(page.locator('.map [data-mark=right]')).toHaveCount(12);
   await shot('8-done');
   await expect(page.getByRole('link', { name: 'Now break a step yourself' })).toHaveAttribute('href', '#/break');

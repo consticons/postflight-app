@@ -96,7 +96,7 @@ export const againPanel: DrawPanel = story => {
       ...(done && !halt ? [el('p', { class: 'hint' }, [`${count(ran.length, 'step')} ran again.`,
         ...(reused.length ? [`${reused.length} did not have to, because nothing ${reused.length === 1 ? 'it' : 'they'} read had changed.`] : []),
         `${story.plan!.untouched.length} stayed as ${story.plan!.untouched.length === 1 ? 'it was' : 'they were'}.`].join(' '))] : []),
-      ...(sent.length && story.allRight ? [el('p', { class: 'hint' }, `The wrong ${listed(sent)} had already gone out. Postflight cannot take that back.`)] : []),
+      ...(sent.length && story.allRight ? [el('p', { class: 'hint' }, `The old ${listed(sent)} had already gone out. Postflight cannot take that back.`)] : []),
       ...(results.length ? [el('div', { class: 'heads', 'aria-hidden': 'true' }, el('span', {}, 'Before'), el('span', {}, 'After'))] : []),
       el('ol', { class: 'changes', 'aria-label': 'Before and after' }, ...results.map(step => {
         const name = el('button', { type: 'button', 'aria-disabled': !done && 'true' }, stepName(step));

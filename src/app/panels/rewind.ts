@@ -12,7 +12,7 @@ export const previewPanel: DrawPanel = story => {
   return {
     body: [
       ...(story.fix ? [] : [el('p', { class: 'hint' }, 'There is no prepared fix for this step, so the preview ends here.')]),
-      group(affected.length, 'undone', names(affected)),
+      group(affected.length, 'undone', affected.length > 1 ? `The ${affected[0]} and everything built on it: ${names(affected.slice(1))}` : names(affected)),
       group(untouched.length, 'stay as they are', names(untouched)),
       ...(alreadySent.length ? [el('div', { class: 'group' },
         el('b', { class: 'big' }, String(alreadySent.length)), el('h2', {}, affected.length > 1 ? `of the ${affected.length} already sent` : 'already sent'),
