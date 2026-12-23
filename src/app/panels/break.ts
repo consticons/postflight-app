@@ -58,7 +58,7 @@ export function breakPanel(story: Story): Panel {
     }
   };
   const form = el('div', { class: 'card break', role: 'group', 'aria-label': `Change the ${step}` },
-    el('h2', {}, 'Make it wrong'), ...inputs.map(({ row }) => row), problem);
+    el('h2', {}, 'Make it wrong'), el('p', { class: 'enough' }, 'One wrong value is enough.'), ...inputs.map(({ row }) => row), problem);
   form.addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.target instanceof HTMLInputElement) go();
   });

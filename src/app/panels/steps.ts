@@ -22,8 +22,9 @@ const notice = (who: string, text: string, step: string, story: Story) => el('di
   el('p', { class: 'agent' }, who), el('p', { class: 'quote' }, text), button(`Open ${stepName(step)}`, () => story.show(step)));
 
 export const stepsPanel: DrawPanel = story => {
-  if (story.phase === 'ready' && story.own) {
-    return { body: [hint('First the company runs without a mistake. Then you break one step.')] };
+  if (story.phase === 'ready') {
+    return { body: [hint(story.own ? 'First every agent does its job. Then you break one step, and Postflight looks for it.'
+      : story.company.rules ? 'Run it and see if somebody complains.' : 'One agent in here makes a small mistake. Run it and see who notices.')] };
   }
   if (story.phase !== 'ran') return { body: [...(story.busy && story.company.rules ? [working()] : []), list(story, 'Steps')] };
 
@@ -39,13 +40,15 @@ export const stepsPanel: DrawPanel = story => {
     };
   }
   if (story.mistake) {
-    const { mistake: { step }, damaged } = story;
+    const { mistake: { step }, damaged } = story, changed = new Set([step, ...damaged]);
     return {
       body: [
         notice(`You changed the ${step}`, damaged.length
-          ? `${count(damaged.length, 'other result')} came out different.` : 'No other result changed.', story.noticed!, story),
-        hint('The search is not told what you changed. Start with this result, or with any other that looks wrong to you.'),
-        list(story, 'Steps'),
+          ? `${count(damaged.length, 'other result')} came out different.` : 'No other result changed. Your mistake stayed in this step.', story.noticed!, story),
+        hint('Can Postflight find where it began? It is not told what you changed. Start with this result, or with any other that looks wrong.'),
+        list(story, 'Changed by your mistake', step => changed.has(step)),
+        hint('These results are the same as before.'),
+        list(story, 'Not changed', step => !changed.has(step)),
       ],
     };
   }

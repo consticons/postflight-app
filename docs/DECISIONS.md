@@ -153,3 +153,9 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Deleting an account asks for the password again** and signs in with it first, because the computer may stand open. Runs saved in the browser stay, as after signing out. Change `deleteAccount` in `src/account/supabase.ts`.
 - **The sign-in for a deletion is a second one that is kept nowhere,** so it never replaces the sign-in of somebody else in another tab. At every start the app asks once whether the account still exists (`deleted` in `src/account/supabase.ts`). No answer counts as yes.
 - **Large own logs: the map shows a part,** the step somebody looks at and what it builds on, the nearest first, at most 36 steps (20 on a phone). The panel says so. What was built on the step later is only in the panel. Change `partOf` in `src/app/screens/own-log.ts`.
+
+## Words of the first visit
+
+- **Open:** two people without any knowledge of the app (played by subagents) read "goes back" as goods or money being returned, and did not see that the example already holds a mistake.
+- **Chosen:** the app says "undone" for what a rewind takes away, "Rewind" stays the name of the action. Before a run the title is "Pick a company." and one sentence says what will happen. After a mistake of your own the changed results stand first in the list. Step names, "source" and "did its job" stay, because SPEC.md and the film use them.
+- **To change it:** `title` in `src/app/screens/company.ts`, `src/app/panels/rewind.ts`, `src/app/panels/steps.ts`.
