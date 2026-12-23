@@ -132,7 +132,7 @@ test('a chain may count from any number, but it has to start at its beginning', 
   assert.deepEqual((await readLog(text(chain.slice(1)))).broken, { line: 1, missing: false, why: 'Something before it is missing.' });
 });
 
-test('a text and a record with the same hash stay apart', async () => {
+test('a text and a record with the same characters stay apart', async () => {
   const { flight } = await readLog(text([entry(0, 'a', [], { x: 1 }), entry(1, 'b', [], '{"x":1}')]));
   assert.deepEqual([flight.output('a'), flight.output('b')], [{ x: 1 }, '{"x":1}']);
 });

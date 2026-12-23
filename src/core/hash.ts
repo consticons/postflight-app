@@ -11,9 +11,8 @@ const sorted = (value: unknown): unknown => {
 /** JSON with sorted keys, so that the same content always gives the same text. */
 export const canonical = (value: unknown): string => JSON.stringify(sorted(value));
 
-/** SHA-256 as hex. Text is hashed as it is, everything else as canonical JSON. */
+/** SHA-256 of the canonical JSON, as hex. Text is hashed with its quotation marks, so `12` and `"12"` differ. */
 export async function sha(value: unknown): Promise<string> {
-  const text = typeof value === 'string' ? value : canonical(value);
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(value)));
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }

@@ -1,7 +1,7 @@
 import { sha } from './hash.ts';
 import type {
   Check, Finding, FindResult, Inputs, Json, LogEntry, NewEntry, Place, RerunOptions, RerunResult, RewindPlan, RewindResult,
-  StepDef, StepEntry, StepFix,
+  Snapshot, StepDef, StepEntry, StepFix,
 } from './types.ts';
 
 /** Step id -> the log entry that currently counts on a branch. */
@@ -17,11 +17,13 @@ export class Postflight {
   /** Hash -> content. The same content is stored once. */
   readonly blobs = new Map<string, Json>();
   readonly defs = new Map<string, StepDef>();
+  /** Every way each step was run so far, the current one last. */
+  private readonly ways = new Map<string, StepDef[]>();
   readonly branches = new Map<string, Head>([['main', new Map()]]);
   /** Branch -> the branch it was rewound from. */
   private readonly origin = new Map<string, string>();
   /** How a step ran for this entry. After a fix, an older result must not be reused. */
-  private readonly ranWith = new WeakMap<StepEntry, Pick<StepDef, 'run' | 'retry'>>();
+  private readonly ranWith = new WeakMap<StepEntry, StepDef>();
 
   /* ---------- 1. Record ---------- */
 
@@ -38,9 +40,16 @@ export class Postflight {
     return hash;
   }
 
+  /** From now on the step runs this way. */
+  private define(def: StepDef): void {
+    if (this.defs.get(def.id) === def) return;
+    this.defs.set(def.id, def);
+    this.ways.set(def.id, [...this.ways.get(def.id) ?? [], def]);
+  }
+
   /** Runs a step and records what it read and what it wrote. */
   async step(def: StepDef, branch = 'main'): Promise<StepEntry> {
-    this.defs.set(def.id, def);
+    this.define(def);
     return this.execute(def, branch);
   }
 
@@ -228,7 +237,7 @@ export class Postflight {
     const change: StepFix = typeof fix === 'function' ? { run: fix } : fix, checked = 'retry' in change;
     if (checked && !def.check) throw new Error(`${id} has no check to build in`);
     if (head.has(id)) [id, ...this.descendants(id, name)].forEach(step => head.delete(step));
-    this.defs.set(id, { ...def, ...change });
+    this.define(fixed(def, change));
     return this.replay(name, options, { [id]: `${checked ? 'check added' : 'fixed'} by ${by}` });
   }
 
@@ -281,6 +290,49 @@ export class Postflight {
     return ran?.run === def.run && ran.retry === def.retry;
   }
 
+  /* ---------- 6. Keep: everything but the functions ---------- */
+
+  snapshot(): Snapshot {
+    return {
+      log: [...this.log],
+      results: [...this.blobs],
+      branches: [...this.branches].map(([name, head]) => {
+        const from = this.origin.get(name);
+        return { name, ...(from === undefined ? {} : { from }), head: [...head].map(([step, entry]) => [step, this.log.indexOf(entry)]) };
+      }),
+      ways: this.log.map(entry => (entry.type === 'step' ? this.ways.get(entry.step)!.indexOf(this.ranWith.get(entry)!) : -1)),
+    };
+  }
+
+  /**
+   * Goes on where a snapshot ended. `ways` brings the functions: for each step every way it was run, in the same order.
+   * A snapshot that does not fit together is refused. Changed content is not, `checkLog` finds it.
+   */
+  static restore({ log, results, branches, ways: used }: Snapshot, ways: ReadonlyMap<string, readonly StepDef[]>): Postflight {
+    const flight = new Postflight();
+    for (const all of ways.values()) all.forEach(def => flight.define(def));
+    for (const [hash, content] of results) flight.blobs.set(hash, content);
+    log.forEach((entry, i) => {
+      if (entry.type === 'step') {
+        const def = ways.get(entry.step)?.[used[i]!];
+        if (!def) throw new Error(`no way to run ${entry.step} in entry ${i}`);
+        flight.ranWith.set(entry, def);
+      }
+      flight.log.push(Object.freeze(entry));
+    });
+    for (const { name, from, head } of branches) {
+      flight.branches.set(name, new Map(head.map(([step, seq]) => {
+        const entry = log[seq];
+        if (entry?.type !== 'step' || entry.step !== step) throw new Error(`no entry ${seq} for ${step}`);
+        return [step, entry];
+      })));
+      if (from === undefined) continue;
+      if (!flight.branches.has(from)) throw new Error(`no branch ${from}`);
+      flight.origin.set(name, from);
+    }
+    return flight;
+  }
+
   /* ---------- Lookups that fail loudly ---------- */
 
   private head(branch: string): Head {
@@ -295,6 +347,9 @@ export class Postflight {
     return entry;
   }
 }
+
+/** The step after a fix. */
+export const fixed = (def: StepDef, change: StepFix): StepDef => ({ ...def, ...change });
 
 /** Everything reachable from `id`, without `id` itself. */
 function walk(id: string, next: (id: string) => string[]): Set<string> {
