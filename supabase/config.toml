@@ -1,0 +1,6 @@
+project_id = "postflight"
+
+[functions.agent]
+# Visitors without an account may use it. The function itself checks every call and counts it.
+verify_jwt = false
+import_map = "./functions/agent/deno.json"

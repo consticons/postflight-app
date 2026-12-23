@@ -6,3 +6,5 @@ dist/
 test-results/
 playwright-report/
 .vite/
+supabase/.temp/
+supabase/.branches/
