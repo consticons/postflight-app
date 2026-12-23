@@ -171,6 +171,7 @@ test('a link that was used or is too old says so', async ({ page }) => {
   await expect(title).toHaveText('Welcomeback.');
   await expect(page.getByRole('alert')).toContainText('This link does not work any more.');
   await expect(page).toHaveURL(`${CONNECTED}#/sign-in`);
+  await expect(page.getByRole('link', { name: 'Forgot your password?' })).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -235,6 +236,42 @@ test('somebody else on the same computer does not find the open run', async ({ p
   await page.reload();
   await enter('ben@example.com');
   await expect(page.getByRole('button', { name: 'Run the company' })).toBeVisible();
+});
+
+test('signing out in one tab closes the run in the other one', async ({ page, context }) => {
+  fakeOnly();
+  const { fake, press, fill, title } = await begin(page, true, name => name);
+  for (const name of ['anna', 'ben']) fake.people.push({ id: crypto.randomUUID(), email: `${name}@example.com`, password: 'long enough 1', confirmed: true });
+  await page.goto(`${CONNECTED}#/sign-in`);
+  await fill('anna@example.com', 'long enough 1');
+  await press('Sign in');
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+  await press('Save');
+  await press('Start over');
+  await press('Run the company'); // still running while she signs out
+
+  const other = await context.newPage();
+  await fake.serve(other);
+  await other.goto(`${CONNECTED}#/account`);
+  await other.getByRole('button', { name: 'Sign out' }).click();
+  await expect(other.getByRole('link', { name: 'Create account' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByText('Nothing has run yet.')).toBeVisible();
+  await page.waitForTimeout(4000); // longer than the run would have taken
+  await page.reload();
+  await expect(page.getByText('Nothing has run yet.'), 'nothing was written afterwards').toBeVisible();
+
+  // Signing in again elsewhere does not close what somebody without an account has open.
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+  await other.goto(`${CONNECTED}#/sign-in`);
+  await other.getByLabel('Email').fill('ben@example.com');
+  await other.getByLabel('Password').fill('long enough 1');
+  await other.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('link', { name: 'ben@example.com' })).toBeVisible();
+  await expect(title).toHaveText('Break any step.');
+  expect(fake.rows.map(row => row.user_id), 'only what Anna saved herself').toEqual([fake.people[0]!.id]);
 });
 
 test('without a network the run goes on, and the app says what was not saved', async ({ page }, info) => {

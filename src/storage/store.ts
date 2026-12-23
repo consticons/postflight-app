@@ -23,3 +23,5 @@ export interface Store {
 
 /** The store has no more room for this. */
 export class FullError extends Error {}
+/** This text alone is too large for the store. */
+export class LargeError extends Error {}

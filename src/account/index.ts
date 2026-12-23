@@ -8,6 +8,12 @@ const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = (import.m
 /** Nothing as long as Supabase is not connected. The app shows no sign-in then. */
 export let account: Account | undefined;
 
+/**
+ * Whoever was signed in is gone, for example signed out in another tab. This tab still holds their run in memory, so
+ * nothing is written any more until it starts again.
+ */
+export let closed = false;
+
 /** Whose visits this browser keeps. */
 const OWNER = 'owner';
 /** A browser that does not answer must not keep the first screen empty. */
@@ -42,6 +48,13 @@ export async function connect(home: string): Promise<Arrived | undefined> {
   const { supabaseAccount } = await import('./supabase.ts');
   const { account: found, failed } = await supabaseAccount(url, key, home, arrival);
   account = found;
+  let person = account.user?.id;
+  account.watch(() => {
+    const before = person;
+    person = account!.user?.id;
+    if (!before) void takeOver();
+    else if (before !== person && !leaving) void startAgain(before);
+  });
   await Promise.race([takeOver(), new Promise(done => setTimeout(done, PATIENCE))]);
   if (failed) return { to: 'failed', error: new AccountError(failed === 'access_denied' ? 'otp_expired' : failed).message };
   return arrival && { to: arrival.reset ? 'reset' : 'in' };
@@ -58,8 +71,22 @@ export async function signUp(email: string, password: string): Promise<'in' | 'm
   return how;
 }
 
+/** Drops everything of the person who is gone, on the screen too. Visits of whoever came after them stay. */
+async function startAgain(gone: string): Promise<void> {
+  closed = true;
+  const clear = async () => { if (await store.get(OWNER) === gone) await clearVisits(); };
+  await Promise.race([clear().catch(() => {}), new Promise(done => setTimeout(done, PATIENCE))]);
+  location.reload();
+}
+
+/** The visitor signs out here. This tab shows no run then, so it can simply go on. */
+let leaving = false;
+
 /** Signs out and removes the open visits from this browser. Runs that were saved in this browser stay. */
 export async function signOut(): Promise<void> {
-  await account!.signOut();
-  await clearVisits().catch(() => {});
+  leaving = true;
+  try {
+    await account!.signOut();
+    await clearVisits().catch(() => {});
+  } finally { leaving = false; }
 }

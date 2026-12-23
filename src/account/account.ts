@@ -44,7 +44,7 @@ const WORDS: Record<string, string> = {
   over_request_rate_limit: 'Too many tries. Wait a few minutes.',
   reauthentication_needed: 'Your sign-in is too old for that. Ask for a new link.',
   session_not_found: 'You are not signed in any more. Ask for a new link.',
-  otp_expired: 'This link does not work any more. Sign in, or ask for a new link.',
+  otp_expired: 'This link does not work any more.',
   offline: 'No answer. Check your connection and try again.',
 };
 

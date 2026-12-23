@@ -1,5 +1,5 @@
 import { account } from '../../account/index.ts';
-import { FullError, type Item, RUNS, runs, store, type Store } from '../../storage/index.ts';
+import { FullError, type Item, LargeError, RUNS, runs, store, type Store } from '../../storage/index.ts';
 import { el } from '../dom.ts';
 import { seal } from '../keep.ts';
 import type { Story } from '../story.ts';
@@ -17,7 +17,7 @@ export const runTitle = (company: string, { own, mistake, allRight, cause }: Pic
 export const saveRun = async (screen: string, title: string, text: string): Promise<void> =>
   runs().put(`${RUNS}${screen}/${crypto.randomUUID()}`, await seal(text), title);
 
-export const whySaveFailed = (error: unknown): string => error instanceof FullError
+export const whySaveFailed = (error: unknown): string => error instanceof LargeError ? 'This run is too large for your account.' : error instanceof FullError
   ? 'Your account is full. Delete a saved run first.' : account?.user
     ? 'Not saved. Check your connection and try again.' : 'Not saved. This browser does not allow it.';
 
@@ -36,7 +36,7 @@ export function savedRuns(current: string, reopen: () => void, signal: AbortSign
     problem = '';
     try {
       await work();
-    } catch (error) { problem = error instanceof FullError ? whySaveFailed(error) : sorry; }
+    } catch (error) { problem = error instanceof FullError || error instanceof LargeError ? whySaveFailed(error) : sorry; }
     await draw();
   };
 
@@ -58,11 +58,19 @@ export function savedRuns(current: string, reopen: () => void, signal: AbortSign
   };
 
   const move = (from: Item[], to: Store) => attempt(async () => {
+    let large: LargeError | undefined;
     for (const { id, title } of from.toReversed()) { // the oldest first, so that the order stays
       const text = await store.get(id);
-      if (text !== undefined) await to.put(id, text, title);
+      try {
+        if (text !== undefined) await to.put(id, text, title);
+      } catch (error) {
+        if (!(error instanceof LargeError)) throw error;
+        large = error; // it stays here, the others still go
+        continue;
+      }
       await store.remove(id);
     }
+    if (large) throw large;
   }, 'Not everything could be moved. Try again.');
 
   const row = ({ id, title, at }: Item): HTMLElement => {

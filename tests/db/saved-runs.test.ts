@@ -5,7 +5,7 @@ import { execFile } from 'node:child_process';
 import test, { after } from 'node:test';
 import { promisify } from 'node:util';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { FullError } from '../../src/storage/store.ts';
+import { FullError, LargeError } from '../../src/storage/store.ts';
 import { CLOUD_LIMIT, supabaseStore } from '../../src/storage/supabase.ts';
 import { storeSuite } from '../unit/store-suite.ts';
 
@@ -73,7 +73,7 @@ test('the server sets the time, and one account has limits', async () => {
   const { client, id } = await person(), store = supabaseStore(client, id), table = client.from('saved_runs');
   const { data } = await table.insert({ id: 'early', body: '', saved_at: '2001-01-01' }).select('saved_at').single();
   assert.ok(Date.parse(data!.saved_at) > Date.now() - 60_000);
-  await assert.rejects(store.put('large', 'ä'.repeat(CLOUD_LIMIT / 2 + 1)), FullError);
+  await assert.rejects(store.put('large', 'ä'.repeat(CLOUD_LIMIT / 2 + 1)), LargeError);
   assert.equal((await table.insert({ id: 'large', body: 'ä'.repeat(CLOUD_LIMIT / 2 + 1) })).error?.code, '23514', 'the database says the same');
   assert.equal((await table.insert(Array.from({ length: 98 }, (_, i) => ({ id: `r${i}`, body: '' })))).error, null);
   // Two at once for the last place.

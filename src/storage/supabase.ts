@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { FullError, type Store } from './store.ts';
+import { FullError, LargeError, type Store } from './store.ts';
 
 const TABLE = 'saved_runs';
 /** The table refuses longer texts, see supabase/migrations. */
@@ -28,7 +28,7 @@ export function supabaseStore(client: SupabaseClient, user: string): Store {
   return {
     get: id => then(async () => check(await table().select('body').eq('user_id', user).eq('id', id).maybeSingle().retry(false))?.body as string | undefined),
     put: (id, text, title = '') => then(async () => {
-      if (new TextEncoder().encode(text).length > CLOUD_LIMIT) throw new FullError('too large');
+      if (new TextEncoder().encode(text).length > CLOUD_LIMIT) throw new LargeError('too large');
       check(await table().upsert({ user_id: user, id, title, body: text }));
     }),
     remove: id => then(async () => { check(await table().delete().eq('user_id', user).eq('id', id)); }),

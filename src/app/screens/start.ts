@@ -9,6 +9,13 @@ import { HONEST } from '../text.ts';
 
 /** First screen. Sign-in is offered only while Supabase is connected. Whoever is signed in goes straight on. */
 export const startScreen: Screen = (root, signal) => {
+  // If the network is slow, it turns out later that somebody is signed in.
+  const now = new AbortController(), again = AbortSignal.any([signal, now.signal]);
+  account?.watch(() => {
+    now.abort();
+    root.replaceChildren();
+    void startScreen(root, signal);
+  }, again);
   const picture = el('div', { class: 'picture' }), offered = account && !account.user;
   root.append(el('section', { class: 'start' },
     el('div', { class: 'wrap' },
@@ -29,6 +36,6 @@ export const startScreen: Screen = (root, signal) => {
   void runCompany(steps()).then(async flight => {
     const entries = stepEntries(flight);
     const plan = await planNet({ items: entries, width: 1000, height: 640, departments });
-    if (!signal.aborted) picture.append(drawNet(entries, plan).element);
+    if (!again.aborted) picture.append(drawNet(entries, plan).element);
   }).catch(console.error); // the picture is missing then, the screen still works
 };

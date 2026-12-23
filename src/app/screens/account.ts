@@ -11,7 +11,7 @@ const SHORTEST = 8;
 let goal = '#/break';
 export const rememberCompany = (): void => { if (/^#\/(run|break)\b/.test(location.hash)) goal = location.hash; };
 
-/** Said once on the next sign-in screen, for example that a link is too old. */
+/** Said once on the next sign-in or account screen, for example that a link is too old. */
 let news = '';
 export const announce = (text: string): void => { news = text; };
 
@@ -157,7 +157,9 @@ export const accountScreen: Screen = root => {
     goal = '#/break';
     location.hash = '#/';
   });
-  root.replaceChildren(page(['Your', 'account.'], account.user.email,
-    el('h2', {}, 'Saved runs stay'), el('p', {}, 'They wait in your account. A run that is open and not saved is removed from this browser when you sign out.'),
+  const said = news;
+  news = '';
+  root.replaceChildren(page(['Your', 'account.'], account.user.email, ...(said ? [el('p', { class: 'problem', role: 'alert' }, said)] : []),
+    el('h2', {}, 'Saved runs stay'), el('p', {}, 'Runs in your account wait there for you. Runs you saved in this browser without an account stay in this browser. A run that is open and not saved is removed when you sign out.'),
     el('div', { class: 'ways' }, leave, el('a', { class: 'btn quiet', href: '#/forgot' }, 'Change password'))));
 };

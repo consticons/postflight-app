@@ -45,9 +45,9 @@ Stimmt die Adresse nicht genau, führen die Links in den E-Mails an die falsche 
 
 ## 4. E-Mails verschicken
 
-Supabase verschickt E-Mails ohne eigenen Mailserver nur zum Ausprobieren: sehr wenige pro Stunde und nur an Adressen aus deinem Supabase-Team. Für deinen ersten Test reicht das.
+Supabase verschickt E-Mails ohne eigenen Mailserver nur zum Ausprobieren: zwei pro Stunde und nur an Adressen aus deinem Supabase-Team (Stand Dezember 2026). Eine Registrierung und ein neues Passwort brauchen das schon auf.
 
-Bevor andere sich anmelden, brauchst du einen eigenen Versanddienst. Dessen Zugangsdaten trägst du unter **Authentication**, **Emails**, **SMTP Settings** ein. Welcher Dienst es wird, ist deine Entscheidung.
+Bevor andere sich anmelden, brauchst du einen eigenen Versanddienst. Dessen Zugangsdaten trägst du unter **Authentication**, **Emails**, **SMTP Settings** ein. Danach sind 30 E-Mails pro Stunde erlaubt, die Zahl lässt sich unter **Rate Limits** ändern. Welcher Dienst es wird, ist deine Entscheidung.
 
 ## 5. Die zwei Werte in die App eintragen
 

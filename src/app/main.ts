@@ -19,9 +19,9 @@ const home = location.origin + location.pathname;
 
 const arrived = await connect(home).catch(error => { console.error(error); return undefined; }); // the app works without an account
 if (arrived) {
-  if (arrived.to === 'failed' && !account?.user) announce(arrived.error);
+  if (arrived.to === 'failed') announce(arrived.error);
   // The tokens of the link must not stay in the address.
-  history.replaceState(null, '', home + { in: '#/break', reset: '#/new-password', failed: '#/sign-in' }[arrived.to]);
+  history.replaceState(null, '', home + { in: '#/break', reset: '#/new-password', failed: account?.user ? '#/account' : '#/sign-in' }[arrived.to]);
 }
 
 const signs: Record<string, Screen> = account ? {
