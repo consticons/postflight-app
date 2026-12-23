@@ -29,12 +29,12 @@ export const previewPanel: DrawPanel = story => {
 export const fixPanel: DrawPanel = story => {
   const { cause, fix, plan } = story;
   if (!fix) return { body: [el('p', { class: 'hint' }, 'There is no prepared fix for this step.')] };
-  const upTo = `${plan!.affected.length > 1 ? 'up to ' : ''}${count(plan!.affected.length, 'step')} will run again.`;
+  const n = plan!.affected.length, upTo = `${n > 1 ? 'up to ' : ''}${count(n, 'step')} will run again.`;
   const { step } = cause!, { agent, reads } = story.entry(step);
   return {
     body: [
       el('p', { class: 'hint' }, fix.rule ? `The reminder did not help. Now ${upTo}`
-        : `Change the instruction or add a check. Then ${upTo}`),
+        : `Two ways to fix it. ${stepName(upTo)}`),
       el('article', { class: 'card ask' },
         el('h2', {}, fix.rule ? 'Use a fixed rule' : 'Change the instruction'),
         el('div', { class: 'row' }, el('b', {}, story.isBroken(step) ? 'Your mistake, as an instruction' : `The ${agent} until now`), el('p', {}, fix.was)),

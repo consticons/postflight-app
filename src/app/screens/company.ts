@@ -34,7 +34,7 @@ const title = (story: Story): string => {
     case 'done': return story.halt ? 'One step did not work.' : story.allRight ? 'Everything is right again.' : story.again.held.length
       ? `${count(story.again.held.length, 'step')} wait${story.again.held.length === 1 ? 's' : ''} for you.` : story.onlyUnsure ? 'Not everything is checked yet.' : 'Not everything is right yet.';
     case 'ran': if (story.own) return story.mistake ? 'Something is wrong now.' : 'Break any step.';
-      return story.complains ? `${story.company.complaint.from} complains.` : 'The company has run.';
+      return story.complains ? 'A complaint.' : 'The company has run.';
     case 'running': return 'The company is at work.';
     default: return 'Pick a company.';
   }

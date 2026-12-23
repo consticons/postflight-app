@@ -136,7 +136,7 @@ test('a change to the saved log is noticed, and a broken save starts a new run',
   const { problems, title, status, press, shot } = await open(page, info.project.name === 'desktop', name => info.outputPath(name));
   await page.goto('./#/run');
   await press('Run the company');
-  await expect(title).toHaveText('The customer complains.');
+  await expect(title).toHaveText('A complaint.');
   await expect(status).toHaveText('19 of 19 steps');
   await expect(page.getByRole('button', { name: 'Open Shipping' })).toBeVisible();
   expect(await tamper(page, 'run', '"pieces":12,', '"pieces":999,')).toBe(true);
