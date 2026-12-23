@@ -26,8 +26,10 @@ Oder im Terminal, im Ordner des Repositorys. Das spielt alle Dateien aus `supaba
 ```
 npx supabase@3 login
 npx supabase@3 link
-npx supabase@3 db push
+npx supabase@3 db push --remote
 ```
+
+Ohne `--remote` geht der Befehl seit Version 3 an eine Datenbank auf deinem Rechner, nicht an dein Projekt. Vor dem Ändern fragt er nach. Die Vorgabe ist Nein, also mit `y` bestätigen.
 
 Nimm nur einen der beiden Wege. Nach dem Weg über den Browser weiß `db push` nichts von der Tabelle und meldet, dass es sie schon gibt.
 
@@ -38,7 +40,7 @@ Links **Authentication** öffnen.
 1. Unter **Sign In / Providers**: **Email** ist eingeschaltet und **Confirm email** auch.
 2. Beim Anbieter **Email**: Mindestlänge des Passworts auf **8** stellen. Die App verlangt 8 Zeichen.
 3. Unter **URL Configuration**:
-   - **Site URL**: die Adresse, unter der die App liegt, mit `/` am Ende, zum Beispiel `https://example.com/postflight/`.
+   - **Site URL**: die Adresse, unter der die App liegt, mit `/` am Ende, zum Beispiel `https://example.com/postflight/`. Hast du noch keine, trag für heute `http://localhost:5173/` ein und ändere es später.
    - **Redirect URLs**: dieselbe Adresse noch einmal. Zum Ausprobieren am eigenen Rechner zusätzlich `http://localhost:5173/`.
 
 Stimmt die Adresse nicht genau, führen die Links in den E-Mails an die falsche Stelle.
