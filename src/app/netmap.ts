@@ -38,6 +38,12 @@ interface Options {
   signal: AbortSignal;
 }
 
+/** The title over the map may need two lines until its letters have arrived. Without them it goes on after a moment. */
+const letters = Promise.race([
+  document.fonts.load('600 60px "Barlow Condensed"').catch(() => undefined),
+  new Promise(done => setTimeout(done, 1500)),
+]);
+
 /** The place of the net on the screen. Lays the net out for its size, and again when the size changes. */
 export function netMap({ departments = {}, onPick, empty, crowded, signal }: Options): NetMap {
   const element = el('div', { class: 'map' });
@@ -68,7 +74,10 @@ export function netMap({ departments = {}, onPick, empty, crowded, signal }: Opt
     net?.look(strip, element.clientWidth, element.clientHeight);
   };
   const draw = async () => {
-    const mine = ++latest, now = size();
+    const mine = ++latest;
+    await letters;
+    if (mine !== latest || signal.aborted) return;
+    const now = size();
     if (!now[0] || !now[1]) return;
     drawn = now;
     let made: NetPlan;

@@ -211,6 +211,12 @@ test('opening a saved run asks before it replaces another one, and deleting asks
   const name = saved(page).getByRole('textbox', { name: 'Name' });
   await expect(name).toBeFocused();
   await shot('rename');
+  await name.press('Escape');
+  await expect(name).toBeHidden();
+  await press('Rename Support, example, cause found');
+  await name.fill(' ');
+  await name.press('Enter');
+  await expect(saved(page).getByRole('alert')).toHaveText('A run needs a name.');
   await name.fill('The refund case');
   await name.press('Enter');
   await expect(saved(page).getByRole('button', { name: /^The refund case/ })).toBeVisible();

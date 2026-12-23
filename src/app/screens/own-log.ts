@@ -191,9 +191,9 @@ export const ownLogScreen: Screen = async (root, leaving) => {
       const said = error instanceof LogError ? error.message : 'This file could not be read.', open = root.querySelector('.own-log .side .body');
       if (open) { // a file dropped on an open log
         open.querySelector('.error')?.remove();
-        open.prepend(el('p', { class: 'error', role: 'alert' }, `${said} This log stays open.`));
-        open.scrollIntoView({ block: 'nearest' });
-        open.scrollTop = 0;
+        const note = el('p', { class: 'error', role: 'alert' }, `${said} This log stays open.`);
+        open.prepend(note);
+        note.scrollIntoView({ block: 'center' }); // the panel scrolls, on a phone the page
         return;
       }
       choose(said);

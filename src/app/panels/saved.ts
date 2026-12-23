@@ -77,19 +77,31 @@ export function savedRuns(current: string, reopen: () => void, signal: AbortSign
   const row = ({ id, title, at }: Item): HTMLElement => {
     if (asking?.id === id && asking.what === 'rename') {
       const name = el('input', { type: 'text', value: title, maxlength: 80, autocomplete: 'off', 'aria-label': 'Name' });
-      const form = el('form', { class: 'sure', 'aria-label': `Rename ${title}` }, name,
-        button('Cancel', () => { asking = undefined; void draw(); }, 'quiet'), el('button', { type: 'submit', class: 'btn' }, 'Rename'));
-      form.addEventListener('submit', event => {
+      const note = el('p', { class: 'error', role: 'alert' }), yes = el('button', { type: 'submit', class: 'btn' }, 'Rename');
+      let busy = false;
+      const close = () => {
+        asking = undefined;
+        problem = '';
+        void draw();
+      };
+      const form = el('form', { class: 'sure', 'aria-label': `Rename ${title}` }, name, note, button('Cancel', close, 'quiet'), yes);
+      form.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+      form.addEventListener('submit', async event => {
         event.preventDefault();
         const next = name.value.trim();
+        note.textContent = next ? '' : 'A run needs a name.';
         if (!next) return name.focus();
-        asking = undefined;
-        void attempt(async () => {
-          if (next === title) return;
-          const text = await runs().get(id);
-          if (text === undefined) throw new Error('gone');
-          await runs().put(id, text, next);
-        }, 'This run could not be renamed. Try again.');
+        if (busy) return;
+        busy = true;
+        try { // what was typed stays there if it fails
+          const text = next === title ? undefined : await runs().get(id);
+          if (next !== title && text === undefined) throw new Error('gone');
+          if (text !== undefined) await runs().put(id, text, next);
+          close();
+        } catch {
+          note.textContent = 'This run could not be renamed. Try again.';
+          busy = false;
+        }
       });
       return el('li', {}, form);
     }

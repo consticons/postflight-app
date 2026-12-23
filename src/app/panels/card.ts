@@ -12,6 +12,10 @@ export const verdict = (story: Story, check: Check | undefined): string => {
   return story.isSource(check.step) ? 'source' : 'did its job';
 };
 
+/** What is wrong with one field, in a sentence. */
+export const shouldBe = ({ field, expected, found }: { field: string; expected?: Json; found?: Json }): string =>
+  `${stepName(fieldName(field) || field)} should be ${quoted(expected)}, not ${quoted(found)}.`;
+
 /** What a step read, what it wrote, and what does not match. */
 export function stepCard(story: Story, step: string): HTMLElement {
   const { agent, reads } = story.entry(step), check = story.checks.get(step), result = story.output(step);
@@ -35,9 +39,8 @@ export function stepCard(story: Story, step: string): HTMLElement {
   const wrote = row(wrong ? 'wrong' : 'wrote', reads.length ? `Wrote the ${step}` : 'What it says', verdict(story, check), [
     fields(result, new Set(field ? [field, ...others.map(other => other.field)] : [])),
   ]);
-  const say = (name: string, expected: Json | undefined, found: Json | undefined) => `${stepName(fieldName(name) || name)} should be ${quoted(expected)}, not ${quoted(found)}.`;
-  const should = field && check ? [el('p', { class: 'should' }, check.expected === undefined ? check.why : say(field, check.expected, check.found)),
-    ...others.map(other => el('p', { class: 'should also' }, say(other.field, other.expected, other.found)))] : [];
+  const should = field && check ? [el('p', { class: 'should' }, check.expected === undefined ? check.why : shouldBe({ ...check, field })),
+    ...others.map(other => el('p', { class: 'should also' }, shouldBe(other)))] : [];
   return el('article', { class: 'card' },
     el('h2', {}, reads.length ? story.usesRule(step) ? `What the fixed rule did for the ${step}` : `What the ${agent} did` : `${stepName(step)}, a source`), ...should, ...read, wrote);
 }

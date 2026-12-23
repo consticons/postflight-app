@@ -24,9 +24,9 @@ Am einfachsten im Browser:
 Oder im Terminal, im Ordner des Repositorys. Das spielt alle Dateien aus `supabase/migrations/` ein:
 
 ```
-npx supabase login
-npx supabase link
-npx supabase db push
+npx supabase@3 login
+npx supabase@3 link
+npx supabase@3 db push
 ```
 
 Nimm nur einen der beiden Wege. Nach dem Weg über den Browser weiß `db push` nichts von der Tabelle und meldet, dass es sie schon gibt.

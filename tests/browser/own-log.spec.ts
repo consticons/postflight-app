@@ -139,6 +139,7 @@ test('a dropped file is read', async ({ page }, info) => {
     transfer.items.add(new File(['not a log'], 'notes.txt'));
     return transfer;
   });
+  await page.getByRole('listitem').last().scrollIntoViewIfNeeded();
   await page.dispatchEvent('.own-log', 'drop', { dataTransfer: wrong });
   await expect(page.getByRole('alert')).toContainText('This log stays open.');
   await expect(page.getByRole('alert')).toBeInViewport();

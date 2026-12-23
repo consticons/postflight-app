@@ -45,6 +45,14 @@ export const logPanel: DrawPanel = story => {
     const row = broken && rows[broken.line - 1];
     row?.classList.add('wrong');
     row?.querySelector('details')?.toggleAttribute('open', true);
+    proof.querySelector('.goto')?.remove();
+    if (!row) return;
+    const go = button(`Show entry ${broken.line}`, () => {
+      row.scrollIntoView({ block: 'center' });
+      row.querySelector('summary')?.focus({ preventScroll: true });
+    });
+    go.classList.add('goto');
+    check.before(go);
   };
   const check = button('Check that nothing was changed', async () => show(await story.inspect()));
   proof.append(check);

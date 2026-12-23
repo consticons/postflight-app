@@ -142,3 +142,11 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **A published test version has no accounts,** because the workflow does not know the two values for Supabase. That is on purpose for now. To change: store them as variables of the repository and pass them to `npm run build` with `env`.
 - **On low windows the strip of the map gives way** while somebody chooses a fix or approves something. The button of a fix stays in sight over its text, because a fix can be undone with "Start over". "Approve" never covers what would go out. Change `src/app/sizes.css`.
 - **A step on the map may turn round:** the dot of a file stands right of its name, or the name of a source above its dot, if fewer lines then run through letters. Change `spell` in `src/app/netlayout.ts`.
+
+## What a visitor notices (23 December 2026)
+
+- **The first wrong field stays the cause, the others are listed below it** in smaller letters. The places marked in the sources still belong to the first one. Change `follows` in `src/companies/rules.ts` and `stepCard` in `src/app/panels/card.ts`.
+- **Typed values stay in memory only,** until the mistake is made or the page is left. Change `typed` in `src/app/panels/break.ts`.
+- **Renaming saves the run again under its new name,** so it gets a new time and moves to the top. This needs no change in the database. To keep the old time, give the store its own `rename` and let the trigger leave `saved_at` alone when only the title changes. Change `src/app/panels/saved.ts`.
+- **The check of the log offers "Show entry 8"** instead of jumping there, because the reason stands at the top. Change `src/app/panels/log.ts`.
+- **The map waits for the letters of the title,** 1.5 seconds at most, so that it looks the same after every reload. Change `letters` in `src/app/netmap.ts`.

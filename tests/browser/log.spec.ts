@@ -148,6 +148,9 @@ test('a change to the saved log is noticed, and a broken save starts a new run',
   await expect(page.getByText('Something was changed.')).toBeVisible();
   await expect(page.getByText('Entry 8: Its result is not the recorded one.')).toBeVisible();
   await expect(page.locator('.entries .wrong')).toHaveCount(1);
+  await press('Show entry 8');
+  await expect(page.locator('.entries .wrong summary')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.entries .wrong summary')).toBeFocused();
   await shot('2-changed');
   await page.reload();
   await expect(page.getByRole('alert'), 'also with the log open').toContainText('Somebody changed the saved log.');
