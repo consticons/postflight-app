@@ -36,9 +36,8 @@ async function takeOver(): Promise<void> {
     const owner = await store.get(OWNER);
     holder = id ?? owner;
     if (!id) return;
-    if (owner === id) return;
-    if (owner) await clearVisits();
-    await store.put(OWNER, id);
+    if (owner && owner !== id) await clearVisits();
+    await store.put(OWNER, id); // also if it is the same: that counts more than a removal another tab did not finish
   } catch { /* A browser that cannot save has nothing to clear. */ }
 }
 
