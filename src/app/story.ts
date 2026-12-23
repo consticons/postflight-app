@@ -1,7 +1,8 @@
+import { AgentError } from '../ai/call.ts';
 import type { Company, Fix } from '../companies/company.ts';
-import { canonical } from '../core/index.ts';
+import { canonical, StepError } from '../core/index.ts';
 import type {
-  Check, FindResult, Finding, Json, Postflight, RerunOptions, RerunResult, RewindPlan, StepEntry, StopEntry,
+  Check, FindResult, Finding, Json, Postflight, RerunOptions, RerunResult, RewindPlan, StepDef, StepEntry, StopEntry,
 } from '../core/index.ts';
 import { runCompany, stepEntries } from './run.ts';
 import { fieldName, fieldsOf, listed, quoted } from './text.ts';
@@ -17,6 +18,13 @@ export interface Origin { via: string; step: string; field: string; words: Json[
 
 /** What the visitor made a step write instead of its own result. */
 export interface Mistake { step: string; result: Json }
+
+/** A step that ended without a result while the company ran again. Everything before it is done and stays. */
+export interface Halt {
+  step: string;
+  /** What the visitor reads if the agent failed. Nothing if a built-in check stopped it twice. */
+  why?: string;
+}
 
 /** The two ways to fix a step: the agent gets another instruction, or a check stops its next wrong result. */
 export type Way = 'instruction' | 'check';
@@ -53,6 +61,8 @@ export class Story {
   drafts = new Map<string, Json>();
   /** The mistake the visitor built in. Only the screen reads it. The search is never told. */
   mistake: Mistake | undefined;
+  /** Why running again came to a stop. `goOn` leads on from here. */
+  halt: Halt | undefined;
   busy = false;
   error = '';
 
@@ -80,7 +90,7 @@ export class Story {
 
   run(): Promise<void> {
     return this.act('running', async () => {
-      await this.play(await runCompany(this.company.steps));
+      await this.play(this.company.steps);
     });
   }
 
@@ -93,11 +103,12 @@ export class Story {
   breakStep(step: string, result: Json): Promise<void> {
     if (!this.canBreak(step) || canonical(result) === canonical(this.output(step))) return Promise.resolve();
     return this.act('running', async () => {
-      const flight = await runCompany(this.company.steps.map(def => (def.id === step ? { ...def, run: () => result } : def)));
-      this.intact = this.flight;
-      this.mistake = { step, result };
+      const { flight: intact } = this;
       this.open = undefined;
-      await this.play(flight);
+      await this.play(this.company.steps.map(def => (def.id === step ? { ...def, run: () => result } : def)), () => {
+        this.intact = intact;
+        this.mistake = { step, result };
+      });
     });
   }
 
@@ -162,6 +173,7 @@ export class Story {
       const name = `fix-${this.core.branches.size}`;
       const { untouched } = await this.core.rewind(this.cause!.step, name, this.branch);
       this.branch = name;
+      this.halt = undefined;
       this.plan = { affected: this.core.pending(name), untouched }; // with steps that waited already before this rewind
       this.again = { ran: [], reused: [], held: [] };
       this.proposal = undefined;
@@ -176,8 +188,20 @@ export class Story {
       this.drafts = new Map();
       await this.beat(PAUSE.rerun);
       const { run } = this.fix!;
-      await this.core.rerun(this.cause!.step, this.branch, way === 'check' ? { retry: run } : { run }, this.options());
-      await this.finish();
+      await this.advance(() => this.core.rerun(this.cause!.step, this.branch, way === 'check' ? { retry: run } : { run }, this.options()));
+    });
+  }
+
+  /** Can the fixed rule do the work of the step that failed? */
+  get hasSpare(): boolean { return !!this.halt && !!this.company.rules?.[this.halt.step]; }
+
+  /** After a stop: the agent tries again, or from now on the fixed rule does its work. What is done stays done. */
+  goOn(how: 'again' | 'rule' = 'again'): Promise<void> {
+    if (!this.halt) return Promise.resolve();
+    return this.act('rerunning', async () => {
+      const { step } = this.halt!;
+      if (how === 'rule') this.core.change(step, this.company.rules![step]!);
+      await this.advance(() => this.core.resume(this.branch, this.options()));
     });
   }
 
@@ -187,14 +211,12 @@ export class Story {
       const content = this.drafts.get(step);
       if (content === undefined) throw new Error(`nothing to approve for ${step}`);
       const { held } = this.again;
-      this.again.held = [];
       try {
-        await this.core.approve(step, this.branch, content, this.options());
+        await this.advance(() => this.core.approve(step, this.branch, content, this.options()));
       } catch (error) {
         this.again.held = held; // nothing was sent, so everything still waits
         throw error;
       }
-      await this.finish();
     });
   }
 
@@ -216,8 +238,12 @@ export class Story {
   }
   /** What a built-in check has stopped since the last rewind, the latest result of each step. */
   get stopped(): { step: string; result: Json }[] {
-    const stops = this.core.log.filter((entry): entry is StopEntry => entry.type === 'stop' && entry.branch === this.branch);
-    return [...new Map(stops.map(({ step, out }) => [step, { step, result: this.core.blobs.get(out)! }])).values()];
+    return [...new Map(this.stops.map(stop => [stop.step, stop])).values()];
+  }
+  /** Every result a built-in check has stopped since the last rewind. */
+  get stops(): { step: string; result: Json }[] {
+    return this.core.log.filter((entry): entry is StopEntry => entry.type === 'stop' && entry.branch === this.branch)
+      .map(({ step, out }) => ({ step, result: this.core.blobs.get(out)! }));
   }
   /** Suspects that are not cleared yet. */
   get possible(): number {
@@ -225,7 +251,7 @@ export class Story {
   }
   /** Everything has a result again, and every single one was checked. */
   get allRight(): boolean {
-    return this.phase === 'done' && !this.again.held.length
+    return this.phase === 'done' && !this.halt && !this.again.held.length
       && this.entries.every(entry => this.checks.get(entry.step)?.result === 'cleared');
   }
   entry(step: string): StepEntry { return this.entries.find(entry => entry.step === step)!; }
@@ -284,6 +310,7 @@ export class Story {
     }
     if (!this.plan || this.phase === 'ran') return { mark: 'plain' };
     if (!this.plan.affected.includes(step)) return { mark: 'plain' };
+    if (this.halt?.step === step) return { mark: 'held', label: this.halt.why ? 'did not finish' : 'stopped twice' };
     if (this.again.held.includes(step)) return { mark: 'held', label: 'waits for you' };
     if (this.output(step) === undefined) return { mark: 'gone' };
     const label = this.again.reused.includes(step) ? { label: 'same as before' } : {};
@@ -300,17 +327,56 @@ export class Story {
   }
 
   /**
-   * Shows a finished run entry by entry. The places in the net have to be known before the first step is shown,
-   * so the company has already run by then.
+   * Runs the company from an empty log and shows it entry by entry. The places in the net have to be known before the
+   * first step is shown, so fixed rules have finished by then. A model takes its time: its steps are shown as they come.
+   * If a step fails, everything is as it was before. `ready` is called once all steps have a result.
    */
-  private async play(flight: Postflight): Promise<void> {
-    this.flight = flight;
-    this.entries = stepEntries(flight);
-    for (this.shown = 0; this.shown < this.entries.length;) {
-      this.shown++;
-      await this.beat(PAUSE.run);
+  private async play(steps: readonly StepDef[], ready = () => {}): Promise<void> {
+    const { flight, entries, shown } = this;
+    try {
+      if (this.company.rules) {
+        this.entries = [];
+        this.shown = 0;
+        await runCompany(steps, async (entry, now) => {
+          this.flight = now;
+          this.entries = [...this.entries, entry];
+          this.shown++;
+          await this.beat(PAUSE.run);
+        });
+        ready();
+      } else {
+        this.flight = await runCompany(steps);
+        ready();
+        this.entries = stepEntries(this.flight);
+        for (this.shown = 0; this.shown < this.entries.length;) {
+          this.shown++;
+          await this.beat(PAUSE.run);
+        }
+      }
+    } catch (error) {
+      Object.assign(this, { flight, entries, shown });
+      throw error;
     }
     this.phase = 'ran';
+  }
+
+  /** Runs a part of the company again and gets everything ready that waits for a yes. A step that fails is a stop, not the end. */
+  private async advance(work: () => Promise<unknown>): Promise<void> {
+    this.halt = undefined;
+    this.again.held = [];
+    try {
+      await work();
+      this.dropSent();
+      await this.finish();
+    } catch (error) {
+      this.dropSent();
+      if (!(error instanceof StepError) || this.signal.aborted) throw error;
+      console.warn(error.message);
+      this.halt = { step: error.step, ...(error.stopped ? {} : { why: error.cause instanceof AgentError ? error.cause.message : 'It did not finish.' }) };
+      this.again.held = [];
+      await this.checkAll();
+      this.phase = 'done';
+    }
   }
 
   private options(): RerunOptions {
@@ -323,13 +389,15 @@ export class Story {
     };
   }
 
+  /** A draft that was approved is a result now. */
+  private dropSent(): void {
+    for (const step of this.drafts.keys()) if (this.output(step) !== undefined) this.drafts.delete(step);
+  }
+
   private async finish(): Promise<void> {
-    const known = this.drafts;
-    this.drafts = new Map();
     for (const step of this.again.held) {
       // A draft that still waits stays as it is. Its step does not write it a second time.
-      if (known.has(step)) this.drafts.set(step, known.get(step)!);
-      else if (this.entry(step).reads.every(read => this.output(read.step) !== undefined)) {
+      if (!this.drafts.has(step) && this.entry(step).reads.every(read => this.output(read.step) !== undefined)) {
         this.drafts.set(step, await this.core.draft(step, this.branch));
       }
     }
@@ -362,7 +430,8 @@ export class Story {
       if (this.signal.aborted) return;
       console.error(error);
       this.phase = last;
-      this.error = 'That did not work. Nothing else was changed.';
+      this.error = error instanceof StepError && error.cause instanceof AgentError
+        ? error.cause.message : 'That did not work. Nothing else was changed.';
     } finally {
       this.busy = false;
     }

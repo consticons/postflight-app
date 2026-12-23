@@ -9,6 +9,8 @@ export interface Choice {
   name: string;
   /** What happens there, in one sentence. The mistake is not given away. */
   about: string;
+  /** What stands below the map about the agents, if they do not follow fixed rules. */
+  honest?: string;
   /** Pass `{ mistake: false }` for a company in which every agent does its job. */
   make(options: { mistake: boolean }): Company;
 }

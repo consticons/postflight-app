@@ -1,3 +1,4 @@
+import { StepError } from './errors.ts';
 import { sha } from './hash.ts';
 import type {
   Check, Finding, FindResult, Inputs, Json, LogEntry, NewEntry, Place, RerunOptions, RerunResult, RewindPlan, RewindResult,
@@ -61,7 +62,10 @@ export class Postflight {
   private async write(def: StepDef, branch: string, reads: StepEntry['reads']): Promise<Json> {
     // A copy each time, so that a step cannot change what another step wrote.
     const inputs = () => structuredClone(this.inputsOf({ reads }));
-    let result = await def.run(inputs());
+    const ask = async (work: () => Json | Promise<Json>) => {
+      try { return await work(); } catch (error) { throw new StepError(def.id, error); }
+    };
+    let result = await ask(() => def.run(inputs()));
     if (!def.retry) return result;
     for (let last = false; ; last = true) {
       const verdict = await def.check?.(inputs(), result);
@@ -69,8 +73,8 @@ export class Postflight {
       await this.append({
         type: 'stop' as const, step: def.id, agent: def.agent, branch, reads, out: await this.put(result), why: verdict.why ?? '',
       });
-      if (last) throw new Error(`the check stopped ${def.id} twice`);
-      result = await def.retry(inputs(), result, verdict);
+      if (last) throw new StepError(def.id);
+      result = await ask(() => def.retry!(inputs(), result, verdict));
     }
   }
 
@@ -230,6 +234,18 @@ export class Postflight {
     if (head.has(id)) [id, ...this.descendants(id, name)].forEach(step => head.delete(step));
     this.defs.set(id, { ...def, ...change });
     return this.replay(name, options, { [id]: `${checked ? 'check added' : 'fixed'} by ${by}` });
+  }
+
+  /** Goes on after a step failed: everything that still has no result gets its turn again. */
+  resume(name: string, options: RerunOptions = {}): Promise<RerunResult> {
+    return this.replay(name, options);
+  }
+
+  /** From now on the step runs another way. Nothing runs yet. */
+  change(id: string, run: StepDef['run']): void {
+    const def = this.defs.get(id);
+    if (!def) throw new Error(`no way to run ${id}`);
+    this.defs.set(id, { ...def, run });
   }
 
   /** What a held step would send. Nothing leaves, and nothing is recorded except what a built-in check stopped. */

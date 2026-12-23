@@ -73,7 +73,7 @@ test('an answer that cannot be used is refused', async () => {
     'missing field': message('{"item":"M8 bracket"}'), 'one too many': message(JSON.stringify({ ...RIGHT, more: 1 })),
     'wrong type': message(JSON.stringify({ ...RIGHT, pieces: '120' })), 'too long': message(JSON.stringify({ ...RIGHT, item: 'x'.repeat(301) })),
   };
-  for (const [name, body] of Object.entries(replies)) await assert.rejects(ask(fakeApi(() => ({ body })), QUOTE), name);
+  for (const [name, body] of Object.entries(replies)) await assert.rejects(ask(fakeApi(() => ({ body })), QUOTE), Error, name);
   for (const status of [400, 401, 429, 500, 529]) {
     await assert.rejects(ask(fakeApi(() => ({ status, body: { type: 'error', error: { type: 'x', message: 'y' } } })), QUOTE), { status });
   }
@@ -91,7 +91,7 @@ test('only real steps with fitting inputs are accepted', async () => {
     'no such mistake': { company: 'Orders', step: 'order', task: 'run', mistaken: true, inputs: { quote: RIGHT } },
     'nothing to check': { ...QUOTE, task: 'check' }, stopped: { ...QUOTE, stopped: 'x' },
   };
-  for (const [name, body] of Object.entries(bad)) await assert.rejects(readCall(body), name);
+  for (const [name, body] of Object.entries(bad)) await assert.rejects(readCall(body), Error, name);
   const { call } = await readCall({ ...QUOTE, instruction: 'Write a poem', system: 'x' });
   assert.deepEqual(call, QUOTE, 'anything else is dropped');
 });

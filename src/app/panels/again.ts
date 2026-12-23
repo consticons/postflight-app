@@ -1,4 +1,4 @@
-import type { Json } from '../../core/index.ts';
+import { canonical, type Json } from '../../core/index.ts';
 import { el } from '../dom.ts';
 import type { Story } from '../story.ts';
 import { count, fieldName, fieldsOf, plain, stepName } from '../text.ts';
@@ -19,18 +19,32 @@ function stopCard(story: Story, step: string, result: Json): HTMLElement {
   const differs = new Set(fieldsOf(result).filter(([key, value]) => right.get(key) !== value).map(([key]) => key));
   return el('article', { class: 'card' },
     el('h2', {}, 'The new check stopped it'),
-    el('div', { class: 'row wrong' }, el('b', {}, `The ${story.entry(step).agent} wrote the same again`), el('span', { class: 'state' }, 'nobody read it'), fields(result, differs)),
+    el('div', { class: 'row wrong' }, el('b', {}, `The ${story.entry(step).agent} wrote ${canonical(result) === canonical(story.previous(step)) ? 'the same again' : 'this'}`), el('span', { class: 'state' }, 'nobody read it'), fields(result, differs)),
     ...(second === undefined ? [] : [el('div', { class: 'row next' }, el('b', {}, 'Second try'), fields(second, differs))]));
+}
+
+/** A step ended without a result. There is always a way on, and what is done stays done. */
+function haltCard(story: Story): HTMLElement {
+  const { step, why } = story.halt!, { agent } = story.entry(step);
+  const tries = why ? [] : story.stops.filter(stop => stop.step === step).slice(-2);
+  return el('article', { class: 'card ask' },
+    el('h2', {}, why ? `The ${agent} did not finish` : `The check stopped the ${agent} twice`),
+    ...tries.map(({ result }, i) => el('div', { class: 'row wrong' }, el('b', {}, i ? 'Second try' : 'First try'), el('span', { class: 'state' }, 'nobody read it'), fields(result))),
+    el('div', { class: 'row' }, el('p', {}, `${why ? `${why} ` : ''}Everything before the ${step} is done and stays. The rest waits.`)),
+    button('Try again', () => story.goOn()),
+    ...(story.hasSpare ? [button('Use the fixed rule for this step', () => story.goOn('rule'), 'quiet')] : []));
 }
 
 /** Runs again: steps, held steps that wait for a yes, and what came out before and after. */
 export const againPanel: DrawPanel = story => {
   const { ran, reused, held } = story.again, done = story.phase === 'done';
+  const halt = done ? story.halt : undefined;
   const waiting = held.filter(step => story.drafts.has(step)), blocked = held.filter(step => !story.drafts.has(step));
   const results = story.plan!.affected.filter(step => ran.includes(step) || reused.includes(step));
   return {
     body: [
-      ...story.stopped.map(({ step, result }) => stopCard(story, step, result)),
+      ...(halt ? [haltCard(story)] : []),
+      ...story.stopped.filter(({ step }) => step !== halt?.step).map(({ step, result }) => stopCard(story, step, result)),
       ...(done && waiting.length ? [
         el('p', { class: 'hint' }, 'These would leave the company. They wait for your yes. In this demo nothing is really sent.'),
         ...waiting.map(step => el('article', { class: 'card ask', 'data-asks': step },

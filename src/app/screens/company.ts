@@ -1,4 +1,5 @@
 import type { Choice } from '../../companies/index.ts';
+import { realReady } from '../agents.ts';
 import { el } from '../dom.ts';
 import { wayBack } from '../netlayout.ts';
 import { netMap, small } from '../netmap.ts';
@@ -25,7 +26,7 @@ const title = (story: Story): string => {
     case 'preview': return 'This would go back.';
     case 'fix': return 'Fix it once.';
     case 'rerunning': return 'Only this runs again.';
-    case 'done': return story.allRight ? 'Everything is right again.' : story.again.held.length
+    case 'done': return story.halt ? 'One step did not work.' : story.allRight ? 'Everything is right again.' : story.again.held.length
       ? `${count(story.again.held.length, 'step')} wait${story.again.held.length === 1 ? 's' : ''} for you.` : 'Not everything is right yet.';
     case 'ran': if (story.own) return story.mistake ? 'Something is wrong now.' : 'Break any step.';
     // falls through
@@ -41,7 +42,7 @@ const SETTLE = 600;
 
 /** The step a panel is about (the one complained about, if nothing is wrong), or the first one that waits for a yes. */
 const near = (story: Story): string | undefined => story.open
-  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step ?? story.complaint : story.phase === 'done' ? story.drafts.keys().next().value : undefined);
+  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step ?? story.complaint : story.phase === 'done' ? story.halt?.step ?? story.drafts.keys().next().value : undefined);
 
 /** The number beside the title. It always comes from the core. */
 const figure = (story: Story): [number, string] => {
@@ -65,7 +66,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => (root, le
   const start = el('button', { class: 'btn', type: 'button' });
   const body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
   const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
-  let story: Story, visit: AbortController, shown = '', settled = 0;
+  let story: Story, visit: AbortController, shown = '', settled = 0, ready = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const company = choice.make({ mistake: !own }), map = netMap({
@@ -80,6 +81,8 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => (root, le
       }
     },
   });
+
+  const planned = company.steps.map(({ id, agent, reads }) => ({ step: id, agent, reads: reads.map(step => ({ step })) }));
 
   const settle = () => {
     const left = settled - performance.now();
@@ -112,7 +115,8 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => (root, le
     start.textContent = story.phase === 'ready' ? 'Run the company' : story.phase === 'running' ? 'Running' : 'Start over';
     start.toggleAttribute('aria-disabled', story.phase === 'running');
 
-    map.update(story.entries, {
+    // A model takes its time. The map stands from its first step on and fills up.
+    map.update(story.entries.length && company.rules ? planned : story.entries, {
       looks: story.looks(), shown: story.shown, open: story.open, focus: near(story), pick: story.canOpen,
       way: story.phase === 'found' && story.cause ? wayBack(story.entries, story.complaint!, story.cause.step) : [],
     });
@@ -120,7 +124,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => (root, le
     const panel = (story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
     const top = body.scrollTop;
     body.replaceChildren(...(story.error ? [el('p', { class: 'error', role: 'alert' }, story.error)] : []),
-      ...(story.phase === 'ready' ? [chooser(choice, own)] : []), ...panel.body);
+      ...(story.phase === 'ready' ? chooser(choice, own, ready) : []), ...panel.body);
     actions.replaceChildren(...panel.actions ?? []);
     const growing = story.phase === 'running' || story.phase === 'rerunning';
     body.scrollTop = growing ? body.scrollHeight : page === shown ? top : 0;
@@ -137,7 +141,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => (root, le
     visit = new AbortController();
     story = new Story(company, render, AbortSignal.any([leaving, visit.signal]), undefined, own);
     render();
-    map.prepare(company.steps.map(({ id, agent, reads }) => ({ step: id, agent, reads: reads.map(step => ({ step })) })));
+    map.prepare(planned);
   };
 
   start.addEventListener('click', () => {
@@ -147,6 +151,10 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => (root, le
   root.append(el('section', { class: 'company' },
     el('div', { class: 'bar wrap' }, heading, status, start),
     el('div', { class: 'stage' }, map.element, side),
-    el('p', { class: 'honest wrap' }, HONEST)));
+    el('p', { class: 'honest wrap' }, choice.honest ?? HONEST)));
   begin();
+  void realReady().then(yes => {
+    ready = yes;
+    if (yes && story.phase === 'ready' && !leaving.aborted) render();
+  });
 };

@@ -35,7 +35,8 @@ export function stepCard(story: Story, step: string): HTMLElement {
     fields(result, new Set(field ? [field] : [])),
   ]);
   const should = field && check ? [el('p', { class: 'should' },
-    `${stepName(fieldName(field) || field)} should be ${quoted(check.expected)}, not ${quoted(check.found)}.`)] : [];
+    check.expected === undefined ? check.why
+    : `${stepName(fieldName(field) || field)} should be ${quoted(check.expected)}, not ${quoted(check.found)}.`)] : [];
   return el('article', { class: 'card' },
     el('h2', {}, reads.length ? `What the ${agent} did` : `${stepName(step)}, a source`), ...should, ...read, wrote);
 }
