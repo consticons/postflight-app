@@ -1,6 +1,6 @@
 # Morgenbericht Postflight
 
-Stand: 23. Dezember 2026, 12:35 Uhr, Branch `claude/night`. Alle 12 Aufgaben sind gebaut, geprüft und zusammengeführt.
+Stand: 23. Dezember 2026, 16:55 Uhr, Branch `claude/night`. Alle 12 Aufgaben sind gebaut, geprüft und zusammengeführt.
 
 **Das Wichtigste:** Die ganze Geschichte läuft in beiden Firmen durch, am Rechner und in Handygröße. Es ist nichts veröffentlicht, und `main` ist unberührt.
 
@@ -24,6 +24,7 @@ Stand: 23. Dezember 2026, 12:35 Uhr, Branch `claude/night`. Alle 12 Aufgaben sin
 - **Eigenes Log laden.** Bei großen Logs (über 60 Schritte) zeigt die Karte den geöffneten Schritt und das, worauf er aufbaut. Ohne Regeln steht überall „not sure“, und neu ausführen geht damit nicht. Beides sagt die App.
 - **Läufe speichern** und umbenennen, ohne Konto in deinem Browser.
 - **Große Bildschirme:** Ab 1800 Pixel Breite wachsen Text, Knöpfe und das Feld neben der Karte mit, wie auf deiner Website.
+- **Karte:** Man sieht jetzt auf einen Blick, was los ist: Ringe um die Ursache, eine dicke weiße Linie zurück zu ihr, rote Linien zu allem, was darauf aufbaut, und Zeichen in den Kästchen. Eine Zeile darunter erklärt die Farben. Nach dem Neuladen steht dieselbe Karte da.
 - **Erster Besuch:** Zwei Durchläufe wie von Erstnutzern haben unklare Stellen gezeigt. Die App sagt jetzt deutlicher, was als Nächstes zu tun ist, und nach deinem Fehler stehen die geänderten Ergebnisse ganz oben. Getestet haben das Claude-Agenten, keine Menschen.
 - **Handy:** Nach einem Lauf ist der nächste Knopf ohne Scrollen zu sehen. Die Namen auf der Karte sind jetzt etwa 13 statt 10 bis 11 Pixel groß.
 
@@ -40,18 +41,19 @@ Solange die Zugangsdaten fehlen, siehst du von beidem nichts.
 - Eine aufgezeichnete Vorführung mit echter KI gibt es nicht.
 - Bei quer gehaltenem Handy muss man zu „Change it and run again“ und „Approve“ scrollen. Das ist Absicht, damit man vorher liest, was passiert.
 - Einzelne Linien auf der Karte kreuzen noch ein Wort. Sie sind dort unterbrochen, damit man es lesen kann.
+- Eigene Logs mit langen Ketten liegen auf der Karte noch kreuz und quer, und bei 60 Schritten dauert die Karte einige Sekunden.
 - Lädst du mitten in einer Suche oder einem Lauf neu, bist du wieder davor.
 - Bei zwei offenen Tabs auf derselben Firma gilt, was zuletzt gemacht wurde.
 - Alles Weitere steht in `docs/STATUS.md` unter „Open“.
 
 ## Nicht geprüft
 
-- ein echtes Handy, andere Browser als Chromium, Vorleseprogramme, Geschwindigkeit
+- ein echtes Handy, andere Browser als Chromium, Vorleseprogramme, Geschwindigkeit und wie flüssig die Bewegungen sind
 - ein echtes Supabase-Projekt
 - echte KI: ob sie die Anweisungen befolgt, wie oft sie sich irrt, wie lange ein Lauf dauert, was er kostet
 - ein Log aus einem echten fremden System
 
-Automatisch bestehen 254 Tests ohne Browser und 118 im Browser, vor allem in den Größen 1440 × 900 und 390 × 844, dazu einige auf sehr kleinen und sehr großen Bildschirmen. Jede Aufgabe hat zusätzlich jemand geprüft, der sie nicht gebaut hat. Das waren andere Claude-Threads, kein Mensch. Einzelne letzte Korrekturen hat nur der Autor geprüft, sie stehen in `docs/STATUS.md`.
+Automatisch bestehen 255 Tests ohne Browser und 126 im Browser, vor allem in den Größen 1440 × 900 und 390 × 844, dazu einige auf sehr kleinen und sehr großen Bildschirmen. Jede Aufgabe hat zusätzlich jemand geprüft, der sie nicht gebaut hat. Das waren andere Claude-Threads, kein Mensch. Einzelne letzte Korrekturen hat nur der Autor geprüft, sie stehen in `docs/STATUS.md`.
 
 ## Annahmen
 
