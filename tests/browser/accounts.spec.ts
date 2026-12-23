@@ -345,6 +345,43 @@ test('nothing of the last person comes back late', async ({ page, context }) => 
   await expect(page.getByText('0 of 19 steps')).toBeVisible();
 });
 
+for (const next of ['nobody', 'ben'] as const) test(`renaming a run and signing out at once leaves nothing to ${next}`, async ({ page }) => {
+  fakeOnly();
+  const { fake, press, fill, follow, title } = await begin(page, true, name => name);
+  for (const name of ['anna', 'ben']) fake.people.push({ id: crypto.randomUUID(), email: `${name}@example.com`, password: 'long enough 1', confirmed: true });
+  const enter = async (name: string) => {
+    await fill(`${name}@example.com`, 'long enough 1');
+    await press('Sign in');
+  };
+  await page.goto(`${CONNECTED}#/sign-in`);
+  await enter('anna');
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+  await press('Save');
+  await expect(page.getByText('Saved in your account.')).toBeVisible();
+  await press('Start over');
+
+  await page.route(/saved_runs\?select=body/, async route => {
+    await new Promise(done => setTimeout(done, 2500));
+    await route.fallback();
+  });
+  const answer = page.waitForResponse(/saved_runs\?select=body/);
+  await saved(page).getByRole('button', { name: /^Rename/ }).click();
+  await saved(page).getByRole('textbox', { name: 'Name' }).fill('Only for Anna');
+  await press('Rename');
+  await follow('anna@example.com');
+  await press('Sign out');
+  await follow(next === 'ben' ? 'Sign in' : 'Try it without an account');
+  if (next === 'ben') await enter('ben');
+  await expect(title).toHaveText('Your company');
+  await answer;
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Run the company' })).toBeVisible();
+  await expect(page.getByText('Only for Anna')).toHaveCount(0);
+  expect(fake.rows.map(({ user_id, title }) => [user_id, title]), 'only her own run, under its old name').toEqual([[fake.people[0]!.id, 'Orders, no mistake']]);
+});
+
 test('without a network the run goes on, and the app says what was not saved', async ({ page }, info) => {
   fakeOnly();
   const { fake, press, fill, title, shot } = await begin(page, info.project.name === 'desktop', name => info.outputPath(name));
