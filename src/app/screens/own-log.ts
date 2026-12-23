@@ -225,8 +225,8 @@ export const ownLogScreen: Screen = async (root, leaving) => {
     const file = event.dataTransfer?.files[0];
     if (file) void loadFile(file);
   }, { signal: leaving });
-  const [text, where] = await Promise.all([kept.load(), place.load()]);
+  const [last, where] = await Promise.all([kept.load(), place.load()]);
   if (leaving.aborted) return;
-  if (text === undefined) choose();
-  else await load(async () => text, placeIn(where));
+  if (!last) choose();
+  else await load(async () => last.text, placeIn(where?.text));
 };

@@ -128,7 +128,8 @@ export const companyScreen = (own: boolean): Screen => async (root, leaving) => 
 
     const panel = (story.reading ? logPanel : story.open ? stepPanel : PANELS[story.phase])(story), focused = side.contains(document.activeElement);
     const top = body.scrollTop;
-    body.replaceChildren(...(story.error && !story.reading ? [el('p', { class: 'error', role: 'alert' }, story.error)] : []), ...panel.body);
+    body.replaceChildren(...[story.altered ? 'Somebody changed the saved log. Open the log and check it to see where.' : '', story.error]
+      .filter(Boolean).map(text => el('p', { class: 'error', role: 'alert' }, text)), ...panel.body);
     actions.replaceChildren(...panel.actions ?? []);
     const growing = story.phase === 'running' || story.phase === 'rerunning';
     body.scrollTop = growing ? body.scrollHeight : page === shown ? top : 0;
@@ -166,14 +167,15 @@ export const companyScreen = (own: boolean): Screen => async (root, leaving) => 
     el('div', { class: 'stage' }, map.element, side),
     honest);
 
-  const text = await saved.load();
+  const last = await saved.load();
   if (leaving.aborted) return;
   root.append(screen);
-  if (!text) return begin();
+  if (!last) return begin();
   try {
     fresh();
-    await story!.restore(text);
+    await story!.restore(last.text, last.sealed);
     if (leaving.aborted) return;
+    if (story!.altered) logPanel(story!); // if the change makes the log unreadable, better now than on a click
     render();
   } catch {
     if (leaving.aborted) return;

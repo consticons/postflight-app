@@ -1,6 +1,6 @@
 # Morgenbericht Postflight
 
-Stand: Aufgaben 2, 3, 4, 5 und 8 sind fertig. Diese Datei wird in der Nacht weitergeführt.
+Stand: Aufgaben 2, 3, 4, 5, 6 und 8 sind fertig. Diese Datei wird in der Nacht weitergeführt.
 
 ## Was geht
 
@@ -12,7 +12,8 @@ Stand: Aufgaben 2, 3, 4, 5 und 8 sind fertig. Diese Datei wird in der Nacht weit
 - **Selbst einen Fehler einbauen** (Aufgabe 3): Die Startseite führt jetzt direkt dorthin. Die Firma läuft fehlerfrei, du änderst das Ergebnis eines beliebigen Schritts mit Regel, und die Suche findet ihn, ohne dass sie deine Änderung kennt. Automatisch geprüft für jedes Feld aller 26 Schritte mit Regel, in beiden Firmen. Die zweite Firma ist in der App noch nicht wählbar.
 - **Die große Karte** (Aufgabe 4): Abteilungen als Flächen, Agenten als Kästchen, ihre Dateien als kleine Punkte. Jede Linie steht für etwas, das ein Schritt wirklich gelesen hat. Ein Klick öffnet die Karte daneben, der Weg zurück zur Ursache ist eine dicke weiße Linie. Auf dem Handy steht die Karte über den Details. Eigene Logs erscheinen auf derselben Karte, ohne Abteilungen.
 - **Zwei Wege zu beheben** (Aufgabe 5): die Anweisung des Agenten ändern oder eine Prüfung einbauen. Die Prüfung hält das falsche Ergebnis an, bevor es jemand liest, und der Agent versucht es noch einmal. Beides läuft bis „Everything is right again“, auch bei deinen eigenen Fehlern. Automatisch geprüft für alle 26 Schritte mit Regel, in beiden Firmen.
-- **Eigenes Log laden** (Aufgabe 8): Startseite, „Load your own log“, dann „Open the example“ oder eine eigene Datei. Du siehst, worauf jedes Ergebnis aufbaut und ob die Prüfsummen passen. Ohne Regeln steht überall „not sure“, und neu ausführen geht bei fremden Logs nicht. Beides sagt die App. Nach dem Neuladen der Seite ist das Log weg. Mit einem Log aus einem echten fremden System ist es nicht geprüft.
+- **Eigenes Log laden** (Aufgabe 8): Startseite, „Load your own log“, dann „Open the example“ oder eine eigene Datei. Du siehst, worauf jedes Ergebnis aufbaut und ob die Prüfsummen passen. Ohne Regeln steht überall „not sure“, und neu ausführen geht bei fremden Logs nicht. Beides sagt die App. Das Log bleibt nach dem Neuladen da, bis du ein anderes lädst. Mit einem Log aus einem echten fremden System ist es nicht geprüft.
+- **Log und Neuladen** (Aufgabe 6): Der Knopf „Log“ zeigt jeden Eintrag mit allem, was gelesen und geschrieben wurde. „Check that nothing was changed“ rechnet alle Prüfsummen nach und nennt den ersten Eintrag, der nicht passt. Nach dem Neuladen geht es dort weiter, wo du warst, auch bei eigenen Fehlern. „Start over“ löscht den Stand und beginnt neu. Gespeichert wird nur in deinem Browser. Lädst du mitten in einer Suche oder Ausführung neu, bist du wieder davor.
 
 ## So probierst du es aus
 
@@ -22,7 +23,7 @@ Stand: Aufgaben 2, 3, 4, 5 und 8 sind fertig. Diese Datei wird in der Nacht weit
 
 ## Was noch nicht geht
 
-- Log-Ansicht und Neuladen ohne Verlust (6), zweite Firma (7), Anmelden und Speichern (9).
+- Zweite Firma (7), Anmelden und Speichern (9).
 
 ## Nicht geprüft
 

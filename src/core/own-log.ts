@@ -113,11 +113,14 @@ async function findBreak(lines: Chained[], outs: ReadonlyMap<number, string>): P
 
 /** The first entry of a run that is not what was recorded, `line` counted from 1. Nothing if every hash fits. */
 export async function checkLog({ log, blobs }: Postflight): Promise<Break | undefined> {
-  const outs = new Map<number, string>();
-  for (const entry of log) {
-    if (entry.type !== 'rewind' && blobs.has(entry.out)) outs.set(entry.seq, await sha(blobs.get(entry.out)));
+  const outs = new Map<number, string>(); // by the place in the log, because `seq` may be what was changed
+  for (const [i, entry] of log.entries()) {
+    if (entry.type !== 'rewind' && blobs.has(entry.out)) outs.set(i, await sha(blobs.get(entry.out)));
   }
-  return findBreak(log.map((entry, i) => ({ line: i + 1, fields: { ...entry }, entry })), outs);
+  const broken = await findBreak(log.map((entry, i) => ({ line: i + 1, fields: { ...entry }, entry })), outs);
+  // This app writes every entry with a hash and without its result.
+  const odd = log.findIndex(entry => typeof entry.hash !== 'string' || 'result' in entry) + 1;
+  return odd && (!broken || odd < broken.line) ? { line: odd, missing: false, why: 'It is not the recorded entry.' } : broken;
 }
 
 /** JavaScript rounds very large whole numbers. A rounded result would be shown as if it were the real one. */

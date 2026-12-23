@@ -95,9 +95,15 @@ test('a changed save opens, says so, and the check names the entry', async () =>
     const text = story.save()!, changed = text.replace(from, to), next = begin(orderCompany(), false);
     assert.notEqual(changed, text);
     await next.restore(changed);
-    assert.match(next.error, /changed the saved log/);
+    assert.equal(next.altered, true);
     assert.equal((await next.inspect())?.line, line, to);
   }
+});
+
+test('a change outside the log is refused, because the check could not show it', async () => {
+  const story = begin(orderCompany(), false);
+  await story.run();
+  await assert.rejects(begin(orderCompany(), false).restore(story.save()!, false), /outside the log/);
 });
 
 test('a save that does not fit is refused', async () => {
@@ -131,6 +137,12 @@ test('checkLog finds every kind of change in every entry', async () => {
     blobs.delete(entry.out);
     assert.equal((await checkLog(story.flight!))?.line, first);
     blobs.set(entry.out, content);
+  }
+  for (const [i, change] of [[9, { seq: 1 }], [7, { hash: undefined, agent: 'Nobody' }], [7, { result: 1 }], [20, { prev: '0' }]] as const) {
+    const entry = log[i]!;
+    log[i] = { ...entry, ...change } as typeof entry;
+    assert.equal((await checkLog(story.flight!))?.line, i + 1, JSON.stringify(change));
+    log[i] = entry;
   }
   const [gone] = log.splice(5, 1);
   assert.equal((await checkLog(story.flight!))?.line, 6);

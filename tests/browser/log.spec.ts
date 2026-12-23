@@ -149,11 +149,21 @@ test('a change to the saved log is noticed, and a broken save starts a new run',
   await expect(page.getByText('Entry 8: Its result is not the recorded one.')).toBeVisible();
   await expect(page.locator('.entries .wrong')).toHaveCount(1);
   await shot('2-changed');
+  await page.reload();
+  await expect(page.getByRole('alert'), 'also with the log open').toContainText('Somebody changed the saved log.');
 
   expect(await tamper(page, 'run', '"head"', '"tail"')).toBe(true);
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('could not be opened again');
   await shot('3-new');
+  await press('Run the company');
+  await press('Open Shipping');
+  for (const name of ['This looks wrong', 'See what goes back', 'Rewind 12 steps', 'Change it and run again']) await press(name);
+  await expect(title).toHaveText('2 steps wait for you.');
+  await page.waitForTimeout(200);
+  expect(await tamper(page, 'run', '"drafts":[["confirmation",{"text":"We confirm 120', '"drafts":[["confirmation",{"text":"We confirm 999')).toBe(true);
+  await page.reload();
+  await expect(page.getByRole('alert'), 'a changed draft can never be approved').toContainText('could not be opened again');
   await press('Run the company');
   await expect(status).toHaveText('19 of 19 steps');
   expect(problems).toEqual([]);
@@ -191,4 +201,11 @@ test('a browser that cannot save still runs everything, and says so', async ({ p
   await expect(page.getByText('This browser cannot save')).toBeVisible();
   await shot('no-saving');
   expect(problems).toEqual([]);
+});
+
+test('a browser that never answers does not keep the screen empty', async ({ page }) => {
+  await page.addInitScript(() => { IDBFactory.prototype.open = () => ({}) as IDBOpenDBRequest; });
+  await page.goto('./#/run');
+  await expect(page.getByRole('button', { name: 'Run the company' })).toBeVisible();
+  await expect(page.getByText('This browser cannot save')).toBeVisible();
 });

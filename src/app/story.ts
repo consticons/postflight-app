@@ -69,6 +69,8 @@ export class Story {
   fixes: { step: string; way: Way }[] = [];
   busy = false;
   error = '';
+  /** Somebody changed the saved log. That stays true, whatever happens next. */
+  altered = false;
 
   readonly company: Company;
   /** The visitor breaks a step of a company without a mistake. Otherwise the company brings its own mistake. */
@@ -336,9 +338,10 @@ export class Story {
 
   /**
    * Goes on where a saved visit ended. Throws if the text does not fit this company, and must not be used after that.
-   * If somebody changed the saved log, the visit still opens and says so.
+   * If somebody changed the saved log, the visit still opens and says so. `sealed` is false if anything in the text was
+   * changed. If that is not in the log, nobody could see where, so the visit is refused.
    */
-  async restore(text: string): Promise<void> {
+  async restore(text: string, sealed = true): Promise<void> {
     const { version, flight, checks, drafts, intact, ...kept } = JSON.parse(text) as Saved;
     if (version !== VERSION) throw new Error(`saved by version ${version}`);
     for (const key of KEPT) if (key in kept) Object.assign(this, { [key]: kept[key] });
@@ -355,7 +358,8 @@ export class Story {
     this.entries = stepEntries(this.flight).filter(entry => entry.branch === 'main');
     this.shown = this.entries.length;
     if (this.entries.map(entry => entry.step).join() !== this.company.steps.map(def => def.id).join()) throw new Error('other steps');
-    if (await this.inspect()) this.error = 'Somebody changed the saved log. Open the log and check it to see where.';
+    this.altered = !!await this.inspect();
+    if (!sealed && !this.altered) throw new Error('changed outside the log');
   }
 
   /* ---------- Inside ---------- */
