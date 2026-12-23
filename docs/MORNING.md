@@ -1,6 +1,6 @@
 # Morgenbericht Postflight
 
-Stand: Aufgaben 2, 3, 4, 5, 6, 7 und 8 sind fertig. Diese Datei wird in der Nacht weitergeführt.
+Stand: Aufgaben 2, 3, 4, 5, 6, 7, 8 und 9 sind fertig. Diese Datei wird in der Nacht weitergeführt.
 
 ## Was geht
 
@@ -15,6 +15,7 @@ Stand: Aufgaben 2, 3, 4, 5, 6, 7 und 8 sind fertig. Diese Datei wird in der Nach
 - **Zwei Wege zu beheben** (Aufgabe 5): die Anweisung des Agenten ändern oder eine Prüfung einbauen. Die Prüfung hält das falsche Ergebnis an, bevor es jemand liest, und der Agent versucht es noch einmal. Beides läuft bis „Everything is right again“, auch bei deinen eigenen Fehlern. Automatisch geprüft für alle 26 Schritte mit Regel, in beiden Firmen.
 - **Eigenes Log laden** (Aufgabe 8): Startseite, „Load your own log“, dann „Open the example“ oder eine eigene Datei. Du siehst, worauf jedes Ergebnis aufbaut und ob die Prüfsummen passen. Ohne Regeln steht überall „not sure“, und neu ausführen geht bei fremden Logs nicht. Beides sagt die App. Das Log bleibt nach dem Neuladen da, bis du ein anderes lädst. Mit einem Log aus einem echten fremden System ist es nicht geprüft.
 - **Log und Neuladen** (Aufgabe 6): Der Knopf „Log“ zeigt jeden Eintrag mit allem, was gelesen und geschrieben wurde. „Check that nothing was changed“ rechnet alle Prüfsummen nach und nennt den ersten Eintrag, der nicht passt. Nach dem Neuladen geht es dort weiter, wo du warst, auch bei eigenen Fehlern. „Start over“ löscht den Stand und beginnt neu. Gespeichert wird nur in deinem Browser. Lädst du mitten in einer Suche oder Ausführung neu, bist du wieder davor.
+- **Läufe speichern und Konten** (Aufgabe 9): „Save“ legt eine Kopie des Laufs ab, die Liste „Saved runs“ steht vor dem Start neben der Firma. Ohne Konto liegt sie in deinem Browser. Anmeldung, Bestätigung per E-Mail, neues Passwort und Abmelden sind gebaut und mit einem lokalen Supabase geprüft, aber noch nie mit einem echten Projekt. Solange die zwei Supabase-Werte fehlen, siehst du davon nichts. Der Weg dorthin steht in `docs/SETUP_SUPABASE.md`.
 
 ## So probierst du es aus
 
@@ -24,7 +25,8 @@ Stand: Aufgaben 2, 3, 4, 5, 6, 7 und 8 sind fertig. Diese Datei wird in der Nach
 
 ## Was noch nicht geht
 
-- Anmelden und Speichern im Konto (9).
+- Anmelden geht erst, wenn du ein Supabase-Projekt anlegst (`docs/SETUP_SUPABASE.md`).
+- Ein Konto in der App selbst löschen.
 
 ## Nicht geprüft
 
@@ -41,5 +43,6 @@ Andere Browser als Chromium, ein echtes Handy, Vorleseprogramme und die Geschwin
 
 ## Was du entscheiden solltest
 
+- Willst du Konten jetzt schon? Dann brauchst du ein Supabase-Projekt, für fremde Nutzer einen Versanddienst für E-Mails und eine Datenschutzerklärung.
 - Ist die Schrift auf der Karte am Handy groß genug? Sie ist dort nur 10 bis 11 Pixel groß, damit die ganze Firma zu sehen ist. Die Liste darunter ist normal lesbar.
 - Sollen Verdächtige doch rot sein wie im Film? Das ist eine kleine Änderung in `src/app/story.css`.

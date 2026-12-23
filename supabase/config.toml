@@ -1,0 +1,14 @@
+project_id = "postflight"
+
+[auth]
+# The tests build the app and serve it from this folder (playwright.config.ts).
+site_url = "http://localhost:4174/some/folder/"
+minimum_password_length = 8
+
+[auth.email]
+enable_confirmations = true
+# Only here, for the tests. A real project keeps its own limits.
+max_frequency = "1s"
+
+[auth.rate_limit]
+email_sent = 1000

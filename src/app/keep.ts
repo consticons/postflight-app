@@ -14,6 +14,9 @@ export interface Keep {
 /** A store that does not answer must not keep the screen empty. */
 const PATIENCE = 3000;
 
+/** A text behind its own hash. */
+export const seal = async (text: string): Promise<string> => `${await sha(text)}\n${text}`;
+
 /**
  * Saves in the background, each text behind its own hash. A browser that cannot save is no reason to stop: `onFail`
  * hears about it, and nothing is written any more, so that a save that could not be read is not overwritten.
@@ -37,7 +40,7 @@ export function keep(id: string, onFail: () => void): Keep {
         return undefined;
       } finally { clearTimeout(timer); }
     },
-    save: text => then(async () => store.put(id, `${await sha(text)}\n${text}`)),
+    save: text => then(async () => store.put(id, await seal(text))),
     clear: () => then(() => store.remove(id)),
   };
 }
