@@ -90,5 +90,5 @@ Diese zwei Werte sind im Browser sichtbar, das ist so vorgesehen. Was jemand seh
 - Jeder sieht nur seine eigenen Läufe. Das prüft die Datenbank selbst, nicht nur die App.
 - Ein Konto fasst 100 Läufe mit je höchstens 1 MB. Beide Grenzen stehen in der SQL-Datei.
 - Eigene Logs (`Load your own log`) werden nie ins Konto geladen.
-- Ein Konto löschen kannst nur du, in Supabase unter **Authentication**, **Users**. Die Läufe werden dabei mitgelöscht. In der App gibt es das noch nicht.
+- Jeder kann sein Konto in der App selbst löschen (auf die eigene E-Mail-Adresse klicken, „Delete account“), mit Passwort. Du kannst es in Supabase unter **Authentication**, **Users**. Die Läufe werden dabei mitgelöscht.
 - Sobald fremde Menschen Konten anlegen, brauchst du eine Datenschutzerklärung.

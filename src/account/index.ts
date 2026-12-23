@@ -93,8 +93,13 @@ const inThisTab = async <T>(work: () => Promise<T>): Promise<T> => {
 };
 
 /** Signs out and removes the open visits from this browser. Runs that were saved in this browser stay. */
-export async function signOut(): Promise<void> {
-  await inThisTab(() => account!.signOut());
+export const signOut = (): Promise<void> => leave(() => account!.signOut());
+
+/** Deletes the account with its runs. Runs that were saved in this browser stay. */
+export const deleteAccount = (password: string): Promise<void> => leave(() => account!.deleteAccount(password));
+
+async function leave(how: () => Promise<void>): Promise<void> {
+  await inThisTab(how);
   holder = undefined;
   await clearVisits().catch(() => {});
 }

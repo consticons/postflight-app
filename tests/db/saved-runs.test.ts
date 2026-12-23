@@ -86,6 +86,20 @@ test('the server sets the time, and one account has limits', async () => {
   assert.equal((await store.list()).length, 100);
 });
 
+test('people can delete their own account and nobody else', async () => {
+  const [anna, ben] = [await person(), await person()];
+  await supabaseStore(anna.client, anna.id).put('runs/x', 'text');
+  await supabaseStore(ben.client, ben.id).put('runs/x', 'text');
+  assert.equal((await connect().rpc('delete_account')).error?.code, '42501', 'not without an account');
+  assert.equal((await anna.client.rpc('delete_account')).error, null);
+  assert.equal(await sql(`select count(*) from auth.users where id = '${anna.id}'`), '0');
+  assert.equal(await sql(`select count(*) from public.saved_runs where user_id = '${anna.id}'`), '0');
+  assert.equal(await sql(`select count(*) from auth.sessions where user_id = '${anna.id}'`), '0');
+  assert.equal(await supabaseStore(ben.client, ben.id).get('runs/x'), 'text', 'everybody else keeps theirs');
+  await assert.rejects(supabaseStore(anna.client, anna.id).put('runs/y', 'text'), 'the old sign-in writes nothing any more');
+  assert.notEqual((await connect().auth.signInWithPassword({ email: anna.email, password })).error, null);
+});
+
 test('deleting an account deletes its runs', async () => {
   const { client, id } = await person();
   await supabaseStore(client, id).put('runs/x', 'text');

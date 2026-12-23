@@ -1,4 +1,4 @@
-import { account, AccountError, signIn, signOut, signUp } from '../../account/index.ts';
+import { account, AccountError, deleteAccount, signIn, signOut, signUp } from '../../account/index.ts';
 import '../account.css';
 import { el } from '../dom.ts';
 import { button } from '../panels/panel.ts';
@@ -156,18 +156,37 @@ export const newPasswordScreen: Screen = (root, signal) => {
   });
 };
 
+/** Forgets who was here and where they were. */
+const goodbye = () => {
+  typed = '';
+  goal = '#/break';
+  location.hash = '#/';
+};
+
+export const deleteScreen: Screen = root => {
+  if (!account?.user) return location.replace('#/sign-in');
+  form(root, {
+    title: ['Delete your', 'account?'], lead: `${account.user.email} and all runs saved in this account are deleted for good.`, submit: 'Delete for good',
+    fields: [{ name: 'password', label: 'Password', autocomplete: 'current-password' }],
+    more: [link('#/account', 'Keep it'), link('#/forgot', 'Forgot your password?')],
+    async send({ password }) {
+      await deleteAccount(password);
+      goodbye();
+    },
+  });
+};
+
 export const accountScreen: Screen = root => {
   if (!account?.user) return location.replace('#/sign-in');
   const leave = button('Sign out', async () => {
     leave.setAttribute('aria-disabled', 'true');
     await signOut();
-    typed = '';
-    goal = '#/break';
-    location.hash = '#/';
+    goodbye();
   });
   const said = news;
   news = '';
   root.replaceChildren(page(['Your', 'account.'], account.user.email, ...(said ? [el('p', { class: 'problem', role: 'alert' }, said)] : []),
     el('h2', {}, 'Saved runs stay'), el('p', {}, 'Runs in your account wait there for you. Runs you saved in this browser without an account stay in this browser. A run that is open and not saved is removed when you sign out.'),
-    el('div', { class: 'ways' }, leave, el('a', { class: 'btn quiet', href: '#/forgot' }, 'Change password'))));
+    el('div', { class: 'ways' }, leave, el('a', { class: 'btn quiet', href: '#/forgot' }, 'Change password')),
+    el('p', { class: 'more' }, link('#/delete-account', 'Delete account'))));
 };

@@ -75,6 +75,14 @@ export async function supabaseAccount(url: string, key: string, home: string, ar
       // Whoever knew the old password is out now. If that fails, the new password still counts.
       await auth.signOut({ scope: 'others' }).catch(() => {});
     },
+    async deleteAccount(password) {
+      if (!user) throw new AccountError('session_not_found');
+      // The password is asked again, because the computer may stand open.
+      await account.signIn(user.email, password);
+      const { error } = await client.rpc('delete_account');
+      if (error) throw new AccountError(error.code ? 'delete_failed' : 'offline');
+      await account.signOut();
+    },
   };
   return { account, ...(failed ? { failed } : {}) };
 }

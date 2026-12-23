@@ -68,6 +68,11 @@ export class FakeSupabase implements Service {
         }
         return send(200, this.session(me).user);
       case '/auth/v1/logout': return send(204);
+      case '/rest/v1/rpc/delete_account':
+        if (!me) return refuse(401, '42501');
+        this.people.splice(this.people.indexOf(me), 1);
+        this.rows.splice(0, Infinity, ...this.rows.filter(row => row.user_id !== me.id));
+        return send(204);
       case '/rest/v1/saved_runs': return this.table(url, method, body, me, send);
       default: return url.pathname.startsWith('/functions/') ? send(200, { ready: false }) : refuse(404, 'not_found');
     }

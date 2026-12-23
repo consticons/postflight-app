@@ -17,6 +17,8 @@ export interface Account {
   /** Sends a link that leads to a new password. Does not say whether there is an account. */
   forgot(email: string): Promise<void>;
   setPassword(password: string): Promise<void>;
+  /** Deletes the account of whoever is signed in and the runs in it, if the password is right. Signs out. */
+  deleteAccount(password: string): Promise<void>;
 }
 
 /** Its message is meant for the visitor. */
@@ -45,6 +47,7 @@ const WORDS: Record<string, string> = {
   reauthentication_needed: 'Your sign-in is too old for that. Ask for a new link.',
   session_not_found: 'You are not signed in any more. Ask for a new link.',
   otp_expired: 'This link does not work any more.',
+  delete_failed: 'Your account could not be deleted. Nothing has changed.',
   offline: 'No answer. Check your connection and try again.',
 };
 

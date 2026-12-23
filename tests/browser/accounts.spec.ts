@@ -129,6 +129,39 @@ test('from an empty account to a run that is saved in it', async ({ page, browse
   expect(problems).toEqual([]);
 });
 
+test('an account can be deleted, with the password', async ({ page }, info) => {
+  const email = someone();
+  const { problems, title, press, follow, fill, shot, service } = await begin(page, info.project.name === 'desktop', name => info.outputPath(name), [WRONG]);
+  await page.goto(`${CONNECTED}#/sign-up`);
+  await fill(email, 'long enough 1');
+  await press('Create account');
+  await expect(title).toHaveText('Check youremail.');
+  await page.goto(await service.link(email));
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+  await press('Save');
+  await expect(page.getByText('Saved in your account.')).toBeVisible();
+  await follow(email);
+  await shot('1-account');
+  await follow('Delete account');
+  await expect(title).toHaveText('Delete youraccount?');
+  await fill(undefined, 'wrong password');
+  await press('Delete for good');
+  await expect(page.getByRole('alert')).toHaveText('Email and password do not fit together.');
+  await shot('2-wrong-password');
+  await fill(undefined, 'long enough 1');
+  await press('Delete for good');
+  await expect(page).toHaveURL(`${CONNECTED}#/`);
+  await expect(page.getByRole('link', { name: email })).toHaveCount(0);
+  await page.goto(`${CONNECTED}#/break`);
+  await expect(page.getByRole('button', { name: 'Run the company' }), 'the open run is gone too').toBeVisible();
+  await page.goto(`${CONNECTED}#/sign-in`);
+  await fill(email, 'long enough 1');
+  await press('Sign in');
+  await expect(page.getByRole('alert')).toHaveText('Email and password do not fit together.');
+  expect(problems).toEqual([]);
+});
+
 test('a forgotten password', async ({ page }, info) => {
   const email = someone();
   const { problems, title, press, follow, fill, shot, service } = await begin(page, info.project.name === 'desktop', name => info.outputPath(name), [WRONG, /status of 422/]);

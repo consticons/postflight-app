@@ -11,7 +11,7 @@ import { type Choice, companies } from '../companies/index.ts';
 import { real, recorded } from './agents.ts';
 import { el } from './dom.ts';
 import { type Screen, startRouter } from './router.ts';
-import { accountScreen, announce, forgotScreen, newPasswordScreen, rememberCompany, signInScreen, signUpScreen } from './screens/account.ts';
+import { accountScreen, announce, deleteScreen, forgotScreen, newPasswordScreen, rememberCompany, signInScreen, signUpScreen } from './screens/account.ts';
 import { companyScreen } from './screens/company.ts';
 import { ownLogScreen } from './screens/own-log.ts';
 import { startScreen } from './screens/start.ts';
@@ -30,7 +30,7 @@ if (arrived) {
 }
 
 const signs: Record<string, Screen> = account ? {
-  '/sign-in': signInScreen, '/sign-up': signUpScreen, '/forgot': forgotScreen, '/new-password': newPasswordScreen, '/account': accountScreen,
+  '/sign-in': signInScreen, '/sign-up': signUpScreen, '/forgot': forgotScreen, '/new-password': newPasswordScreen, '/account': accountScreen, '/delete-account': deleteScreen,
 } : {};
 
 if (account) {
