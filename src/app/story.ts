@@ -97,6 +97,8 @@ export class Story {
   readonly own: boolean;
   /** The results before the visitor broke a step. */
   private intact: ReadonlyMap<string, Json> | undefined;
+  /** The checks from before the search, for the way back. */
+  private rest = new Map<string, Check>();
   private readonly changed: () => void;
   private readonly signal: AbortSignal;
   private readonly pause: (ms: number) => Promise<void>;
@@ -166,9 +168,11 @@ export class Story {
 
   /** "This looks wrong." */
   search(step: string): Promise<void> {
+    const before = this.phase === 'found' ? this.rest : this.checks;
     return this.act('searching', async () => {
       this.open = undefined;
       this.complaint = step;
+      this.rest = before;
       this.checks = new Map();
       this.found = undefined;
       this.suspects = this.core.suspects(step, this.branch);
@@ -186,7 +190,7 @@ export class Story {
     if (this.busy) return;
     this.found = this.complaint = this.open = undefined;
     this.suspects = [];
-    this.checks = new Map();
+    this.checks = this.company.rules ? this.rest : new Map(); // a rule answers at once, a model leaves time to look
     this.phase = this.branch === 'main' ? 'ran' : 'done';
     if (this.phase === 'done') void this.recheck();
     else this.changed();

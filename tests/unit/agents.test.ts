@@ -259,6 +259,11 @@ test('nobody complains about something that did not happen, even if the model ma
   }
 });
 
+test('the customer complains whatever the model calls the voucher', async () => {
+  const { ask } = model((call, right) => (call.step === 'rule' ? { ...right as Fields, afterThat: 'store credit' } : undefined));
+  assert.equal((await begin(withModel(companies[1]!, { mistake: true }, ask))).complains, true);
+});
+
 test('fixed rules for the rest write the drafts anew, so the log never credits them with the work of the model', async t => {
   quiet(t);
   let over = false;
@@ -320,6 +325,26 @@ test('the screen says that something happens before the model answers', async ()
     release();
     await done;
   }
+});
+
+test('the way back from a search does not doubt what was right before', async () => {
+  const { ask } = model((call): Json | undefined => (call.task === 'check' ? { why: '' } : call.step === 'confirmation' ? { text: 'Hello.' } : undefined));
+  const looks: string[][] = [];
+  const story: Story = new Story(withModel(companies[0]!, { mistake: true }, ask), () => {
+    looks.push([...story.looks()].filter(([, look]) => look.mark === 'unsure').map(([step]) => step));
+  }, new AbortController().signal, async () => {});
+  await story.run();
+  await story.search('shipping');
+  await toFix(story);
+  await story.rerun();
+  await approveAll(story);
+  await story.search('confirmation');
+  await story.search('confirmation');
+  looks.length = 0;
+  story.leaveSearch();
+  while (story.busy) await new Promise(next => setTimeout(next));
+  assert.ok(looks.length > 1);
+  assert.deepEqual([...new Set(looks.flat())], ['confirmation']);
 });
 
 test('used up: fixed rules do all the rest, also after a later rewind, and a reload knows it', async t => {

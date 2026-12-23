@@ -7,7 +7,7 @@
 .side .actions .btn{flex:1;padding:0 14px}.side .actions .quiet:not(:only-child){flex:0 0 92px}
 .side .btn{transition:opacity .2s}.side .btn[data-settling]{opacity:.45}
 .side h2{margin:0;font:600 26px/1.1 var(--disp)}
-.hint{padding:16px 22px;color:#c3cde2;font-size:16px;line-height:1.4}.error{padding:16px 22px;font-weight:600}
+.hint{padding:16px 22px;color:#c3cde2;font-size:16px;line-height:1.4}.error{padding:16px 22px;font-weight:600}.working{position:sticky;top:0;z-index:1;background:var(--black)}
 .agent{color:var(--dim);font-size:15px}.state{color:var(--dim);font-size:15px;white-space:nowrap}
 
 .choose{display:grid;gap:10px;padding:18px 22px 6px}

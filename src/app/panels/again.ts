@@ -73,7 +73,7 @@ export const againPanel: DrawPanel = story => {
   const results = story.plan!.affected.filter(step => ran.includes(step) || reused.includes(step));
   return {
     body: [
-      ...(story.busy && story.company.rules ? [el('p', { class: 'hint', role: 'status' }, 'The AI is working. This can take a moment.')] : []),
+      ...(story.busy && story.company.rules ? [el('p', { class: 'hint working', role: 'status' }, 'The AI is working. This can take a moment.')] : []),
       ...(halt ? [haltCard(story)] : done ? openEnds(story) : []),
       ...story.stopped.filter(({ step }) => step !== halt?.step).map(({ step, result }) => stopCard(story, step, result)),
       ...(done && waiting.length ? [
