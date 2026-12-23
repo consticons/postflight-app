@@ -17,7 +17,7 @@ export const stepPanel: DrawPanel = story => {
     return { body: [stepCard(story, step), el('p', { class: 'hint' }, 'This step has no rule, so nobody could tell that it is wrong. Break another one.')], actions: [back] };
   }
   return {
-    body: [stepCard(story, step)],
+    body: [stepCard(story, step), el('p', { class: 'hint' }, 'Does this look wrong to you? Then Postflight walks back to the step where it began.')],
     actions: [back, button('This looks wrong', () => story.search(step))],
   };
 };

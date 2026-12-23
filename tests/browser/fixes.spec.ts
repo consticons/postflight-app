@@ -23,7 +23,7 @@ test('the order story, fixed with a check', async ({ page }, info) => {
   await press('Run the company');
   await press('Open Shipping');
   await press('This looks wrong');
-  await press('See what goes back');
+  await press('See what gets undone');
   await press('Rewind 12 steps');
   await expect(page.getByText('Compare the quote with the request and catalogue.')).toBeVisible();
   await expect(page.getByRole('button', { name: info.project.name === 'desktop' ? 'Add it and run again' : 'Change it and run again' })).toBeInViewport({ ratio: 1 });
@@ -38,7 +38,7 @@ test('the order story, fixed with a check', async ({ page }, info) => {
   await expect(title).toHaveText('1 step waits for you.');
   await press('Approve shipping');
   await expect(title).toHaveText('Everything is right again.');
-  await expect(page.getByText('11 steps ran again, 1 reused, 0 waiting. 7 steps never touched.')).toBeVisible();
+  await expect(page.getByText('11 steps ran again. 1 did not have to, because nothing it read had changed. 7 were never touched.')).toBeVisible();
   await expect(stopped).toHaveCount(1);
   await shot('2-done');
   expect(problems).toEqual([]);
@@ -59,7 +59,7 @@ for (const { step, field, value, way, was, waits } of [
     await press('Run with this mistake');
     await page.getByRole('button', { name: /^Open / }).click();
     await press('This looks wrong');
-    await press('See what goes back');
+    await press('See what gets undone');
     await page.getByRole('button', { name: /^Rewind/ }).click();
     await expect(title).toHaveText('Fix it once.');
     await expect(page.getByText(was)).toBeVisible();

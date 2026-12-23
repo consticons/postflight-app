@@ -42,7 +42,7 @@ test('the whole order story', async ({ page }, info) => {
   await expect(page.locator('blockquote mark')).toHaveText('12 boxes');
   await shot('4-cause');
 
-  await press('See what goes back');
+  await press('See what gets undone');
   await expect(page.getByText('Nothing has changed yet.')).toBeVisible();
   await shot('5-preview');
   await press('Rewind 12 steps');
@@ -56,7 +56,7 @@ test('the whole order story', async ({ page }, info) => {
   await expect(title).toHaveText('1 step waits for you.');
   await press('Approve shipping');
   await expect(title).toHaveText('Everything is right again.');
-  await expect(page.getByText('11 steps ran again, 1 reused, 0 waiting. 7 steps never touched.')).toBeVisible();
+  await expect(page.getByText('11 steps ran again. 1 did not have to, because nothing it read had changed. 7 were never touched.')).toBeVisible();
   await expect(page.locator('.map [data-mark=right]')).toHaveCount(12);
   await shot('8-done');
 
@@ -67,7 +67,7 @@ test('the whole order story', async ({ page }, info) => {
   await press('Back');
   await expect(title).toHaveText('Everything is right again.');
   await press('Start over');
-  await expect(title).toHaveText('Your company');
+  await expect(title).toHaveText('Pick a company.');
   await expect(status).toHaveText('0 of 19 steps');
   expect(problems).toEqual([]);
 });
@@ -87,9 +87,9 @@ test('a double or triple click never confirms the next panel', async ({ page }) 
   await page.getByRole('button', { name: 'Open Shipping' }).click();
   await page.getByRole('button', { name: 'This looks wrong' }).click();
   await expect(title).toHaveText('The first wrong step.');
-  await expect(page.getByRole('button', { name: 'See what goes back', disabled: false })).toBeVisible();
-  await hammer('See what goes back');
-  await expect(title).toHaveText('This would go back.');
+  await expect(page.getByRole('button', { name: 'See what gets undone', disabled: false })).toBeVisible();
+  await hammer('See what gets undone');
+  await expect(title).toHaveText('This would be undone.');
   await expect(page.getByRole('button', { name: 'Rewind 12 steps', disabled: false })).toBeVisible();
   await hammer('Rewind 12 steps');
   await expect(title).toHaveText('Fix it once.');
@@ -116,7 +116,7 @@ test('the map fits again after the window changes, and a waiting step leads to i
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect.poll(visible).toBe(19);
 
-  for (const name of ['This looks wrong', 'See what goes back', 'Rewind 12 steps', 'Change it and run again']) {
+  for (const name of ['This looks wrong', 'See what gets undone', 'Rewind 12 steps', 'Change it and run again']) {
     await page.getByRole('button', { name, disabled: false }).click();
   }
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('2 steps wait for you.');

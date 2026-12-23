@@ -63,7 +63,7 @@ test('break a step yourself, and it is found', async ({ page }, info) => {
   await expect(page.getByText('Pieces should be 120, not 1200.')).toBeVisible();
   if (desktop) await expect(page.locator('.map [data-mark=wrong]')).toHaveAttribute('data-step', 'order');
   await shot('6-found');
-  await press('See what goes back');
+  await press('See what gets undone');
   await expect(page.getByText('Nothing has changed yet.')).toBeVisible();
   await shot('7-preview');
 
@@ -114,7 +114,7 @@ for (const { row, label, change, end, says } of [
 
     // A result that does not build on the change is honestly fine.
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /^Newsletter/ }).click();
+    await page.getByRole('list', { name: 'Not changed' }).getByRole('button', { name: /^Newsletter/ }).click();
     await page.getByRole('button', { name: 'This looks wrong' }).click();
     await expect(page.getByText('Newsletter does not build on the')).toBeVisible();
     expect(problems).toEqual([]);
@@ -139,8 +139,8 @@ test('a word that never ends stays inside its card', async ({ page }, info) => {
   const outside = () => page.locator('.side .body').evaluate(body => body.scrollWidth - body.clientWidth);
   expect(await outside()).toBeLessThanOrEqual(0);
   await shot('long');
-  await press('See what goes back');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This would go back.');
+  await press('See what gets undone');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This would be undone.');
   expect(await outside()).toBeLessThanOrEqual(0);
   await shot('preview');
 });

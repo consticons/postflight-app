@@ -47,7 +47,7 @@ test('a reload keeps everything, the log can be read and checked, and start over
   await expect(title).toHaveText('The first wrong step.');
   await expect(page.getByText('Pieces should be 120, not 12.')).toBeVisible();
   await expect(page.locator('.map [data-mark=wrong]')).toHaveAttribute('data-step', 'quote');
-  await press('See what goes back');
+  await press('See what gets undone');
   await page.reload();
   await expect(page.getByText('Nothing has changed yet.')).toBeVisible();
   await press('Rewind 12 steps');
@@ -85,13 +85,13 @@ test('a reload keeps everything, the log can be read and checked, and start over
   await page.reload();
   await expect(title).toHaveText('Everything is right again.');
   await expect(page.locator('.map [data-mark=right]')).toHaveCount(12);
-  await expect(page.getByText('11 steps ran again, 1 reused, 0 waiting. 7 steps never touched.')).toBeVisible();
+  await expect(page.getByText('11 steps ran again. 1 did not have to, because nothing it read had changed. 7 were never touched.')).toBeVisible();
   await shot('4-done-after-reload');
 
   await press('Start over');
   await expect(status).toHaveText('0 of 19 steps');
   await page.reload();
-  await expect(title).toHaveText('Your company');
+  await expect(title).toHaveText('Pick a company.');
   await expect(status).toHaveText('0 of 19 steps');
   expect(problems).toEqual([]);
 });
@@ -105,7 +105,7 @@ test('your own mistake survives a reload, apart from the guided story', async ({
   await press('Run with this mistake');
   await expect(title).toHaveText('Something is wrong now.');
   await page.goto('./#/run');
-  await expect(title).toHaveText('Your company');
+  await expect(title).toHaveText('Pick a company.');
   await page.goto('./#/break');
   await page.reload();
   await expect(page.getByText('You changed the order')).toBeVisible();
@@ -113,7 +113,7 @@ test('your own mistake survives a reload, apart from the guided story', async ({
   await press('This looks wrong');
   await expect(page.getByText('This is the step you broke.')).toBeVisible();
   await page.reload();
-  await press('See what goes back');
+  await press('See what gets undone');
   await press('Rewind 10 steps');
   await page.reload();
   await expect(page.getByText('Whatever you read, write pieces 1200.')).toBeVisible();
@@ -136,7 +136,7 @@ test('a change to the saved log is noticed, and a broken save starts a new run',
   const { problems, title, status, press, shot } = await open(page, info.project.name === 'desktop', name => info.outputPath(name));
   await page.goto('./#/run');
   await press('Run the company');
-  await expect(title).toHaveText('Your company');
+  await expect(title).toHaveText('The customer complains.');
   await expect(status).toHaveText('19 of 19 steps');
   await expect(page.getByRole('button', { name: 'Open Shipping' })).toBeVisible();
   expect(await tamper(page, 'run', '"pieces":12,', '"pieces":999,')).toBe(true);
@@ -161,7 +161,7 @@ test('a change to the saved log is noticed, and a broken save starts a new run',
   await shot('3-new');
   await press('Run the company');
   await press('Open Shipping');
-  for (const name of ['This looks wrong', 'See what goes back', 'Rewind 12 steps', 'Change it and run again']) await press(name);
+  for (const name of ['This looks wrong', 'See what gets undone', 'Rewind 12 steps', 'Change it and run again']) await press(name);
   await expect(title).toHaveText('2 steps wait for you.');
   await page.waitForTimeout(200);
   expect(await tamper(page, 'run', '"drafts":[["confirmation",{"text":"We confirm 120', '"drafts":[["confirmation",{"text":"We confirm 999')).toBe(true);

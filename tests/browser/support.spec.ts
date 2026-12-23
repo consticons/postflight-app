@@ -51,11 +51,11 @@ test('choose the support company, and its whole story', async ({ page }, info) =
   await expect(status).toHaveText('1 cause');
   await expect(page.getByText('Count from should be “delivery”, not “order”.')).toBeVisible();
   await expect(page.locator('.card mark').first(), 'the place in the policy').toHaveText('delivery');
-  await expect(page.getByText('12 other steps cleared.')).toBeVisible();
+  await expect(page.getByText('12 of 13 possible causes cleared.')).toBeVisible();
   await expect(page.locator('.map [data-mark=wrong]')).toHaveAttribute('data-step', 'rule');
   await shot('5-cause');
 
-  await press('See what goes back');
+  await press('See what gets undone');
   await expect(page.getByText('Nothing has changed yet.')).toBeVisible();
   await shot('6-preview');
   await press('Rewind 9 steps');
@@ -68,7 +68,7 @@ test('choose the support company, and its whole story', async ({ page }, info) =
   await expect(title).toHaveText('1 step waits for you.');
   await press('Approve reply');
   await expect(title).toHaveText('Everything is right again.');
-  await expect(page.getByText('8 steps ran again, 1 reused, 0 waiting. 9 steps never touched.')).toBeVisible();
+  await expect(page.getByText('8 steps ran again. 1 did not have to, because nothing it read had changed. 9 were never touched.')).toBeVisible();
   await expect(page.locator('.map [data-mark=right]')).toHaveCount(9);
   await expect(page.getByRole('list', { name: 'Before and after' })).toContainText('We pay 60 euros back to your card.');
   await shot('9-done');
@@ -112,15 +112,15 @@ for (const { row, label, value, end, says, way } of [
 
     // Nothing wrong with a result that does not build on it, and the reason can be read without scrolling.
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: /^Restock/ }).click();
+    await page.getByRole('list', { name: 'Not changed' }).getByRole('button', { name: /^Restock/ }).click();
     await press('This looks wrong');
     await expect(title).toHaveText('Nothing wrong here.');
     await expect(page.getByText('Restock does not build on the')).toBeInViewport({ ratio: 1 });
     await shot('4-nothing');
 
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await page.getByRole('list', { name: 'Steps' }).getByRole('button', { name: new RegExp(`^${end}`) }).click();
-    for (const name of ['This looks wrong', 'See what goes back']) await press(name);
+    await page.getByRole('list', { name: 'Changed by your mistake' }).getByRole('button', { name: new RegExp(`^${end}`) }).click();
+    for (const name of ['This looks wrong', 'See what gets undone']) await press(name);
     await page.getByRole('button', { name: /^Rewind/ }).click();
     await expect(title).toHaveText('Fix it once.');
     await shot('5-fix');

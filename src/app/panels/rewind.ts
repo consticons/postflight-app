@@ -12,13 +12,13 @@ export const previewPanel: DrawPanel = story => {
   return {
     body: [
       ...(story.fix ? [] : [el('p', { class: 'hint' }, 'There is no prepared fix for this step, so the preview ends here.')]),
-      group(affected.length, 'go back', names(affected)),
+      group(affected.length, 'undone', names(affected)),
       group(untouched.length, 'stay as they are', names(untouched)),
       ...(alreadySent.length ? [el('div', { class: 'group' },
-        el('b', { class: 'big' }, String(alreadySent.length)), el('h2', {}, 'already sent'),
-        el('p', {}, 'These left the company and cannot be taken back.'),
+        el('b', { class: 'big' }, String(alreadySent.length)), el('h2', {}, `of the ${affected.length} already sent`),
+        el('p', {}, 'What has left the company cannot be taken back. You decide later if a corrected one goes out.'),
         ...alreadySent.map(step => el('p', { class: 'sent' }, el('b', {}, stepName(step)), ` ${resultText(story.output(step))}`)))] : []),
-      el('p', { class: 'hint' }, 'Nothing has changed yet. The old run stays readable.'),
+      el('p', { class: 'hint' }, 'Nothing has changed yet. The old run stays in the log.'),
     ],
     actions: [button('Back', () => story.leavePreview(), 'quiet'),
       ...(story.fix ? [button(`Rewind ${count(affected.length, 'step')}`, () => story.rewind())] : [])],
@@ -34,10 +34,10 @@ export const fixPanel: DrawPanel = story => {
   return {
     body: [
       el('p', { class: 'hint' }, fix.rule ? `The reminder did not help. Now ${upTo}`
-        : `Choose one way. Then ${upTo}`),
+        : `Change the instruction or add a check. Then ${upTo}`),
       el('article', { class: 'card ask' },
         el('h2', {}, fix.rule ? 'Use a fixed rule' : 'Change the instruction'),
-        el('div', { class: 'row' }, el('b', {}, `The ${agent} until now`), el('p', {}, fix.was)),
+        el('div', { class: 'row' }, el('b', {}, story.isBroken(step) ? 'Your mistake, as an instruction' : `The ${agent} until now`), el('p', {}, fix.was)),
         el('div', { class: 'row next' }, el('b', {}, 'From now on'), el('p', {}, fix.now)),
         button(fix.rule ? 'Use it and run again' : 'Change it and run again', () => story.rerun('instruction'), 'main', story.busy)),
       // Behind a check the agent tries again. A fixed rule in its place would be no second try.

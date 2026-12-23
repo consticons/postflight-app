@@ -16,7 +16,7 @@ for (const [width, height] of [[320, 568], [375, 667], [667, 375], [844, 390]] a
       await expect(page.getByRole('button', { name })).toBeVisible();
       await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
       await press(page, name);
-      for (const next of ['This looks wrong', 'See what goes back', /^Rewind/]) {
+      for (const next of ['This looks wrong', 'See what gets undone', /^Rewind/]) {
         const button = page.getByRole('button', { name: next, disabled: false });
         await expect(button).toBeInViewport({ ratio: 1 });
         expect(await button.evaluate(one => { const words = document.createRange(); words.selectNodeContents(one); return words.getClientRects().length; }), 'one line').toBe(1);
@@ -56,7 +56,7 @@ for (const [width, height, grow] of [[1920, 1080, 1.2], [2560, 1300, 1.6]] as co
     expect(side.width).toBeCloseTo(400 * grow, 0);
     expect(side.x + side.width).toBeCloseTo(width, 0);
     expect(side.height).toBeCloseTo(map.height, 0);
-    await expect(page.getByRole('button', { name: 'See what goes back' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'See what gets undone' })).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0]);
     // A click still meets the right step.
     await press(page, 'Back');

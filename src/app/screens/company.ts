@@ -28,14 +28,15 @@ const title = (story: Story): string => {
   switch (story.phase) {
     case 'searching': return 'So it walks back.';
     case 'found': return story.cause ? 'The first wrong step.' : story.company.rules && story.found!.unsure.length ? 'Not everything is checked.' : 'Nothing wrong here.';
-    case 'preview': return 'This would go back.';
+    case 'preview': return 'This would be undone.';
     case 'fix': return 'Fix it once.';
     case 'rerunning': return 'Only this runs again.';
     case 'done': return story.halt ? 'One step did not work.' : story.allRight ? 'Everything is right again.' : story.again.held.length
       ? `${count(story.again.held.length, 'step')} wait${story.again.held.length === 1 ? 's' : ''} for you.` : story.onlyUnsure ? 'Not everything is checked yet.' : 'Not everything is right yet.';
     case 'ran': if (story.own) return story.mistake ? 'Something is wrong now.' : 'Break any step.';
-    // falls through
-    default: return 'Your company';
+      return story.complains ? `${story.company.complaint.from} complains.` : 'The company has run.';
+    case 'running': return 'The company is at work.';
+    default: return 'Pick a company.';
   }
 };
 
@@ -75,7 +76,7 @@ const figure = (story: Story): [number, string] => {
     case 'searching': return [story.possible, story.possible === 1 ? 'possible cause' : 'possible causes'];
     case 'found': { const n = story.found!.first.length; return [n, n === 1 ? 'cause' : 'causes']; }
     case 'preview': return [story.proposal!.affected.length, `of ${all} steps`];
-    case 'fix': { const n = story.plan!.affected.length; return [n, n === 1 ? 'step went back' : 'steps went back']; }
+    case 'fix': { const n = story.plan!.affected.length; return [n, n === 1 ? 'step undone' : 'steps undone']; }
     case 'rerunning': case 'done': return [ran.length + reused.length, `of ${count(story.plan!.affected.length, 'step')} done`];
     default: return [story.shown, `of ${all} steps`];
   }
@@ -89,6 +90,9 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   const heading = el('h1'), status = el('p', { class: 'count', role: 'status' });
   const start = el('button', { class: 'btn', type: 'button' });
   const log = el('button', { class: 'btn quiet log', type: 'button' }, 'Log'), save = el('button', { class: 'btn quiet log', type: 'button' }, 'Save');
+  /** On a small screen the map stands above the panel. If it fills the window, this says what is below, or what to do with it. */
+  const tip = el('p', { class: 'tip' }), below = el('button', { class: 'jump', type: 'button' }, 'See before and after');
+  below.addEventListener('click', () => side.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }));
   const about = choice.honest ?? HONEST, honest = el('p', { class: 'honest wrap' }, about);
   const body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
   const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
@@ -148,6 +152,9 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     log.hidden = story.phase === 'ready' || story.phase === 'running';
     log.toggleAttribute('aria-disabled', !story.canRead);
     log.setAttribute('aria-pressed', String(story.reading));
+    const breaking = story.phase === 'ran' && own && !story.mistake;
+    tip.hidden = story.reading || !!story.open || !(breaking || story.allRight);
+    tip.replaceChildren(breaking ? 'Tap any agent on the map, then change its result.' : below);
     screen.classList.toggle('reading', story.reading);
     screen.dataset.phase = story.phase;
     const text = story.save();
@@ -166,7 +173,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     const top = body.scrollTop;
     body.replaceChildren(...[story.altered ? `Somebody changed the saved log. ${story.reading ? 'Check' : 'Open the log and check'} it to see where.` : '', story.error]
       .filter(Boolean).map(text => el('p', { class: 'error', role: 'alert' }, text)), ...note,
-      ...(story.phase === 'ready' ? chooser(choice, own, ready) : []), ...panel.body, ...(story.phase === 'ready' ? [others.element] : []));
+      ...panel.body, ...(story.phase === 'ready' ? chooser(choice, own, ready) : []), ...(story.phase === 'ready' ? [others.element] : []));
     actions.replaceChildren(...panel.actions ?? []);
     const growing = story.phase === 'running' || story.phase === 'rerunning';
     body.scrollTop = growing ? body.scrollHeight : page === shown ? top : 0;
@@ -220,7 +227,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   });
   log.addEventListener('click', () => story.read(!story.reading));
   const screen = el('section', { class: 'company' },
-    el('div', { class: 'bar wrap' }, heading, status, log, save, start),
+    el('div', { class: 'bar wrap' }, heading, status, log, save, start, tip),
     el('div', { class: 'stage' }, map.element, side),
     honest);
   void realReady().then(yes => {
