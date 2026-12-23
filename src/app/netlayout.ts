@@ -52,6 +52,8 @@ const TITLE = 34, PAD = 14;
 const PILL_HALF = 18;
 /** From the middle of the dot of a source to the letters above or below it. */
 const DOT_GAP = 15;
+/** What it costs if a line runs through a name, or if two lines cross. A detour of one step is about 100. */
+const WORD = 400, CROSSING = 100;
 /** How finely a line is followed. */
 const SAMPLES = 16;
 /** How often the map starts anew, and the moves it tries each time for a company of about twenty steps. */
@@ -92,13 +94,6 @@ export function letterBoxes(spot: Spot): Box[] {
   const low = source && flip ? y - height / 2 + 1 : y + height / 2 - 14;
   return [{ left, right: left + name, top, bottom: top + 11 }, ...(state ? [{ left: x - state / 2, right: x + state / 2, top: low, bottom: low + 11 }] : [])];
 }
-
-/** Turns a step round. It takes the same room as before. */
-const flip = (spot: Spot) => {
-  spot.flip = !spot.flip;
-  if (spot.fileY === spot.head) spot.fileY = spot.head = -spot.head;
-  else spot.fileX = -spot.fileX;
-};
 
 /** How deep two ranges reach into each other. */
 const shared = (a1: number, a2: number, b1: number, b2: number) => Math.max(0, Math.min(a2, b2) - Math.max(a1, b1));
@@ -183,29 +178,50 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
     }
     return hits;
   };
-  /** How much of a line runs behind a step it has nothing to do with, or through the words under its own two. */
-  const behind = (link: Line, spot: Spot) => {
-    if (link.from === spot || link.to === spot) {
-      let left = spot.x - spot.width / 2, right = spot.x + spot.width / 2, top = spot.y + spot.fileY - 8, bottom = spot.y + spot.height / 2;
-      if (spot.fileY === spot.head) [top, bottom] = spot.flip ? [spot.y - spot.height / 2, spot.y + spot.fileY - 14] : [spot.y + spot.fileY + 14, bottom];
-      if (link.from === spot) [left, right] = spot.flip ? [left, spot.x + spot.fileX - 12] : [spot.x + spot.fileX + 12, right];
-      return inside(link, left, right, top, bottom) * 90;
+  /** Does a line touch a box anywhere, also between two of its points? */
+  const meets = ({ dots, box }: Line, left: number, right: number, top: number, bottom: number) => {
+    if (box.right < left || box.left > right || box.bottom < top || box.top > bottom) return false;
+    for (let i = 2; i < dots.length; i += 2) {
+      const x1 = dots[i - 2]!, y1 = dots[i - 1]!, x2 = dots[i]!, y2 = dots[i + 1]!;
+      if (x1 < left && x2 < left || x1 > right && x2 > right || y1 < top && y2 < top || y1 > bottom && y2 > bottom) continue;
+      // Both ends are not on one outer side: it touches if the corners are not all on one side of it.
+      const dx = x2 - x1, dy = y2 - y1, a = dx * (top - y1), b = dx * (bottom - y1), c = dy * (left - x1), d = dy * (right - x1);
+      if (Math.max(a, b) >= Math.min(c, d) && Math.min(a, b) <= Math.max(c, d)) return true;
     }
-    const w = spot.width / 2 + 4, h = spot.height / 2 + 2;
-    const hits = inside(link, spot.x - w, spot.x + w, spot.y - h, spot.y + h);
-    if (!hits) return 0;
-    const y = spot.y + spot.head, high = PILL_HALF + 2;
-    return 240 + hits * 50 + (inside(link, spot.x - w, spot.x + w, y - high, y + high) && 1500);
+    return false;
   };
-  /** How much of a line runs through the names of departments. */
-  const through = (link: Line, some: readonly Land[]) => {
+  /** The letters of a step, seen from its middle. They only change when it turns round. */
+  const words = new Map(all.map(spot => [spot, letterBoxes({ ...spot, x: 0, y: 0 })]));
+  /** How many letters of this step a line runs through. The words about the state count less, they are not always there. */
+  const letters = (link: Line, spot: Spot) => {
     let sum = 0;
-    for (const one of some) {
-      const { box } = one, middle = (box.left + box.right) / 2, half = titleWidth(one.name) / 2;
-      sum += inside(link, middle - half, middle + half, box.top + 4, box.top + TITLE - 4) * 110;
-    }
+    words.get(spot)!.forEach(({ left, right, top, bottom }, i) => {
+      if (meets(link, spot.x + left - 2, spot.x + right + 2, spot.y + top - 1, spot.y + bottom + 1)) sum += i ? .5 : 1;
+    });
     return sum;
   };
+  /** Turns a step round. It takes the same room as before. */
+  const flip = (spot: Spot) => {
+    spot.flip = !spot.flip;
+    if (spot.fileY === spot.head) spot.fileY = spot.head = -spot.head;
+    else spot.fileX = -spot.fileX;
+    words.set(spot, letterBoxes({ ...spot, x: 0, y: 0 }));
+  };
+  /** How much of a line runs behind a step it has nothing to do with, or through the words under its own two. */
+  const behind = (link: Line, spot: Spot) => {
+    if (link.from === spot || link.to === spot) return letters(link, spot) * WORD;
+    const w = spot.width / 2 + 4, h = spot.height / 2 + 2;
+    if (!meets(link, spot.x - w, spot.x + w, spot.y - h, spot.y + h)) return 0;
+    const y = spot.y + spot.head, high = PILL_HALF + 2;
+    return 240 + inside(link, spot.x - w, spot.x + w, spot.y - h, spot.y + h) * 50 + (meets(link, spot.x - w, spot.x + w, y - high, y + high) ? 1500 : 0);
+  };
+  /** Does a line run through the name of this department? */
+  const crossesName = (link: Line, { name, box }: Land) => {
+    const middle = (box.left + box.right) / 2, half = titleWidth(name) / 2;
+    return meets(link, middle - half, middle + half, box.top + 6, box.top + 28);
+  };
+  /** How much of a line runs through the names of departments. */
+  const through = (link: Line, some: readonly Land[]) => some.reduce((sum, one) => sum + (crossesName(link, one) ? WORD : 0), 0);
   const covers = (link: Link, { x, y, width: w, head }: Spot) => {
     const [x1, y1, cx, cy, x2, y2] = curve(link);
     for (let u = 0; u <= 1; u += .0125) {
@@ -216,7 +232,7 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
   };
   const turn = (a: Spot, b: Spot, c: Spot) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   const cross = (a: Link, b: Link) => a.from !== b.from && a.from !== b.to && a.to !== b.from && a.to !== b.to
-    && turn(a.from, a.to, b.from) * turn(a.from, a.to, b.to) < 0 && turn(b.from, b.to, a.from) * turn(b.from, b.to, a.to) < 0 ? 70 : 0;
+    && turn(a.from, a.to, b.from) * turn(a.from, a.to, b.to) < 0 && turn(b.from, b.to, a.from) * turn(b.from, b.to, a.to) < 0 ? CROSSING : 0;
   const stretch = ({ from, to, dots }: Line) => {
     const dx = to.x - from.x, dy = to.y - from.y, ahead = across ? dx - 60 : dy - 50;
     let out = 0;
@@ -281,8 +297,12 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
         mine = new Set([link]);
         change = () => { link.bend = (random() - .5) * .9; link.lean = .1 + random() * .8; link.aim = Math.floor(random() * 3) - 1; };
         undo = () => { link.bend = bend; link.lean = lean; link.aim = aim; };
+      } else if (kind < .36) {
+        const spot = pick(all);
+        mine = new Set(touching.get(spot)!);
+        change = undo = () => flip(spot);
       } else {
-        const spot = pick(all), other = pick(all), home = lands.find(one => one.name === spot.land), swap = kind > .92, rows = kind > .52 && kind < .58;
+        const spot = pick(all), other = pick(all), home = lands.find(one => one.name === spot.land), swap = kind > .92, rows = kind > .53 && kind < .58;
         moved = new Set(swap ? [spot, other] : kind < .58 && home ? home.spots : [spot]);
         mine = new Set([...moved].flatMap(one => touching.get(one)!));
         const before = [...moved].map(one => [one, one.x, one.y] as const);
@@ -312,41 +332,24 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
 
   const effort = Math.min(1, Math.max(.3, 480 / (all.length * (links.length + 1)))), everywhere = new Set(all), every = new Set(links);
   const remember = () => {
-    const places = all.map(({ x, y }) => [x, y] as const), bends = links.map(({ bend, lean, aim }) => ({ bend, lean, aim }));
+    const places = all.map(({ x, y, flip: round }) => [x, y, round] as const), bends = links.map(({ bend, lean, aim }) => ({ bend, lean, aim }));
     return () => {
-      all.forEach((spot, i) => { [spot.x, spot.y] = places[i]!; });
+      all.forEach((spot, i) => {
+        const [x, y, round] = places[i]!;
+        [spot.x, spot.y] = [x, y];
+        if (spot.flip !== round) flip(spot);
+      });
       links.forEach((link, i) => { Object.assign(link, bends[i]); });
       links.forEach(trace);
       edge = borders();
     };
   };
-  /** How many letters a line runs through, looked at closely. */
-  const crossed = (link: Link) => {
-    const [x1, y1, cx, cy, x2, y2] = curve(link), left = Math.min(x1, cx, x2), right = Math.max(x1, cx, x2), top = Math.min(y1, cy, y2), bottom = Math.max(y1, cy, y2);
-    let sum = 0;
-    for (const spot of all) {
-      letterBoxes(spot).forEach((box, i) => {
-        if (box.right < left || box.left > right || box.bottom < top || box.top > bottom) return;
-        for (let u = 0; u <= 1; u += .0125) {
-          const v = 1 - u, x = v * v * x1 + 2 * v * u * cx + u * u * x2, y = v * v * y1 + 2 * v * u * cy + u * u * y2;
-          if (x > box.left - 2 && x < box.right + 2 && y > box.top - 1 && y < box.bottom + 1) { sum += i ? .4 : 1; return; }
-        }
-      });
-    }
-    for (const { name, box } of lands) {
-      const middle = (box.left + box.right) / 2, half = titleWidth(name) / 2 - 4;
-      if (box.right < left || box.left > right || box.top + 27 < top || box.top + 7 > bottom) continue;
-      for (let u = 0; u <= 1; u += .0125) {
-        const v = 1 - u, x = v * v * x1 + 2 * v * u * cx + u * u * x2, y = v * v * y1 + 2 * v * u * cy + u * u * y2;
-        if (Math.abs(x - middle) < half && y > box.top + 7 && y < box.top + 27) { sum += .6; break; }
-      }
-    }
-    return sum;
-  };
+  /** How many letters a line runs through. */
+  const crossed = (link: Line) => all.reduce((sum, spot) => sum + letters(link, spot), 0) + lands.filter(one => crossesName(link, one)).length;
   /** At the end every line that runs through letters looks for a way past them, and steps turn round if that helps. */
   const spell = () => {
     const outside = ({ box }: Line) => box.left < 0 || box.top < 0 || box.right > width || box.bottom > height;
-    const cost = (link: Line) => around(nothing, new Set([link])) + crossed(link) * 400 + (outside(link) || all.some(spot => link.from !== spot && link.to !== spot && covers(link, spot)) ? 1e5 : 0);
+    const cost = (link: Line) => around(nothing, new Set([link])) + (outside(link) || all.some(spot => link.from !== spot && link.to !== spot && covers(link, spot)) ? 1e5 : 0);
     const settle = (some: readonly Line[]) => straighten(some.filter(crossed), cost);
     settle(links);
     for (let round = 0; round < 2; round++) {
@@ -357,9 +360,7 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
         flip(spot);
         mine.forEach(trace);
         settle(mine);
-        if (sum() < before - 50) continue;
-        flip(spot);
-        back();
+        if (sum() >= before - 50) back();
       }
       settle(links);
     }
@@ -433,12 +434,9 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
     judge();
   }
   keep();
-  const whole = !cut(), before = all.map(spot => spot.flip);
+  const whole = !cut();
   spell();
-  if (whole && cut()) { // better a line through a word than a step at the edge
-    all.forEach((spot, i) => { if (spot.flip !== before[i]) flip(spot); });
-    keep();
-  }
+  if (whole && cut()) keep(); // better a line through a word than a step at the edge
 
   // The finished map goes into the middle.
   borders();
