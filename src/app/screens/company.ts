@@ -97,19 +97,6 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   const place = `${own ? 'break' : 'run'}${choice.path}`;
   /** The visit that was saved last, and what to say about the last try. It is said until the visit goes on. */
   let kept = '', tried = '', note: Node[] = [];
-  /** A page that is left stops its calls to a model. That is no failure of the agent, so it is not saved as one. */
-  let left = false, back: ReturnType<typeof setTimeout> | undefined;
-  const leave = () => { left = true; clearTimeout(back); };
-  const stay = () => {
-    if (!left || leaving.aborted) return;
-    left = false;
-    const text = story?.save();
-    if (text) void saved.save(text);
-  };
-  addEventListener('pagehide', leave, { signal: leaving });
-  addEventListener('pageshow', stay, { signal: leaving });
-  // The calls stop before `pagehide`. Whoever is still here after a while did not leave.
-  if (choice.make({ mistake: !own }).rules) addEventListener('beforeunload', () => { leave(); back = setTimeout(stay, 10_000); }, { signal: leaving });
   const saved = keep(place, () => { honest.textContent = `${about} This browser cannot save, so a reload starts from the beginning.`; });
 
   const company = choice.make({ mistake: !own }), map = netMap({
@@ -188,7 +175,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     if (page !== shown) wait();
     else settle();
     shown = page;
-    if (text && !left) void saved.save(text);
+    if (text) void saved.save(text);
   };
 
   const fresh = () => {

@@ -5,7 +5,7 @@ import { stepName } from './text.ts';
 export const PILL = 36, DOT = 9;
 const ROW = 18;
 /** The map a step should get, and how far everything may shrink or grow for it. */
-const SPACE = 27000, SMALLEST = .7, LARGEST = 1.5;
+const SPACE = 27000, SMALLEST = .7, LARGEST = 1.9;
 /** On a phone the names are larger, and the pin beside them makes room for that. Then a step needs less of the map. */
 const PHONE = 600, PHONE_SPACE = 26500;
 /** The letters of an agent and of its file, and the room a pill has beside its name. */

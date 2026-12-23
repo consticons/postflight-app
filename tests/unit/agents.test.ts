@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { type AgentCall, AgentError, agentsReady, type Ask, askFunction, CAREFUL, playback, recorder } from '../../src/ai/call.ts';
+import { type AgentCall, AgentError, agentsReady, type Ask, askFunction, CAREFUL, departure, playback, recorder } from '../../src/ai/call.ts';
 import { withModel } from '../../src/ai/company.ts';
 import { readCall } from '../../src/ai/jobs.ts';
 import { recordings } from '../../src/ai/recordings.ts';
@@ -516,4 +516,33 @@ test('the app understands every answer of the function, and stays on rules when 
   for (const odd of ['<html>', 'null', '{}', { error: 'constructor' }, new Error('offline')]) await assert.rejects(askFunction(place(odd))(call), { reason: 'failed' });
   assert.equal(await agentsReady(place({ ready: true })), true);
   for (const [body, status] of [[{ ready: false }, 200], [{ ready: true }, 500], ['x', 200], [new Error('offline'), 200]] as const) assert.equal(await agentsReady(place(body, status)), false);
+});
+
+test('a call that stops because the page is left is no failure, and is made again if the page stays', async () => {
+  let calls = 0;
+  const go = (async () => {
+    if (++calls === 1) throw new TypeError('Failed to fetch');
+    return new Response(JSON.stringify({ answer: { text: 'Hello.' } }));
+  }) as typeof fetch;
+  const place = { url: 'http://x.test', key: 'k', fetch: go }, call: AgentCall = { company: 'Orders', step: 'confirmation', task: 'run', inputs: {} };
+  const { leave, stillHere } = departure(80);
+  leave();
+  let settled = false;
+  const answer = askFunction(place, stillHere)(call).finally(() => { settled = true; });
+  await new Promise(done => setTimeout(done, 30));
+  assert.ok(!settled, 'nobody hears of it while the page may still go');
+  assert.deepEqual(await answer, { text: 'Hello.' });
+  assert.equal(calls, 2);
+
+  calls = 0;
+  assert.equal(stillHere(), undefined, 'that is over');
+  await assert.rejects(askFunction(place, stillHere)(call), new AgentError('failed'));
+  assert.equal(calls, 1, 'without a departure a failure is told at once');
+
+  let clock = 0;
+  const page = departure(60_000, () => clock);
+  page.leave();
+  assert.ok(page.stillHere());
+  page.back(0);
+  assert.equal(page.stillHere(), undefined, 'the page came back');
 });

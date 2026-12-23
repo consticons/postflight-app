@@ -196,3 +196,49 @@ test('a slow model: the screen says so in sight, and a saved run opens again', a
   await expect(page.getByRole('button', { name: 'Approve confirmation anyway' })).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('a slow reload never blames the agent, whatever somebody presses meanwhile', async ({ page }) => {
+  let slow = false, release = () => {};
+  await fakeAgents(page, async call => {
+    if (slow) await new Promise<void>(done => { release = done; });
+    return call.task === 'check' ? { body: { answer: { why: '' } } } : call.step === 'confirmation' ? { body: { answer: { text: 'Hello.' } } } : follow(call);
+  });
+  await page.goto(`${CONNECTED}#/run/ai`);
+  for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what goes back', 'Rewind 12 steps', 'Change it and run again']) await press(page, name);
+  await expect(title(page)).toHaveText('2 steps wait for you.');
+
+  const home = (url: URL) => url.href.startsWith(CONNECTED) && url.pathname.endsWith('/');
+  await page.route(home, async route => {
+    await new Promise(done => setTimeout(done, 6_000)); // the server takes its time
+    await route.continue();
+  });
+  const again = page.getByRole('button', { name: 'Write it again', disabled: false });
+  for (const running of [true, false]) {
+    slow = true;
+    if (running) {
+      await again.click();
+      await page.waitForTimeout(1000);
+    }
+    const reload = page.waitForEvent('load');
+    await page.evaluate(() => {
+      setTimeout(() => location.reload());
+      setTimeout(() => { // impatient, on the page that is about to go
+        dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+        [...document.querySelectorAll('button')].find(({ textContent }) => textContent === 'Write it again')?.click();
+      }, 1500);
+    });
+    await reload;
+    await expect(title(page)).toHaveText('2 steps wait for you.');
+    await expect(page.getByText('did not finish')).toHaveCount(0);
+    slow = false;
+    release();
+  }
+
+  // Something asked to leave, for example a link that only started a download. The page stays, and so does what is done on it.
+  await page.unroute(home);
+  await page.evaluate(() => dispatchEvent(new Event('beforeunload')));
+  await press(page, 'Approve shipping');
+  await expect(title(page)).toHaveText('1 step waits for you.');
+  await page.reload();
+  await expect(title(page)).toHaveText('1 step waits for you.');
+});

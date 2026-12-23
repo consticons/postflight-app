@@ -1,5 +1,5 @@
 /* Sign-in and everything around it, and the list of saved runs. */
-.me{margin-left:auto;padding:12px 0 12px 24px;overflow:hidden;color:#c3cde2;font-weight:600;text-decoration:none;text-overflow:ellipsis;white-space:nowrap}.me:hover{color:#fff}
+.me{margin-left:auto;padding:12px 0 12px 24px;overflow:hidden;color:#c3cde2;font-weight:600;text-decoration:none;text-overflow:ellipsis;white-space:nowrap}@media(hover:hover){.me:hover{color:#fff}}
 body:has(.start,.entry) .me.out{display:none}
 
 .entry .lead{overflow-wrap:anywhere}.entry .drop{border-style:solid;border-width:1px}

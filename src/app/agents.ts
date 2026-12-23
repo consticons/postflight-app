@@ -1,4 +1,4 @@
-import { type Ask, agentsReady, askFunction, playback, type Recording } from '../ai/call.ts';
+import { type Ask, agentsReady, askFunction, departure, playback, type Recording } from '../ai/call.ts';
 import { withModel } from '../ai/company.ts';
 import { recordings } from '../ai/recordings.ts';
 import { type Choice, companies } from '../companies/index.ts';
@@ -6,13 +6,18 @@ import { type Choice, companies } from '../companies/index.ts';
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = (import.meta.env ?? {}) as Record<string, string | undefined>;
 const place = url && key ? { url, key } : undefined;
 
+/** After a minute without a new page nobody is leaving any more. */
+const { leave, back, stillHere } = departure(60_000);
+for (const sign of ['beforeunload', 'pagehide']) globalThis.addEventListener?.(sign, leave);
+globalThis.addEventListener?.('pageshow', event => { if (event.persisted) back(); });
+
 const REAL = '/ai', RECORDED = '/recorded';
 const variant = (choice: Choice, path: string, honest: string, ask: Ask): Choice =>
   ({ ...choice, path: choice.path + path, honest, make: options => withModel(choice, options, ask) });
 
 /** The companies with real AI agents. Empty as long as Supabase is not connected. */
 export const real: readonly Choice[] = place
-  ? companies.map(choice => variant(choice, REAL, 'The agents in this run are a real AI model. Recording, search and replay are real.', askFunction(place))) : [];
+  ? companies.map(choice => variant(choice, REAL, 'The agents in this run are a real AI model. Recording, search and replay are real.', askFunction(place, stillHere))) : [];
 
 /** Runs of real AI agents from an earlier day. They can be watched and repaired, but not broken: no answer was recorded for that. */
 export const recordedChoices = (from: Readonly<Record<string, Recording>>): Choice[] => companies.filter(({ name }) => from[name]).map(choice =>

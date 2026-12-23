@@ -67,12 +67,35 @@ export async function agentsReady(place: Place): Promise<boolean> {
   } catch { return false; }
 }
 
-export const askFunction = (place: Place): Ask => async call => {
+/**
+ * A page that is about to go stops its calls, long before it is gone if the server is slow. That is no failure of the
+ * agent, so nobody hears of it. If the page is still here after a while, the agent is asked again.
+ */
+export function departure(wait: number, now = Date.now) {
+  let at = -Infinity;
+  return {
+    leave: (): void => { at = now(); },
+    /** The page was brought back. What stopped meanwhile is asked again soon, and a real failure is told again. */
+    back: (soon = 2000): void => { at = Math.min(at, now() - wait + soon); },
+    /** Nothing if nobody has just asked to leave. */
+    stillHere: (): Promise<void> | undefined => {
+      const left = at + wait - now();
+      return left > 0 ? new Promise(done => setTimeout(done, left)) : undefined;
+    },
+  };
+}
+
+export const askFunction = (place: Place, stillHere: () => Promise<void> | undefined = () => undefined): Ask => async function ask(call) {
   let reply: Partial<Record<'answer' | 'error', Json>>;
   try {
     const response = await send(place, { method: 'POST', body: JSON.stringify(call), signal: AbortSignal.timeout(100_000) });
     reply = await response.json() as typeof reply;
-  } catch (cause) { throw new AgentError('failed', { cause }); }
+  } catch (cause) {
+    const wait = stillHere();
+    if (!wait) throw new AgentError('failed', { cause });
+    await wait;
+    return ask(call);
+  }
   if (reply?.answer !== undefined && reply.error === undefined) return reply.answer;
   throw new AgentError(isReason(reply?.error) ? reply.error : 'failed');
 };
