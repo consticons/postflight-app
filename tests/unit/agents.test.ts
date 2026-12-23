@@ -538,4 +538,11 @@ test('a call that stops because the page is left is no failure, and is made agai
   assert.equal(stillHere(), undefined, 'that is over');
   await assert.rejects(askFunction(place, stillHere)(call), new AgentError('failed'));
   assert.equal(calls, 1, 'without a departure a failure is told at once');
+
+  let clock = 0;
+  const page = departure(60_000, () => clock);
+  page.leave();
+  assert.ok(page.stillHere());
+  page.back(0);
+  assert.equal(page.stillHere(), undefined, 'the page came back');
 });

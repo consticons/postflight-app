@@ -7,8 +7,9 @@ const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = (import.m
 const place = url && key ? { url, key } : undefined;
 
 /** After a minute without a new page nobody is leaving any more. */
-const { leave, stillHere } = departure(60_000);
+const { leave, back, stillHere } = departure(60_000);
 for (const sign of ['beforeunload', 'pagehide']) globalThis.addEventListener?.(sign, leave);
+globalThis.addEventListener?.('pageshow', event => { if (event.persisted) back(); });
 
 const REAL = '/ai', RECORDED = '/recorded';
 const variant = (choice: Choice, path: string, honest: string, ask: Ask): Choice =>

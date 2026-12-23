@@ -75,6 +75,8 @@ export function departure(wait: number, now = Date.now) {
   let at = -Infinity;
   return {
     leave: (): void => { at = now(); },
+    /** The page was brought back. What stopped meanwhile is asked again soon, and a real failure is told again. */
+    back: (soon = 2000): void => { at = Math.min(at, now() - wait + soon); },
     /** Nothing if nobody has just asked to leave. */
     stillHere: (): Promise<void> | undefined => {
       const left = at + wait - now();

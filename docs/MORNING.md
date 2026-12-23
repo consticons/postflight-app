@@ -1,6 +1,6 @@
 # Morgenbericht Postflight
 
-Stand: 23. Dezember 2026, Branch `claude/night`. Die Aufgaben 1 bis 11 sind gebaut, geprüft und zusammengeführt. Offen ist nur Aufgabe 12 (weitere Tests, noch ein Blick auf jeden Bildschirm).
+Stand: 23. Dezember 2026, Branch `claude/night`. Alle 12 Aufgaben sind gebaut, geprüft und zusammengeführt.
 
 **Das Wichtigste:** Die ganze Geschichte läuft in beiden Firmen durch, am Rechner und in Handygröße. Es ist nichts veröffentlicht, und `main` ist unberührt.
 
@@ -23,6 +23,7 @@ Stand: 23. Dezember 2026, Branch `claude/night`. Die Aufgaben 1 bis 11 sind geba
 - **Log** mit Prüfung, ob jemand etwas verändert hat. Nach dem Neuladen geht es dort weiter, wo du warst.
 - **Eigenes Log laden.** Ohne Regeln steht überall „not sure“, und neu ausführen geht damit nicht. Beides sagt die App.
 - **Läufe speichern**, ohne Konto in deinem Browser.
+- **Große Bildschirme:** Ab 1800 Pixel Breite wachsen Text, Knöpfe und das Feld neben der Karte mit, wie auf deiner Website.
 - **Handy:** Nach einem Lauf ist der nächste Knopf ohne Scrollen zu sehen. Die Namen auf der Karte sind jetzt etwa 13 statt 10 bis 11 Pixel groß.
 
 ## Gebaut, aber noch nicht eingeschaltet
@@ -36,7 +37,7 @@ Solange die Zugangsdaten fehlen, siehst du von beidem nichts.
 
 - Ein Konto in der App selbst löschen, gespeicherte Läufe umbenennen, eigene Logs im Konto speichern.
 - Eine aufgezeichnete Vorführung mit echter KI gibt es nicht.
-- Auf sehr kleinen Handys (320 Pixel breit) muss man zu manchen Knöpfen noch scrollen.
+- Auf sehr kleinen Handys (320 Pixel breit) und teils bei quer gehaltenem Handy muss man zu „Change it and run again“ und „Approve“ noch scrollen.
 - Manche Linie auf der Karte kreuzt noch ein kleines Wort. Sie ist dort unterbrochen, damit man es lesen kann.
 - Lädst du mitten in einer Suche oder einem Lauf neu, bist du wieder davor.
 - Bei zwei offenen Tabs auf derselben Firma gilt, was zuletzt gemacht wurde.
@@ -49,7 +50,7 @@ Solange die Zugangsdaten fehlen, siehst du von beidem nichts.
 - echte KI: ob sie die Anweisungen befolgt, wie oft sie sich irrt, wie lange ein Lauf dauert, was er kostet
 - ein Log aus einem echten fremden System
 
-Automatisch bestehen 238 Tests ohne Browser und 94 im Browser, in den Größen 1440 × 900 und 390 × 844. Jede Aufgabe hat zusätzlich jemand geprüft, der sie nicht gebaut hat. Das waren andere Claude-Threads, kein Mensch. Einzelne letzte Korrekturen hat nur der Autor geprüft, sie stehen in `docs/STATUS.md`.
+Automatisch bestehen 241 Tests ohne Browser und 101 im Browser, vor allem in den Größen 1440 × 900 und 390 × 844, dazu einige auf sehr kleinen und sehr großen Bildschirmen. Jede Aufgabe hat zusätzlich jemand geprüft, der sie nicht gebaut hat. Das waren andere Claude-Threads, kein Mensch. Einzelne letzte Korrekturen hat nur der Autor geprüft, sie stehen in `docs/STATUS.md`.
 
 ## Annahmen
 
@@ -66,4 +67,4 @@ Automatisch bestehen 238 Tests ohne Browser und 94 im Browser, in den Größen 1
 1. **Aussehen:** Probier es zuerst auf deinem eigenen Handy. Gefällt dir die Karte, und sollen Verdächtige doch rot sein wie im Film? Das wäre eine kleine Änderung.
 2. **Konten jetzt schon?** Dann brauchst du ein Supabase-Projekt, für fremde Nutzer einen Versanddienst für E-Mails und eine Datenschutzerklärung.
 3. **Echte KI-Agenten?** Dann brauchst du einen Schlüssel von Anthropic. Setz dort zuerst eine Ausgabengrenze. Mit den eingestellten Limits sind es höchstens etwa 27 Dollar am Tag. Das ist gerechnet, nicht gemessen, und Wiederholungen können es erhöhen.
-4. **Testversion veröffentlichen?** Der Ablauf „Publish test version“ ist vorbereitet, aber noch nie gelaufen.
+4. **Testversion veröffentlichen?** Die fertige App läuft lokal unter dem späteren Unterpfad `/postflight-app/` ohne Fehler. Der Ablauf „Publish test version“ passt dazu, ist aber noch nie gelaufen. Du müsstest zuerst im Repository unter „Settings“, „Pages“ als Quelle „GitHub Actions“ wählen und den Ablauf dann unter „Actions“ von Hand starten. Danach kann jeder mit dem Link die App öffnen. Konten und KI sind in dieser Version nicht dabei.
