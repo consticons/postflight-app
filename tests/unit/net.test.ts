@@ -37,7 +37,7 @@ function clean({ spots, links, lands, width, height, clear, misleading }: NetPla
   }
 }
 
-const SIZES = [[1040, 672], [1000, 640], [880, 500], [1520, 850], [2160, 1200], [768, 550], [430, 660], [412, 660], [390, 660], [375, 740], [360, 740], [320, 800]] as const;
+const SIZES = [[1040, 672], [1000, 640], [880, 500], [1520, 850], [2160, 1200], [1912, 948], [1440, 812], [768, 550], [430, 660], [412, 660], [390, 660], [375, 740], [360, 740], [320, 800]] as const;
 
 test('the map holds exactly what the log says', () => {
   const { spots, links, lands } = map(entries, 1040, 672);

@@ -5,6 +5,7 @@ import '@fontsource/barlow-condensed/latin-600.css';
 import './styles.css';
 import './story.css';
 import './account.css';
+import './sizes.css';
 import { account, connect } from '../account/index.ts';
 import { type Choice, companies } from '../companies/index.ts';
 import { real, recorded } from './agents.ts';

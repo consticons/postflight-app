@@ -196,3 +196,34 @@ test('a slow model: the screen says so in sight, and a saved run opens again', a
   await expect(page.getByRole('button', { name: 'Approve confirmation anyway' })).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('a slow reload never blames the agent, and whoever stays goes on being saved', async ({ page }) => {
+  let slow = false, release = () => {};
+  await fakeAgents(page, async call => {
+    if (slow) await new Promise<void>(done => { release = done; });
+    return call.task === 'check' ? { body: { answer: { why: '' } } } : call.step === 'confirmation' ? { body: { answer: { text: 'Hello.' } } } : follow(call);
+  });
+  await page.goto(`${CONNECTED}#/run/ai`);
+  for (const name of ['Run the company', 'Open Shipping', 'This looks wrong', 'See what goes back', 'Rewind 12 steps', 'Change it and run again']) await press(page, name);
+  await expect(title(page)).toHaveText('2 steps wait for you.');
+
+  // Something asked to leave, for example a link that only started a download. The page is still here.
+  await page.evaluate(() => dispatchEvent(new Event('beforeunload')));
+  await press(page, 'Approve shipping');
+  await expect(title(page)).toHaveText('1 step waits for you.');
+  await page.reload();
+  await expect(title(page)).toHaveText('1 step waits for you.');
+
+  slow = true;
+  await press(page, 'Write it again');
+  await page.waitForTimeout(1000);
+  await page.route(url => url.href.startsWith(CONNECTED) && url.pathname.endsWith('/'), async route => {
+    await new Promise(done => setTimeout(done, 12_000)); // the server takes its time
+    await route.continue();
+  });
+  await page.reload();
+  await expect(title(page)).toHaveText('1 step waits for you.');
+  await expect(page.getByText('did not finish')).toHaveCount(0);
+  slow = false;
+  release();
+});

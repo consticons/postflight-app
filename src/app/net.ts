@@ -65,11 +65,12 @@ export function drawNet(entries: readonly Item[], plan: NetPlan, onPick?: (step:
       const box = (grow: number, kind: string) => svg('rect', {
         class: kind, x: left - grow, y: top - PILL / 2 - grow, width: name + grow * 2, height: PILL + grow * 2, rx: PILL / 2 + grow,
       });
-      pill.append(box(4, 'ring'), box(0, 'pill'),
+      pill.append(box(0, 'pill'),
         ...(compact ? [] : [svg('path', { class: 'glyph', d: `M${left + 13.5} ${top + .5}a5.8 5.8 0 1 1 9 0l-4.500 7.500z` })]),
         svg('text', { class: 'name', x: left + beside, y: top + 5.5 }, short(agent)),
         svg('circle', { class: 'dot', cx: spot.x + spot.fileX, cy: dot, r: 4.5 }),
-        svg('text', { class: 'file', x: spot.x + spot.fileX + 10, y: dot + 5 }, file));
+        svg('text', { class: 'file', x: spot.x + spot.fileX + 10, y: dot + 5 }, file),
+        box(3, 'ring')); // last, or the edge around the letters would cut it
     } else {
       pill.append(svg('circle', { class: 'ring', cx: spot.x, cy: top, r: DOT + 4 }), svg('circle', { class: 'dot', cx: spot.x, cy: top, r: DOT }),
         svg('text', { class: 'file', x: spot.x, y: top + DOT + 16, 'text-anchor': 'middle' }, file));

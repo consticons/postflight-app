@@ -98,8 +98,8 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   /** The visit that was saved last, and what to say about the last try. It is said until the visit goes on. */
   let kept = '', tried = '', note: Node[] = [];
   /** A page that is left stops its calls to a model. That is no failure of the agent, so it is not saved as one. */
-  let left = false, back: ReturnType<typeof setTimeout> | undefined;
-  const leave = () => { left = true; clearTimeout(back); };
+  let left = false;
+  const leave = () => { left = true; };
   const stay = () => {
     if (!left || leaving.aborted) return;
     left = false;
@@ -108,8 +108,11 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   };
   addEventListener('pagehide', leave, { signal: leaving });
   addEventListener('pageshow', stay, { signal: leaving });
-  // The calls stop before `pagehide`. Whoever is still here after a while did not leave.
-  if (choice.make({ mistake: !own }).rules) addEventListener('beforeunload', () => { leave(); back = setTimeout(stay, 10_000); }, { signal: leaving });
+  // The calls stop before `pagehide`, long before it if the server is slow. Only somebody who goes on here did not leave.
+  if (choice.make({ mistake: !own }).rules) {
+    addEventListener('beforeunload', leave, { signal: leaving });
+    for (const sign of ['pointerdown', 'keydown']) addEventListener(sign, stay, { signal: leaving, capture: true });
+  }
   const saved = keep(place, () => { honest.textContent = `${about} This browser cannot save, so a reload starts from the beginning.`; });
 
   const company = choice.make({ mistake: !own }), map = netMap({
