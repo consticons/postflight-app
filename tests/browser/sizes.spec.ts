@@ -6,7 +6,7 @@ const title = (page: Page) => page.getByRole('heading', { level: 1 });
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name, disabled: false }).first().click();
 const wide = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
-for (const [width, height] of [[320, 568], [667, 375], [844, 390]] as const) {
+for (const [width, height] of [[320, 568], [375, 667], [667, 375], [844, 390]] as const) {
   test(`the way on is in sight at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -14,7 +14,7 @@ for (const [width, height] of [[320, 568], [667, 375], [844, 390]] as const) {
       await page.goto(`./#/run${path}`);
       await press(page, 'Run the company');
       await expect(page.getByRole('button', { name })).toBeVisible();
-      if (width < 400 || !path) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
       await press(page, name);
       for (const next of ['This looks wrong', 'See what goes back', /^Rewind/]) {
         const button = page.getByRole('button', { name: next, disabled: false });
@@ -24,6 +24,18 @@ for (const [width, height] of [[320, 568], [667, 375], [844, 390]] as const) {
         await button.click();
       }
       await expect(title(page)).toHaveText('Fix it once.');
+      const fix = page.getByRole('button', { name: 'Change it and run again', disabled: false });
+      if (width < 400) await expect(fix).toBeInViewport({ ratio: 1 }); // sideways it would cover what it does
+      await fix.click();
+      await expect(title(page)).toHaveText('2 steps wait for you.');
+      const approve = page.getByRole('button', { name: /^Approve/, disabled: false });
+      if (width < 400) await expect(approve.first()).toBeInViewport({ ratio: 1 });
+      await approve.first().click();
+      await expect(title(page)).toHaveText('1 step waits for you.');
+      if (width < 400) await expect(approve.first()).toBeInViewport({ ratio: 1 });
+      await approve.first().click();
+      await expect(title(page)).toHaveText('Everything is right again.');
+      await expect(page.locator('.map .pills > g').first(), 'the map is back').toBeVisible();
     }
   });
 }

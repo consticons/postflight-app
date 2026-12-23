@@ -80,7 +80,7 @@ export const againPanel: DrawPanel = story => {
       ...(halt ? [haltCard(story)] : done ? openEnds(story) : []),
       ...(asks ? [] : stops),
       ...(asks ? [
-        el('p', { class: 'hint' }, 'These would leave the company. They wait for your yes. In this demo nothing is really sent.'),
+        el('p', { class: 'hint' }, 'These would leave the company. In this demo nothing is really sent.'),
         ...waiting.map(step => el('article', { class: 'card ask', 'data-asks': step },
           el('h2', {}, stepName(step)),
           el('div', { class: 'row' }, el('b', {}, 'Sent before'), fields(story.previous(step))),

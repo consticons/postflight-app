@@ -19,6 +19,8 @@
 
 - **Task 12, last polish.** Every screen was looked at again beside the stills of the film and the website: both companies, own log, accounts and AI agents (made-up service), at 320 x 568, 390 x 844, 667 x 375, 844 x 390, 820 x 1180, 1280 x 640, 1440 x 900, 1920 x 1080 and 2560 x 1300. Fixed: on very small phones and phones held sideways the way on is in sight after a run and in every step up to the rewind; from 1800 pixels the panel, buttons and texts grow with the screen as on the website (before they stayed tiny); buttons no longer stay lit after a tap on a phone; the ring around an open step is no longer cut by the name of its file. A reload while an AI agent works no longer blames the agent, no matter how slow the server is (up to a minute) or what is pressed meanwhile. The built app was served by a plain file server under `/postflight-app/` and clicked through: no missing file, no request to another address. The workflow "Publish test version" fits the build (`npm ci`, `npm run build`, `dist`); its actions were too old for GitHub since September 2026 and are updated. Three reviewers who did not write it: the first and the second each found a case in which a reload still blamed the agent, the third accepted the new solution and named two small points, one of them is fixed since, checked only by a unit test. All 241 unit tests and 101 browser tests pass.
 
+- **After task 12, three open points** (23 December 2026). A reload no longer blames the AI agent however long it takes (tried with 75 seconds in the browser, a throwaway test). On 320 x 568 "Change it and run again" and "Approve" are in sight: the strip of the map makes room for them, and the button of a fix stays at the lower edge over its text. On the map a step may turn round, dot and words the other way, and lines look for a way past the names of files. A reviewer who did not write it accepted it for both companies (28 sizes each, 16 whole stories on small windows, clicks on turned steps) and found that large own logs could be cut off at the edge of a phone. That is fixed with a unit test, together with three smaller findings on low windows, checked only by the author. All 243 unit tests and 102 browser tests pass.
+
 ## Open
 
 All twelve tasks are done. To know before building on it:
@@ -29,13 +31,13 @@ All twelve tasks are done. To know before building on it:
 - Task 9: own logs cannot be saved to an account, saved runs cannot be renamed, and an account can only be deleted in the Supabase dashboard.
 - A new company is one more entry in `src/companies/index.ts`.
 - If the expected value does not stand in the source as a word (yes or no, for example `request` in the support company), the whole text is still marked.
-- On a window of 320 x 568 (very small phones), and partly on phones held sideways, "Change it and run again" and the first "Approve" are still below the edge, because the text above them should be read first. On windows about 600 pixels high the page scrolls a little.
+- On phones held sideways "Change it and run again" and "Approve" are still below the edge, on purpose: what they do has to be read first. On windows about 600 pixels high the page scrolls a little.
 - Task 8: logs with more than 60 steps are shown as a list only. Dropping an unreadable file on an open log closes that log.
 
 - With two tabs on the same screen, the last action wins, also if the other tab had started over.
-- Task 10: if a reload needs more than a minute, the app may still say that the agent did not finish. If a reload is cancelled while a model works, it takes up to a minute until the agent is asked again, also if somebody has started over meanwhile, which uses up a call or two. Change `departure` in `src/ai/call.ts`.
+- Task 10: if a reload is cancelled while a model works, it takes up to a minute until the agent is asked again, also if somebody has started over meanwhile, which uses up a call or two. Change `departure` in `src/ai/call.ts`.
 - If the browser's storage never answers, the own log screen takes about 6 seconds to appear.
-- Small words on the map can still be crossed by a line. The line is interrupted around the word.
+- A few lines on the map still cross a file name (7 instead of 98 on 16 measured maps), more often the name of a department. The line is interrupted around the word.
 - Task 10: a recorded run would be labelled "Recorded run", but there is none, because no real model has run (`src/ai/recordings.ts`). If all calls are used up in the first run, the visitor has to start over on fixed rules.
 - Task 10: what the customer complains about is built from the results. If the model writes a reply that contradicts its own decision, or misreads the number in the email, or gets only the amount wrong, the complaint can still sound wrong or be missing (`holds` in `src/companies/`). Runs saved by a version before task 10 do not open any more, the app says so.
 

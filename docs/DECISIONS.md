@@ -133,8 +133,10 @@ Open points that were decided without asking: what was open, what was chosen, ho
 
 ## Task 12, last polish (23 December 2026)
 
-- **A call that stops because the page is being left is not a failure.** The app keeps quiet for up to a minute. Usually the new page has arrived by then and shows the state before the step. If the page is still there, the agent is asked again, which counts as another call. Change `departure` in `src/ai/call.ts` and the minute in `src/app/agents.ts`.
+- **A call that stops because the page is being left is not a failure.** The app keeps quiet for up to a minute and then asks the agent again, which counts as another call. If a reload takes even longer, a failure is kept back for three seconds, because calls stop only when the new page has arrived. So after somebody has once asked to leave and stayed, real failures are told three seconds later. Change `departure` in `src/ai/call.ts` and the minute in `src/app/agents.ts`.
 - **On large screens the panel, the buttons and the texts grow,** as on the website: by 1.2 from 1800 pixels, 1.4 from 2200, 1.6 from 2500, and only if the window is high enough. Steps instead of a smooth growth, because CSS cannot turn a width into a factor everywhere yet. Change `src/app/sizes.css`.
 - **Small phones and phones held sideways** get a lower header, a lower strip of the map and tighter buttons, in the same file.
 - **The publish workflow uses the current versions** of the actions of GitHub. Node 20, on which the old ones ran, was switched off there in September 2026. The workflow has still never run. Change `.github/workflows/publish.yml`.
 - **A published test version has no accounts,** because the workflow does not know the two values for Supabase. That is on purpose for now. To change: store them as variables of the repository and pass them to `npm run build` with `env`.
+- **On low windows the strip of the map gives way** while somebody chooses a fix or approves something. The button of a fix stays in sight over its text, because a fix can be undone with "Start over". "Approve" never covers what would go out. Change `src/app/sizes.css`.
+- **A step on the map may turn round:** the dot of a file stands right of its name, or the name of a source above its dot, if fewer lines then run through letters. Change `spell` in `src/app/netlayout.ts`.
