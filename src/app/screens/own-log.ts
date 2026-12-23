@@ -11,6 +11,7 @@ import { count, resultText, stepName } from '../text.ts';
 
 /** With more steps than this the map cannot be read any more. The list can. */
 const MAP_LIMIT = 60;
+const SOON = 500;
 const PRIVATE = 'Your file stays in this browser, until you load another one.';
 const UNSAVED = 'Your file stays in this browser. It cannot be saved here, so a reload closes it.';
 
@@ -170,10 +171,13 @@ export const ownLogScreen: Screen = async (root, leaving) => {
       const text = await read(), log = await readLog(text);
       if (!current()) return;
       if (!before) {
-        kept.save(text);
+        const written = kept.save(text);
         place.clear();
+        // Shown once it is saved, so that a reload right after that finds it. A slow store does not hold it up for long.
+        await Promise.race([written, new Promise(done => setTimeout(done, SOON))]);
+        if (!current()) return;
       }
-      const screen = drawLog(log, before ?? {}, now => place.save(JSON.stringify(now)), honest, () => {
+      const screen = drawLog(log, before ?? {}, now => void place.save(JSON.stringify(now)), honest, () => {
         kept.clear();
         place.clear();
         choose();

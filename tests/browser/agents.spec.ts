@@ -111,7 +111,7 @@ test('a draft that does not match says so before it goes out, and what nobody co
   await press(page, 'Approve confirmation anyway');
   await press(page, 'Approve shipping');
   await expect(title(page)).toHaveText('Not everything is checked yet.');
-  await expect(page.getByText('Nobody could check the confirmation')).toBeVisible();
+  await expect(page.getByText('Nobody could check the confirmation')).toBeInViewport({ ratio: 1 });
   await shot(page, desktop, info.outputPath('2-unsure.png'));
   verdict = { ok: true, why: '' };
   await press(page, 'Check again');
@@ -180,6 +180,7 @@ test('a slow model: the screen says so in sight, and a saved run opens again', a
   const working = page.getByText('The AI is working. This can take a moment.');
   await expect(working).toBeInViewport({ ratio: .6 }); // on a phone the space below the line may be cut
   await shot(page, desktop, info.outputPath('1-working.png'));
+  await page.waitForTimeout(1500); // the call has to be on its way
   await page.reload(); // goes back to before it, and the agent is not blamed
   await expect(title(page)).toHaveText('2 steps wait for you.');
   await expect(page.getByText('did not finish')).toHaveCount(0);

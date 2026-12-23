@@ -361,6 +361,11 @@ export class Story {
     return this.entries.map(entry => entry.step)
       .filter(step => step !== mistake.step && canonical(this.output(step)) !== canonical(intact.get(step)));
   }
+  /** The first result that is wrong or that nobody could check. */
+  get openEnd(): string | undefined {
+    const open = (result: Check['result']) => this.entries.find(({ step }) => this.output(step) !== undefined && this.checks.get(step)?.result === result)?.step;
+    return open('wrong') ?? open('unsure');
+  }
   /** The result somebody notices first after a run: the last one that came out different, or the complaint of the company. */
   get noticed(): string | undefined {
     if (this.mistake) return this.damaged.at(-1) ?? this.mistake.step;
