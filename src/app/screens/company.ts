@@ -135,6 +135,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   const wait = () => { settled = performance.now() + SETTLE; settle(); };
   side.addEventListener('click', event => {
     if (!(event.target as Element).closest('[data-settling]')) return;
+    event.preventDefault(); // one of them is a link
     event.stopPropagation();
     wait(); // still clicking
   }, true);

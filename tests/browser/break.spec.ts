@@ -26,6 +26,7 @@ test('break a step yourself, and it is found', async ({ page }, info) => {
   await expect(page.getByRole('list', { name: 'Steps you cannot break' }).getByRole('listitem')).toHaveCount(5);
   await shot('2-choose');
 
+  if (!desktop) await expect(page.getByText('Tap any agent on the map'), 'what to do stands above the map').toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: /^Catalogue/ }).click();
   await expect(page.getByText('nothing to check it against')).toBeVisible();
   await expect(page.getByRole('button', { name: /mistake|wrong/ })).toHaveCount(0);
@@ -53,6 +54,8 @@ test('break a step yourself, and it is found', async ({ page }, info) => {
 
   await expect(title).toHaveText('Something is wrong now.');
   await expect(page.getByText('You changed the order')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Changed by your mistake' }).getByRole('button').first()).toContainText('pieces 1200');
+  await expect(page.getByRole('list', { name: 'Not changed' }).getByRole('button', { name: /^Quote / })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open Shipping' }), 'no scrolling to the way on').toBeInViewport({ ratio: 1 });
   await shot('5-broken');
   await press('Open Shipping');

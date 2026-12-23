@@ -85,7 +85,7 @@ test('a reload keeps everything, the log can be read and checked, and start over
   await page.reload();
   await expect(title).toHaveText('Everything is right again.');
   await expect(page.locator('.map [data-mark=right]')).toHaveCount(12);
-  await expect(page.getByText('11 steps ran again. 1 did not have to, because nothing it read had changed. 7 were never touched.')).toBeVisible();
+  await expect(page.getByText('11 steps ran again. 1 did not have to, because nothing it read had changed. 7 stayed as they were.')).toBeVisible();
   await shot('4-done-after-reload');
 
   await press('Start over');

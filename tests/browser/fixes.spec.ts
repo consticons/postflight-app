@@ -38,7 +38,7 @@ test('the order story, fixed with a check', async ({ page }, info) => {
   await expect(title).toHaveText('1 step waits for you.');
   await press('Approve shipping');
   await expect(title).toHaveText('Everything is right again.');
-  await expect(page.getByText('11 steps ran again. 1 did not have to, because nothing it read had changed. 7 were never touched.')).toBeVisible();
+  await expect(page.getByText('11 steps ran again. 1 did not have to, because nothing it read had changed. 7 stayed as they were.')).toBeVisible();
   await expect(stopped).toHaveCount(1);
   await shot('2-done');
   expect(problems).toEqual([]);

@@ -74,8 +74,9 @@ export const againPanel: DrawPanel = story => {
   const waiting = held.filter(step => story.drafts.has(step)), blocked = held.filter(step => !story.drafts.has(step));
   const stops = story.stopped.filter(({ step }) => step !== halt?.step).map(({ step, result }) => stopCard(story, step, result));
   const asks = done && waiting.length > 0;
-  const sent = story.company.steps.filter(({ id, external }) => external && ran.includes(id)).map(({ id }) => id)
-    .filter(step => { const before = story.previous(step); return before !== undefined && canonical(before) !== canonical(story.output(step)); });
+  // Whatever went out in any run so far and differs from what counts now.
+  const sent = [...new Set(story.flight!.log.flatMap(entry => (entry.type === 'step' && entry.external
+    && canonical(story.flight!.blobs.get(entry.out)) !== canonical(story.output(entry.step)) ? [entry.step] : [])))];
   const results = story.plan!.affected.filter(step => ran.includes(step) || reused.includes(step));
   return {
     body: [
@@ -94,7 +95,7 @@ export const againPanel: DrawPanel = story => {
       ...(story.spare.length ? [el('p', { class: 'hint' }, `The fixed rule did the work for ${listed(story.spare)}.`)] : []),
       ...(done && !halt ? [el('p', { class: 'hint' }, [`${count(ran.length, 'step')} ran again.`,
         ...(reused.length ? [`${reused.length} did not have to, because nothing ${reused.length === 1 ? 'it' : 'they'} read had changed.`] : []),
-        `${story.plan!.untouched.length} ${story.plan!.untouched.length === 1 ? 'was' : 'were'} never touched.`].join(' '))] : []),
+        `${story.plan!.untouched.length} stayed as ${story.plan!.untouched.length === 1 ? 'it was' : 'they were'}.`].join(' '))] : []),
       ...(sent.length && story.allRight ? [el('p', { class: 'hint' }, `The wrong ${listed(sent)} had already gone out. Postflight cannot take that back.`)] : []),
       ...(results.length ? [el('div', { class: 'heads', 'aria-hidden': 'true' }, el('span', {}, 'Before'), el('span', {}, 'After'))] : []),
       el('ol', { class: 'changes', 'aria-label': 'Before and after' }, ...results.map(step => {

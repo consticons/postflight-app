@@ -92,6 +92,6 @@ mark{background:var(--ink);color:#fff;border-radius:4px;padding:0 6px;margin-inl
 }
 [hidden]{display:none!important}.bar .log{min-width:0}.bar .log[aria-pressed=true]{background:#fff;color:var(--ink)}
 @media(max-width:480px){.bar{column-gap:8px}.bar .btn.quiet{padding:0 12px;white-space:nowrap}.bar .count{white-space:nowrap}}
-.tip{display:none}.jump{padding:4px 0;border:0;background:none;color:#fff;font-weight:600;text-decoration:underline;text-decoration-color:var(--node-line);text-underline-offset:5px}
+.tip{display:none}.jump{min-height:44px;padding:0;border:0;background:none;color:#fff;font-weight:600;text-decoration:underline;text-decoration-color:var(--node-line);text-underline-offset:5px}
 @media(max-width:1100px){.tip{display:block;flex:1 0 100%;color:#c3cde2;font-size:16px;line-height:1.35}}
 .break .enough{padding:0 12px 6px;color:var(--soft)}

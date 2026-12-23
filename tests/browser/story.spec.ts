@@ -56,11 +56,19 @@ test('the whole order story', async ({ page }, info) => {
   await expect(title).toHaveText('1 step waits for you.');
   await press('Approve shipping');
   await expect(title).toHaveText('Everything is right again.');
-  await expect(page.getByText('11 steps ran again. 1 did not have to, because nothing it read had changed. 7 were never touched.')).toBeVisible();
+  await expect(page.getByText('11 steps ran again. 1 did not have to, because nothing it read had changed. 7 stayed as they were.')).toBeVisible();
+  await expect(page.getByText('The wrong confirmation and shipping had already gone out.')).toBeVisible();
   await expect(page.locator('.map [data-mark=right]')).toHaveCount(12);
   await shot('8-done');
+  await expect(page.getByRole('link', { name: 'Now break a step yourself' })).toHaveAttribute('href', '#/break');
+  if (!desktop) {
+    await page.getByRole('button', { name: 'See before and after' }).click();
+    await expect(page.getByText('Before', { exact: true }), 'the way to what changed').toBeInViewport();
+    await expect(page.getByRole('link', { name: 'Now break a step yourself' })).toBeInViewport({ ratio: 1 });
+  }
 
   await page.getByRole('listitem').getByRole('button', { name: 'Shipping' }).click();
+  await expect(page.getByText('Does this look wrong to you?'), 'nothing began anywhere').toHaveCount(0);
   await press('This looks wrong');
   await expect(title).toHaveText('Nothing wrong here.');
   await shot('9-nothing');
