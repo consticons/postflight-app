@@ -13,6 +13,7 @@ import { isSentence } from './jobs.ts';
 export function withModel(choice: Choice, options: { mistake: boolean }, ask: Ask): Company {
   const company = choice.make(options), rules = choice.make({ mistake: false });
   const fixes: Record<string, Fix> = {}, later: Record<string, Fix[]> = {}, spare: Record<string, StepDef['run']> = {};
+  const verdicts = new Map<string, Verdict>();
 
   const steps = company.steps.map((def): StepDef => {
     const instruction = company.instructions[def.id];
@@ -26,29 +27,30 @@ export function withModel(choice: Choice, options: { mistake: boolean }, ask: As
     if (prepared) fixes[def.id] = { ...prepared, run: agent({}) };
     // The instruction was right and the model did not follow it. It gets a reminder, and after that it is replaced.
     later[def.id] = [{ was: instruction, now: careful, run: agent({ careful: true }) },
-      { was: careful, now: 'No model any more. A fixed rule does this step.', run: rule.run }];
+      { was: careful, now: 'No model any more. A fixed rule does this step.', run: rule.run, rule: true }];
     spare[def.id] = rule.run;
     return {
       ...def,
       run: agent(prepared ? { mistaken: true } : {}),
-      ...(isSentence(choice.name, def.id) ? { check: modelCheck(choice.name, rule, ask) } : {}),
+      ...(isSentence(choice.name, def.id) ? { check: modelCheck(choice.name, rule, ask, verdicts) } : {}),
     };
   });
-  return { ...company, steps, fixes, later, rules: spare };
+  return { ...company, steps, fixes, later, rules: spare, verdicts };
 }
 
 /** A check that asks the model. What the rule would have written is right anyway. Without an answer the step is "not sure". */
-function modelCheck(company: string, rule: StepDef, ask: Ask): NonNullable<StepDef['check']> {
-  const known = new Map<string, Verdict>(); // the same question is asked once
+function modelCheck(company: string, rule: StepDef, ask: Ask, known: Map<string, Verdict>): NonNullable<StepDef['check']> {
   return async (inputs, result) => {
     if ((await rule.check!(inputs, result)).ok) return { ok: true, why: 'follows from its inputs' };
-    const key = canonical([inputs, result]);
+    const key = canonical([rule.id, inputs, result]); // the same question is asked once
     const before = known.get(key);
     if (before) return before;
     try {
       const verdict = await ask({ company, step: rule.id, task: 'check', inputs, result }) as Verdict;
-      if (verdict.ok !== undefined) known.set(key, verdict); // "not sure" may be asked again
-      return verdict;
+      if (verdict.ok === undefined) return { ...verdict, why: verdict.why || 'The AI was not sure.' }; // may be asked again
+      const kept = { ...verdict, why: verdict.why || (verdict.ok ? '' : 'The AI says that it does not fit.') };
+      known.set(key, kept);
+      return kept;
     } catch (error) {
       if (!(error instanceof AgentError)) throw error;
       return { why: error.message };

@@ -120,6 +120,7 @@ export const orderCompany = (options?: { mistake?: boolean }): Company => ({
       const { quantity } = output('request') as Results['request'], { boxes } = output('shipping') as Results['shipping'];
       return `We ordered ${quantity} boxes. Only ${boxes} arrived.`;
     },
+    holds: output => (output('shipping') as Results['shipping']).boxes < (output('request') as Results['request']).quantity,
   },
   instructions,
   fixes: {

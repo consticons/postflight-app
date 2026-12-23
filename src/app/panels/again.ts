@@ -60,19 +60,20 @@ function openEnds(story: Story): HTMLElement[] {
       button(`Open ${stepName(check!.step)}`, () => story.show(check!.step)))),
     ...(unsure.length ? [el('article', { class: 'card ask' },
       el('h2', {}, `Nobody could check ${listed(unsure.map(check => `the ${check!.step}`))}`),
-      el('div', { class: 'row' }, el('p', {}, unsure[0]!.why || 'The AI was not sure.')),
+      el('div', { class: 'row' }, el('p', {}, unsure[0]!.why)),
       button('Check again', () => story.recheck()))] : []),
   ];
 }
 
 /** Runs again: steps, held steps that wait for a yes, and what came out before and after. */
 export const againPanel: DrawPanel = story => {
-  const { ran, reused, held } = story.again, done = story.phase === 'done';
+  const { ran, reused, held } = story.again, done = story.phase === 'done' && !story.busy;
   const halt = done ? story.halt : undefined;
   const waiting = held.filter(step => story.drafts.has(step)), blocked = held.filter(step => !story.drafts.has(step));
   const results = story.plan!.affected.filter(step => ran.includes(step) || reused.includes(step));
   return {
     body: [
+      ...(story.busy && story.company.rules ? [el('p', { class: 'hint', role: 'status' }, 'The AI is working. This can take a moment.')] : []),
       ...(halt ? [haltCard(story)] : done ? openEnds(story) : []),
       ...story.stopped.filter(({ step }) => step !== halt?.step).map(({ step, result }) => stopCard(story, step, result)),
       ...(done && waiting.length ? [

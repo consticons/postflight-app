@@ -134,6 +134,7 @@ export const supportCompany = (options?: { mistake?: boolean }): Company => ({
       const { date } = output('message') as Results['message'], { delivered } = output('parcel') as Results['parcel'];
       return `You wrote: “${text}” But my ${item} arrived only ${daysBetween(delivered, date)} days before I asked. I want my money back.`;
     },
+    holds: output => ['nothing', 'review', 'voucher'].includes((output('settlement') as Results['settlement']).method),
   },
   instructions,
   fixes: {

@@ -25,7 +25,7 @@ const title = (story: Story): string => {
   if (story.reading) return 'The log.';
   switch (story.phase) {
     case 'searching': return 'So it walks back.';
-    case 'found': return story.cause ? 'The first wrong step.' : 'Nothing wrong here.';
+    case 'found': return story.cause ? 'The first wrong step.' : story.company.rules && story.found!.unsure.length ? 'Not everything is checked.' : 'Nothing wrong here.';
     case 'preview': return 'This would go back.';
     case 'fix': return 'Fix it once.';
     case 'rerunning': return 'Only this runs again.';

@@ -2,7 +2,7 @@ import { AgentError } from '../ai/call.ts';
 import type { Company, Fix } from '../companies/company.ts';
 import { canonical, checkLog, fixed, Postflight, StepError } from '../core/index.ts';
 import type {
-  Break, Check, FindResult, Finding, Json, RerunOptions, RerunResult, RewindPlan, Snapshot, StepDef, StepEntry, StopEntry,
+  Break, Check, FindResult, Finding, Json, RerunOptions, RerunResult, RewindPlan, Snapshot, StepDef, StepEntry, StopEntry, Verdict,
 } from '../core/index.ts';
 import { runCompany, stepEntries } from './run.ts';
 import { fieldName, fieldsOf, listed, quoted } from './text.ts';
@@ -42,6 +42,7 @@ const KEPT = [
 const VERSION = 2;
 type Saved = Pick<Story, typeof KEPT[number]> & {
   version: number; flight: Snapshot; checks: [string, Check][]; drafts: [string, Json][]; draftChecks: [string, Check][]; intact?: [string, Json][];
+  verdicts?: [string, Verdict][];
 };
 
 /** Time after each step, so that people can follow. The work itself takes no noticeable time. */
@@ -84,7 +85,7 @@ export class Story {
   fixes: { step: string; way: Way | 'rule' }[] = [];
   /** Why running again came to a stop. `goOn` leads on from here. */
   halt: Halt | undefined;
-  /** The mistake the company brings really happened, so somebody complains. A model may also get it right. */
+  /** The results of the first run give a reason to complain. A model may also get it right. */
   complains = true;
   busy = false;
   error = '';
@@ -116,8 +117,7 @@ export class Story {
   run(): Promise<void> {
     return this.act('running', async () => {
       await this.play(this.company.steps);
-      const prepared = Object.keys(this.company.fixes)[0];
-      this.complains = !this.company.rules || (!!prepared && (await this.core.check(prepared)).result === 'wrong');
+      this.complains = this.company.complaint.holds(step => this.output(step));
     });
   }
 
@@ -188,7 +188,7 @@ export class Story {
     this.suspects = [];
     this.checks = new Map();
     this.phase = this.branch === 'main' ? 'ran' : 'done';
-    if (this.phase === 'done') void this.act('done', () => this.checkAll());
+    if (this.phase === 'done') void this.recheck();
     else this.changed();
   }
 
@@ -229,6 +229,7 @@ export class Story {
       this.drafts = new Map();
       this.draftChecks = new Map();
       await this.beat(PAUSE.rerun);
+      if (this.fix?.rule) way = 'instruction'; // a rule is never only the second try of a model
       const { step } = this.cause!, change = this.change(step, way);
       this.fixes.push({ step, way });
       await this.advance(() => this.core.rerun(step, this.branch, change, this.options()));
@@ -236,7 +237,7 @@ export class Story {
   }
 
   /** Does a fixed rule stand in for the agent of this step, for good? */
-  private usesRule(step: string): boolean {
+  usesRule(step: string): boolean {
     const rule = this.company.rules?.[step];
     return !!rule && this.flight?.defs.get(step)?.run === rule;
   }
@@ -244,8 +245,11 @@ export class Story {
   /** Is there a fixed rule that can stand in for the agent of this step? */
   hasSpare(step: string): boolean { return !!this.company.rules?.[step] && !this.usesRule(step); }
 
-  /** The steps the last rewind sent back whose work is done by a fixed rule, although the agents are a model. */
-  get spare(): string[] { return this.plan?.affected.filter(step => this.usesRule(step)) ?? []; }
+  /** The steps whose work was done by a fixed rule, although the agents are a model. */
+  get spare(): string[] {
+    return this.entries.map(entry => entry.step)
+      .filter(step => this.usesRule(step) && (this.output(step) !== undefined || this.drafts.has(step)));
+  }
 
   /**
    * After a stop, or for a draft nobody should approve: the agent tries again, or from now on the fixed rule does its
@@ -258,6 +262,7 @@ export class Story {
         if (!this.hasSpare(one)) continue;
         this.core.change(one, this.company.rules![one]!);
         this.fixes.push({ step: one, way: 'rule' });
+        this.drafts.delete(one); // the model wrote it
       }
       this.drafts.delete(step);
       await this.advance(() => this.core.resume(this.branch, this.options()));
@@ -266,7 +271,10 @@ export class Story {
 
   /** Asks once more about everything that is not sure. */
   recheck(): Promise<void> {
-    return this.act('done', () => this.checkAll());
+    return this.act('done', async () => {
+      if (this.company.rules) this.changed(); // a model takes its time, so the screen says that it works
+      await this.checkAll();
+    });
   }
 
   /** Lets exactly this content leave the company. */
@@ -410,6 +418,7 @@ export class Story {
     const saved: Saved = {
       version: VERSION, ...kept, flight: this.flight.snapshot(), checks: [...this.checks], drafts: [...this.drafts], draftChecks: [...this.draftChecks],
       ...(this.intact ? { intact: [...this.intact] } : {}),
+      ...(this.company.verdicts ? { verdicts: [...this.company.verdicts] } : {}),
     };
     return JSON.stringify(saved);
   }
@@ -420,13 +429,14 @@ export class Story {
    * changed. If that is not in the log, nobody could see where, so the visit is refused.
    */
   async restore(text: string, sealed = true): Promise<void> {
-    const { version, flight, checks, drafts, draftChecks, intact, ...kept } = JSON.parse(text) as Saved;
+    const { version, flight, checks, drafts, draftChecks, intact, verdicts, ...kept } = JSON.parse(text) as Saved;
     if (version !== VERSION) throw new Error(`saved by version ${version}`);
     for (const key of KEPT) if (key in kept) Object.assign(this, { [key]: kept[key] });
     this.checks = new Map(checks);
     this.drafts = new Map(drafts);
     this.draftChecks = new Map(draftChecks);
     this.intact = intact && new Map(intact);
+    for (const [question, verdict] of verdicts ?? []) this.company.verdicts?.set(question, verdict);
 
     const ways = new Map(this.stepsWith(this.mistake).map(def => [def.id, [def]]));
     this.fixes.forEach(({ step, way }, i) => {
@@ -499,6 +509,7 @@ export class Story {
   private async advance(work: () => Promise<unknown>): Promise<void> {
     this.halt = undefined;
     this.again.held = [];
+    if (this.company.rules) this.changed();
     try {
       await work();
       this.dropSent();

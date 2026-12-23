@@ -38,5 +38,5 @@ export function stepCard(story: Story, step: string): HTMLElement {
     check.expected === undefined ? check.why
     : `${stepName(fieldName(field) || field)} should be ${quoted(check.expected)}, not ${quoted(check.found)}.`)] : [];
   return el('article', { class: 'card' },
-    el('h2', {}, reads.length ? `What the ${agent} did` : `${stepName(step)}, a source`), ...should, ...read, wrote);
+    el('h2', {}, reads.length ? story.usesRule(step) ? `What the fixed rule did for the ${step}` : `What the ${agent} did` : `${stepName(step)}, a source`), ...should, ...read, wrote);
 }

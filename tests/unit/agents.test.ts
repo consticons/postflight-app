@@ -132,7 +132,7 @@ test('a step that fails after an approval: the approved step stays sent, and it 
     { id: 'c', agent: 'C', reads: ['b'], run: ({ b }) => (b === 5 ? 10 : last()), check: twice },
   ];
   const fix = { was: '', now: '', run: () => 2 };
-  const story = await begin({ steps, instructions: {}, fixes: { b: fix }, complaint: { step: 'c', from: '', text: () => '' } });
+  const story = await begin({ steps, instructions: {}, fixes: { b: fix }, complaint: { step: 'c', from: '', text: () => '', holds: () => true } });
   await story.search('c');
   assert.equal(story.cause!.step, 'b');
   await toFix(story);
@@ -248,6 +248,80 @@ test('nobody complains if the model does not make the prepared mistake', async (
   }
 });
 
+test('nobody complains about something that did not happen, even if the model makes another mistake', async () => {
+  const wrong: Record<string, Fields> = { quote: { total: 1 }, rule: { afterThat: 'store credit' } };
+  for (const choice of companies) {
+    const { ask } = model((call): Json | undefined => (call.mistaken
+      ? { ...choice.make({ mistake: false }).steps.find(({ id }) => id === call.step)!.run(call.inputs) as Fields, ...wrong[call.step] } : undefined));
+    const story = await begin(withModel(choice, { mistake: true }, ask)), prepared = Object.keys(story.company.fixes)[0]!;
+    await story.search(prepared);
+    assert.deepEqual([story.cause?.step, story.complains], [prepared, false]);
+  }
+});
+
+test('fixed rules for the rest write the drafts anew, so the log never credits them with the work of the model', async t => {
+  quiet(t);
+  let over = false;
+  const { ask } = model((call, right) => {
+    if (over) throw new AgentError('visitor');
+    if (call.task === 'check') return { ok: false, field: 'text', why: '' };
+    if (call.step === 'confirmation') return { text: 'Hi, 12 pieces.' };
+    return call.step === 'shipping' && !call.mistaken ? { ...right as Fields, pieces: 999 } : undefined;
+  });
+  const story = await begin(withModel(companies[0]!, { mistake: true }, ask));
+  await story.search('quote');
+  await toFix(story);
+  await story.rerun();
+  assert.equal((story.drafts.get('shipping') as Fields).pieces, 999);
+  assert.ok(story.draftChecks.get('confirmation')!.why);
+  over = true;
+  await story.goOn('again', 'confirmation');
+  await story.goOn('rules');
+  assert.notEqual((story.drafts.get('shipping') as Fields).pieces, 999);
+  await approveAll(story);
+  same(story, await cleanRun(companies[0]!));
+});
+
+test('a reload keeps what the model said about a sentence', async t => {
+  quiet(t);
+  let over = false;
+  const { ask } = model((call): Json | undefined => {
+    if (over) throw new AgentError('visitor');
+    return call.task === 'check' ? { ok: true, why: '' } : call.step === 'confirmation' ? { text: '120 pieces it is.' } : undefined;
+  });
+  const story = await begin(withModel(companies[0]!, { mistake: true }, ask));
+  await story.search('shipping');
+  await toFix(story);
+  await story.rerun();
+  await story.approve('confirmation');
+  over = true;
+  const copy = new Story(withModel(companies[0]!, { mistake: true }, ask), () => {}, new AbortController().signal, async () => {});
+  await copy.restore(story.save()!);
+  await copy.approve('shipping');
+  assert.equal(copy.allRight, true);
+});
+
+test('the screen says that something happens before the model answers', async () => {
+  let busy = 0, slow = false, release = () => {};
+  const { ask } = model((call): Json | undefined => (call.task === 'check' ? { why: '' } : call.step === 'confirmation' ? { text: 'Hello.' } : undefined));
+  const waiting: Ask = async call => { if (slow) await new Promise<void>(done => { release = done; }); return ask(call); };
+  const story: Story = new Story(withModel(companies[0]!, { mistake: true }, waiting), () => { if (story.busy) busy++; }, new AbortController().signal, async () => {});
+  await story.run();
+  await story.search('shipping');
+  await toFix(story);
+  await story.rerun();
+  for (const work of [() => story.goOn('again', 'confirmation'), () => story.approve('confirmation'), () => story.recheck()]) {
+    busy = 0;
+    slow = true;
+    const done = work();
+    assert.ok(busy > 0);
+    slow = false;
+    await new Promise(next => setTimeout(next));
+    release();
+    await done;
+  }
+});
+
 test('used up: fixed rules do all the rest, also after a later rewind, and a reload knows it', async t => {
   quiet(t);
   let over = false;
@@ -292,6 +366,27 @@ test('the same step wrong again: the next fix follows, not the one that did not 
   }
   assert.deepEqual(seen, ['Write the quantity from the request into the quote.', company.instructions.quote, `${company.instructions.quote} ${CAREFUL}`]);
   assert.equal(story.checks.get('quote')!.result, 'cleared');
+  assert.deepEqual(story.spare, ['quote']);
+});
+
+test('a fixed rule is never hidden behind a check, and stays named after a rewind that leaves its step alone', async () => {
+  let buy = 0;
+  const { ask, calls } = model((call, right) => (call.step === 'quote' ? { ...right as Fields, pieces: 7 }
+    : buy && call.step === 'purchase' && !call.careful ? { ...right as Fields, buy } : undefined));
+  const story = await begin(withModel(companies[0]!, { mistake: true }, ask));
+  for (const way of ['instruction', 'instruction', 'check'] as Way[]) {
+    await story.search('order');
+    await toFix(story);
+    if (way === 'check') { buy = 9; calls.length = 0; }
+    await story.rerun(way);
+  }
+  assert.ok(!calls.some(call => call.step === 'quote'));
+  assert.ok(story.flight!.log.some(entry => entry.type === 'step' && entry.step === 'quote' && entry.note?.endsWith('written by the fixed rule')));
+  await story.search('purchase');
+  assert.equal(story.cause!.step, 'purchase');
+  await toFix(story);
+  assert.ok(!story.plan!.affected.includes('quote'));
+  await story.rerun();
   assert.deepEqual(story.spare, ['quote']);
 });
 
