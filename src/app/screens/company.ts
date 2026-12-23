@@ -1,5 +1,6 @@
 import { account } from '../../account/index.ts';
 import type { Choice } from '../../companies/index.ts';
+import { realReady } from '../agents.ts';
 import { el } from '../dom.ts';
 import { wayBack } from '../netlayout.ts';
 import { netMap, small } from '../netmap.ts';
@@ -26,12 +27,12 @@ const title = (story: Story): string => {
   if (story.reading) return 'The log.';
   switch (story.phase) {
     case 'searching': return 'So it walks back.';
-    case 'found': return story.cause ? 'The first wrong step.' : 'Nothing wrong here.';
+    case 'found': return story.cause ? 'The first wrong step.' : story.company.rules && story.found!.unsure.length ? 'Not everything is checked.' : 'Nothing wrong here.';
     case 'preview': return 'This would go back.';
     case 'fix': return 'Fix it once.';
     case 'rerunning': return 'Only this runs again.';
-    case 'done': return story.allRight ? 'Everything is right again.' : story.again.held.length
-      ? `${count(story.again.held.length, 'step')} wait${story.again.held.length === 1 ? 's' : ''} for you.` : 'Not everything is right yet.';
+    case 'done': return story.halt ? 'One step did not work.' : story.allRight ? 'Everything is right again.' : story.again.held.length
+      ? `${count(story.again.held.length, 'step')} wait${story.again.held.length === 1 ? 's' : ''} for you.` : story.onlyUnsure ? 'Not everything is checked yet.' : 'Not everything is right yet.';
     case 'ran': if (story.own) return story.mistake ? 'Something is wrong now.' : 'Break any step.';
     // falls through
     default: return 'Your company';
@@ -46,7 +47,7 @@ const SETTLE = 600;
 
 /** The step a panel is about (the one complained about, if nothing is wrong), or the first one that waits for a yes. */
 const near = (story: Story): string | undefined => story.open
-  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step ?? story.complaint : story.phase === 'done' ? story.drafts.keys().next().value : undefined);
+  ?? (['found', 'preview', 'fix'].includes(story.phase) ? story.cause?.step ?? story.complaint : story.phase === 'done' ? story.halt?.step ?? story.drafts.keys().next().value : undefined);
 
 /** The number beside the title. It always comes from the core. */
 const figure = (story: Story): [number, string] => {
@@ -70,15 +71,15 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   const heading = el('h1'), status = el('p', { class: 'count', role: 'status' });
   const start = el('button', { class: 'btn', type: 'button' });
   const log = el('button', { class: 'btn quiet log', type: 'button' }, 'Log'), save = el('button', { class: 'btn quiet log', type: 'button' }, 'Save');
-  const honest = el('p', { class: 'honest wrap' }, HONEST);
+  const about = choice.honest ?? HONEST, honest = el('p', { class: 'honest wrap' }, about);
   const body = el('div', { class: 'body' }), actions = el('div', { class: 'actions' });
   const side = el('section', { class: 'side', 'aria-label': 'Details', tabindex: '-1' }, body, actions);
-  let story: Story, visit: AbortController, shown = '', settled = 0;
+  let story: Story, visit: AbortController, shown = '', settled = 0, ready = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const place = `${own ? 'break' : 'run'}${choice.path}`;
   /** The visit that was saved last, and what to say about the last try. It is said until the visit goes on. */
   let kept = '', tried = '', note: Node[] = [];
-  const saved = keep(place, () => { honest.textContent = `${HONEST} This browser cannot save, so a reload starts from the beginning.`; });
+  const saved = keep(place, () => { honest.textContent = `${about} This browser cannot save, so a reload starts from the beginning.`; });
 
   const company = choice.make({ mistake: !own }), map = netMap({
     departments: company.departments, empty: 'Nothing has run yet.', crowded: 'This company is too large for the map. All steps are in the list.',
@@ -92,6 +93,8 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
       }
     },
   });
+
+  const planned = company.steps.map(({ id, agent, reads }) => ({ step: id, agent, reads: reads.map(step => ({ step })) }));
 
   const settle = () => {
     const left = settled - performance.now();
@@ -133,7 +136,8 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     save.textContent = text && text === kept ? 'Saved' : 'Save';
     save.toggleAttribute('aria-disabled', !text || text === kept);
 
-    map.update(story.entries, {
+    // A model takes its time. The map stands from its first step on and fills up.
+    map.update(story.entries.length && company.rules ? planned : story.entries, {
       looks: story.looks(), shown: story.shown, open: story.open, focus: near(story), pick: story.canOpen,
       way: story.phase === 'found' && story.cause ? wayBack(story.entries, story.complaint!, story.cause.step) : [],
     });
@@ -142,7 +146,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     const top = body.scrollTop;
     body.replaceChildren(...[story.altered ? 'Somebody changed the saved log. Open the log and check it to see where.' : '', story.error]
       .filter(Boolean).map(text => el('p', { class: 'error', role: 'alert' }, text)), ...note,
-      ...(story.phase === 'ready' ? [chooser(choice, own)] : []), ...panel.body, ...(story.phase === 'ready' ? [others.element] : []));
+      ...(story.phase === 'ready' ? chooser(choice, own, ready) : []), ...panel.body, ...(story.phase === 'ready' ? [others.element] : []));
     actions.replaceChildren(...panel.actions ?? []);
     const growing = story.phase === 'running' || story.phase === 'rerunning';
     body.scrollTop = growing ? body.scrollHeight : page === shown ? top : 0;
@@ -164,7 +168,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     fresh();
     render();
     others.refresh();
-    map.prepare(company.steps.map(({ id, agent, reads }) => ({ step: id, agent, reads: reads.map(step => ({ step })) })));
+    map.prepare(planned);
   };
 
   save.addEventListener('click', async () => {
@@ -174,7 +178,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     save.textContent = 'Saving';
     let said: Node;
     try {
-      await saveRun(place, runTitle(choice.name, story), text);
+      await saveRun(place, runTitle(company.rules ? `${choice.name} with AI` : choice.name, story), text);
       kept = text;
       said = el('p', { class: 'note', role: 'status' }, ...account?.user ? ['Saved in your account.'] : account
         ? ['Saved in this browser. ', el('a', { href: '#/sign-in' }, 'Sign in'), ' to have it everywhere.'] : ['Saved in this browser.']);
@@ -200,6 +204,10 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     el('div', { class: 'bar wrap' }, heading, status, log, save, start),
     el('div', { class: 'stage' }, map.element, side),
     honest);
+  void realReady().then(yes => {
+    ready = yes;
+    if (yes && story?.phase === 'ready' && !leaving.aborted) render();
+  });
 
   const load = async () => {
     const last = await saved.load();

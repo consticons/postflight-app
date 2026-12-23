@@ -1,3 +1,4 @@
+import { StepError } from './errors.ts';
 import { sha } from './hash.ts';
 import type {
   Check, Finding, FindResult, Inputs, Json, LogEntry, NewEntry, Place, RerunOptions, RerunResult, RewindPlan, RewindResult,
@@ -70,7 +71,10 @@ export class Postflight {
   private async write(def: StepDef, branch: string, reads: StepEntry['reads']): Promise<Json> {
     // A copy each time, so that a step cannot change what another step wrote.
     const inputs = () => structuredClone(this.inputsOf({ reads }));
-    let result = await def.run(inputs());
+    const ask = async (work: () => Json | Promise<Json>) => {
+      try { return await work(); } catch (error) { throw new StepError(def.id, error); }
+    };
+    let result = await ask(() => def.run(inputs()));
     if (!def.retry) return result;
     for (let last = false; ; last = true) {
       const verdict = await def.check?.(inputs(), result);
@@ -78,8 +82,8 @@ export class Postflight {
       await this.append({
         type: 'stop' as const, step: def.id, agent: def.agent, branch, reads, out: await this.put(result), why: verdict.why ?? '',
       });
-      if (last) throw new Error(`the check stopped ${def.id} twice`);
-      result = await def.retry(inputs(), result, verdict);
+      if (last) throw new StepError(def.id);
+      result = await ask(() => def.retry!(inputs(), result, verdict));
     }
   }
 
@@ -175,9 +179,21 @@ export class Postflight {
 
   /** Checks one step. Without a check, or without a clear answer, the result is "unsure". */
   async check(step: string, branch = 'main'): Promise<Check> {
-    const entry = this.entry(step, branch), def = this.defs.get(step);
+    const entry = this.entry(step, branch);
+    return this.judge(step, entry.reads, this.blobs.get(entry.out) as Json);
+  }
+
+  /** Checks what a held step would send, before anybody says yes to it. */
+  checkDraft(step: string, branch: string, draft: Json): Promise<Check> {
+    const def = this.defs.get(step);
+    if (!def) throw new Error(`no way to run ${step}`);
+    return this.judge(step, this.reads(def, branch), draft);
+  }
+
+  private async judge(step: string, reads: StepEntry['reads'], output: Json): Promise<Check> {
+    const def = this.defs.get(step);
     if (!def?.check) return { step, result: 'unsure', why: 'no check for this step' };
-    const { ok, why = '', ...where } = await def.check(this.inputsOf(entry), this.blobs.get(entry.out) as Json);
+    const { ok, why = '', ...where } = await def.check(this.inputsOf({ reads }), output);
     return { step, result: ok === true ? 'cleared' : ok === false ? 'wrong' : 'unsure', why, ...where };
   }
 
@@ -241,6 +257,18 @@ export class Postflight {
     return this.replay(name, options, { [id]: `${checked ? 'check added' : 'fixed'} by ${by}` });
   }
 
+  /** Goes on after a step failed: everything that still has no result gets its turn again. */
+  resume(name: string, options: RerunOptions = {}): Promise<RerunResult> {
+    return this.replay(name, options);
+  }
+
+  /** From now on the step runs another way. Nothing runs yet. */
+  change(id: string, run: StepDef['run']): void {
+    const def = this.defs.get(id);
+    if (!def) throw new Error(`no way to run ${id}`);
+    this.define(fixed(def, { run }));
+  }
+
   /** What a held step would send. Nothing leaves, and nothing is recorded except what a built-in check stopped. */
   async draft(step: string, branch: string): Promise<Json> {
     const def = this.defs.get(step);
@@ -250,10 +278,10 @@ export class Postflight {
 
   /** A person said yes to exactly this content. It is recorded, then whatever waited for it runs. */
   async approve(step: string, name: string, content: Json, options: RerunOptions = {}): Promise<RerunResult> {
-    const def = this.defs.get(step), { by = 'a person', onStep } = options;
+    const def = this.defs.get(step), { by = 'a person', onStep, wroteBy } = options;
     if (!def) throw new Error(`no way to run ${step}`);
     if (this.head(name).has(step)) throw new Error(`${step} already has a result on ${name}`);
-    await this.execute(def, name, `approved by ${by}`, { content });
+    await this.execute(def, name, `approved by ${by}${written(wroteBy?.(step))}`, { content });
     await onStep?.(step, 'ran');
     const rest = await this.replay(name, options);
     return { ...rest, ran: [step, ...rest.ran] };
@@ -261,11 +289,11 @@ export class Postflight {
 
   /** Gives every step that has no result on the branch yet its turn. */
   private async replay(
-    name: string, { approve = () => false, onStep }: RerunOptions, fixed: Record<string, string> = {},
+    name: string, { approve = () => false, onStep, wroteBy }: RerunOptions, fixes: Record<string, string> = {},
   ): Promise<RerunResult> {
     const head = this.head(name), result: RerunResult = { ran: [], reused: [], held: [] };
     for (const step of this.pending(name)) {
-      const def = this.defs.get(step), before = this.history(step, name)[0]!, note = fixed[step];
+      const def = this.defs.get(step), before = this.history(step, name)[0]!, note = fixes[step];
       if (!def) throw new Error(`no way to run ${step}`);
       if (def.human && !note) continue; // people are not replayed
       let what: keyof RerunResult = 'ran';
@@ -277,7 +305,7 @@ export class Postflight {
       } else if (def.external && !approve(step)) { // nothing leaves the company without a yes
         what = 'held';
       } else {
-        await this.execute(def, name, note ?? 'run again');
+        await this.execute(def, name, `${note ?? 'run again'}${written(wroteBy?.(step))}`);
       }
       result[what].push(step);
       await onStep?.(step, what);
@@ -350,6 +378,8 @@ export class Postflight {
 
 /** The step after a fix. */
 export const fixed = (def: StepDef, change: StepFix): StepDef => ({ ...def, ...change });
+
+const written = (by: string | undefined): string => (by ? `, written by ${by}` : '');
 
 /** Everything reachable from `id`, without `id` itself. */
 function walk(id: string, next: (id: string) => string[]): Set<string> {

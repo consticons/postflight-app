@@ -1,7 +1,8 @@
+import { AgentError } from '../ai/call.ts';
 import type { Company, Fix } from '../companies/company.ts';
-import { canonical, checkLog, fixed, Postflight } from '../core/index.ts';
+import { canonical, checkLog, fixed, Postflight, StepError } from '../core/index.ts';
 import type {
-  Break, Check, FindResult, Finding, Json, RerunOptions, RerunResult, RewindPlan, Snapshot, StepDef, StepEntry, StopEntry,
+  Break, Check, FindResult, Finding, Json, RerunOptions, RerunResult, RewindPlan, Snapshot, StepDef, StepEntry, StopEntry, Verdict,
 } from '../core/index.ts';
 import { runCompany, stepEntries } from './run.ts';
 import { fieldName, fieldsOf, listed, quoted } from './text.ts';
@@ -18,17 +19,31 @@ export interface Origin { via: string; step: string; field: string; words: Json[
 /** What the visitor made a step write instead of its own result. */
 export interface Mistake { step: string; result: Json }
 
+/** A step that ended without a result while the company ran again. Everything before it is done and stays. */
+export interface Halt {
+  /** No model will answer for the rest of the day either. */
+  final?: boolean;
+  step: string;
+  /** What the visitor reads if the agent failed. Nothing if a built-in check stopped it twice. */
+  why?: string;
+}
+
+const failure = (cause: unknown): Pick<Halt, 'why' | 'final'> => cause instanceof AgentError
+  ? { why: cause.message, final: ['off', 'visitor', 'day'].includes(cause.reason) } : { why: 'It did not finish.' };
+
 /** The two ways to fix a step: the agent gets another instruction, or a check stops its next wrong result. */
 export type Way = 'instruction' | 'check';
 
 /** What a saved visit keeps as it is. The rest is a map or comes from the log. */
 const KEPT = [
-  'phase', 'branch', 'open', 'reading', 'complaint', 'suspects', 'found', 'proposal', 'plan', 'again', 'mistake', 'fixes',
+  'phase', 'branch', 'open', 'reading', 'complaint', 'suspects', 'found', 'proposal', 'plan', 'again', 'mistake', 'fixes', 'halt', 'complains',
 ] as const;
 /** Raise it when the shape below or the rules of a company change. Older visits then start from the beginning. */
-const VERSION = 1;
+const VERSION = 2;
 type Saved = Pick<Story, typeof KEPT[number]> & {
-  version: number; flight: Snapshot; checks: [string, Check][]; drafts: [string, Json][]; intact?: [string, Json][];
+  version: number; flight: Snapshot; checks: [string, Check][]; drafts: [string, Json][]; draftChecks: [string, Check][]; intact?: [string, Json][];
+  verdicts?: [string, Verdict][];
+  rest?: [string, Check][];
 };
 
 /** Time after each step, so that people can follow. The work itself takes no noticeable time. */
@@ -65,8 +80,14 @@ export class Story {
   drafts = new Map<string, Json>();
   /** The mistake the visitor built in. Only the screen reads it. The search is never told. */
   mistake: Mistake | undefined;
-  /** Every fix so far, in order. */
-  fixes: { step: string; way: Way }[] = [];
+  /** What the check of its step says about each draft, before anybody approves it. */
+  draftChecks = new Map<string, Check>();
+  /** Every change to a step so far, in order. */
+  fixes: { step: string; way: Way | 'rule' }[] = [];
+  /** Why running again came to a stop. `goOn` leads on from here. */
+  halt: Halt | undefined;
+  /** The results of the first run give a reason to complain. A model may also get it right. */
+  complains = true;
   busy = false;
   error = '';
   /** Somebody changed the saved log. That stays true, whatever happens next. */
@@ -77,6 +98,8 @@ export class Story {
   readonly own: boolean;
   /** The results before the visitor broke a step. */
   private intact: ReadonlyMap<string, Json> | undefined;
+  /** The checks from before the search, for the way back. */
+  private rest = new Map<string, Check>();
   private readonly changed: () => void;
   private readonly signal: AbortSignal;
   private readonly pause: (ms: number) => Promise<void>;
@@ -96,7 +119,8 @@ export class Story {
 
   run(): Promise<void> {
     return this.act('running', async () => {
-      await this.play(await runCompany(this.company.steps));
+      await this.play(this.company.steps);
+      this.complains = this.company.complaint.holds(step => this.output(step));
     });
   }
 
@@ -109,11 +133,12 @@ export class Story {
   breakStep(step: string, result: Json): Promise<void> {
     if (!this.canBreak(step) || canonical(result) === canonical(this.output(step))) return Promise.resolve();
     return this.act('running', async () => {
-      const flight = await runCompany(this.stepsWith({ step, result }));
-      this.intact = new Map(this.entries.map(entry => [entry.step, this.output(entry.step)!]));
-      this.mistake = { step, result };
       this.open = undefined;
-      await this.play(flight);
+      const intact = new Map(this.entries.map(entry => [entry.step, this.output(entry.step)!]));
+      await this.play(this.stepsWith({ step, result }), () => {
+        this.intact = intact;
+        this.mistake = { step, result };
+      });
     });
   }
 
@@ -144,9 +169,11 @@ export class Story {
 
   /** "This looks wrong." */
   search(step: string): Promise<void> {
+    const before = this.phase === 'found' ? this.rest : this.checks;
     return this.act('searching', async () => {
       this.open = undefined;
       this.complaint = step;
+      this.rest = before;
       this.checks = new Map();
       this.found = undefined;
       this.suspects = this.core.suspects(step, this.branch);
@@ -164,9 +191,9 @@ export class Story {
     if (this.busy) return;
     this.found = this.complaint = this.open = undefined;
     this.suspects = [];
-    this.checks = new Map();
+    this.checks = this.company.rules ? this.rest : new Map(); // a rule answers at once, a model leaves time to look
     this.phase = this.branch === 'main' ? 'ran' : 'done';
-    if (this.phase === 'done') void this.act('done', () => this.checkAll());
+    if (this.phase === 'done') void this.recheck();
     else this.changed();
   }
 
@@ -192,6 +219,7 @@ export class Story {
       const name = `fix-${this.core.branches.size}`;
       const { untouched } = await this.core.rewind(this.cause!.step, name, this.branch);
       this.branch = name;
+      this.halt = undefined;
       this.plan = { affected: this.core.pending(name), untouched }; // with steps that waited already before this rewind
       this.again = { ran: [], reused: [], held: [] };
       this.proposal = undefined;
@@ -204,11 +232,53 @@ export class Story {
       this.checks = new Map();
       this.again = { ran: [], reused: [], held: [] };
       this.drafts = new Map();
+      this.draftChecks = new Map();
       await this.beat(PAUSE.rerun);
+      if (this.fix?.rule) way = 'instruction'; // a rule is never only the second try of a model
       const { step } = this.cause!, change = this.change(step, way);
       this.fixes.push({ step, way });
-      await this.core.rerun(step, this.branch, change, this.options());
-      await this.finish();
+      await this.advance(() => this.core.rerun(step, this.branch, change, this.options()));
+    });
+  }
+
+  /** Does a fixed rule stand in for the agent of this step, for good? */
+  usesRule(step: string): boolean {
+    const rule = this.company.rules?.[step];
+    return !!rule && this.flight?.defs.get(step)?.run === rule;
+  }
+
+  /** Is there a fixed rule that can stand in for the agent of this step? */
+  hasSpare(step: string): boolean { return !!this.company.rules?.[step] && !this.usesRule(step); }
+
+  /** The steps whose work was done by a fixed rule, although the agents are a model. */
+  get spare(): string[] {
+    return this.entries.map(entry => entry.step)
+      .filter(step => this.usesRule(step) && (this.output(step) !== undefined || this.drafts.has(step)));
+  }
+
+  /**
+   * After a stop, or for a draft nobody should approve: the agent tries again, or from now on the fixed rule does its
+   * work, or that of everything that is left. What is done stays done.
+   */
+  goOn(how: 'again' | 'rule' | 'rules' = 'again', step = this.halt?.step): Promise<void> {
+    if (!step) return Promise.resolve();
+    return this.act('rerunning', async () => {
+      for (const one of how === 'again' ? [] : how === 'rule' ? [step] : this.core.pending(this.branch)) {
+        if (!this.hasSpare(one)) continue;
+        this.core.change(one, this.company.rules![one]!);
+        this.fixes.push({ step: one, way: 'rule' });
+        this.drafts.delete(one); // the model wrote it
+      }
+      this.drafts.delete(step);
+      await this.advance(() => this.core.resume(this.branch, this.options()));
+    });
+  }
+
+  /** Asks once more about everything that is not sure. */
+  recheck(): Promise<void> {
+    return this.act('done', async () => {
+      if (this.company.rules) this.changed(); // a model takes its time, so the screen says that it works
+      await this.checkAll();
     });
   }
 
@@ -218,14 +288,12 @@ export class Story {
       const content = this.drafts.get(step);
       if (content === undefined) throw new Error(`nothing to approve for ${step}`);
       const { held } = this.again;
-      this.again.held = [];
       try {
-        await this.core.approve(step, this.branch, content, this.options());
+        await this.advance(() => this.core.approve(step, this.branch, content, this.options()));
       } catch (error) {
         this.again.held = held; // nothing was sent, so everything still waits
         throw error;
       }
-      await this.finish();
     });
   }
 
@@ -234,21 +302,41 @@ export class Story {
   /** The first wrong step. */
   get cause(): Finding | undefined { return this.found?.first[0]; }
   get fix(): Fix | undefined { return this.cause && this.fixFor(this.cause.step); }
-  private fixFor(step: string): Fix | undefined {
+  /** Did nobody change this step since the visitor broke it? */
+  isBroken(step: string): boolean { return this.mistake?.step === step && !this.changes(step); }
+
+  /** How often the instruction of a step was changed, among the first `upTo` fixes. */
+  private changes(step: string, upTo = this.fixes.length): number {
+    return this.fixes.slice(0, upTo).filter(fix => fix.step === step && fix.way === 'instruction').length;
+  }
+
+  /** The next way to put a step right. A model may still get it wrong with the right instruction, then the next one follows. */
+  private fixFor(step: string, upTo = this.fixes.length): Fix | undefined {
     const { company, mistake } = this;
-    if (mistake?.step !== step) return company.fixes[step];
+    const first = mistake?.step === step ? this.undo(mistake) : company.fixes[step];
+    const all = [...(first ? [first] : []), ...company.later?.[step] ?? []];
+    return all[Math.min(this.changes(step, upTo), all.length - 1)];
+  }
+
+  /** Puts right what the visitor broke. */
+  private undo({ step, result }: Mistake): Fix | undefined {
+    const { company } = this;
     // The company itself has no mistake, so its own way to run the step is the right one.
     const now = company.instructions[step], def = company.steps.find(({ id }) => id === step);
     if (!now || !def) return undefined;
     const right = new Map(fieldsOf(this.intact?.get(step)));
-    const typed = fieldsOf(mistake.result).filter(([key, value]) => right.get(key) !== value);
+    const typed = fieldsOf(result).filter(([key, value]) => right.get(key) !== value);
     const was = `Whatever you read, write ${listed(typed.map(([key, value]) => `${fieldName(key)} ${quoted(value)}`.trim()))}`;
     return { was: /[.!?]”$/.test(was) ? was : `${was}.`, now, run: def.run };
   }
   /** What a built-in check has stopped since the last rewind, the latest result of each step. */
   get stopped(): { step: string; result: Json }[] {
-    const stops = this.core.log.filter((entry): entry is StopEntry => entry.type === 'stop' && entry.branch === this.branch);
-    return [...new Map(stops.map(({ step, out }) => [step, { step, result: this.core.blobs.get(out)! }])).values()];
+    return [...new Map(this.stops.map(stop => [stop.step, stop])).values()];
+  }
+  /** Every result a built-in check has stopped since the last rewind. */
+  get stops(): { step: string; result: Json }[] {
+    return this.core.log.filter((entry): entry is StopEntry => entry.type === 'stop' && entry.branch === this.branch)
+      .map(({ step, out }) => ({ step, result: this.core.blobs.get(out)! }));
   }
   /** Suspects that are not cleared yet. */
   get possible(): number {
@@ -256,9 +344,11 @@ export class Story {
   }
   /** Everything has a result again, and every single one was checked. */
   get allRight(): boolean {
-    return this.phase === 'done' && !this.again.held.length
+    return this.phase === 'done' && !this.halt && !this.again.held.length
       && this.entries.every(entry => this.checks.get(entry.step)?.result === 'cleared');
   }
+  /** Nothing is wrong, but the check of a step did not come to an answer. */
+  get onlyUnsure(): boolean { return ![...this.checks.values()].some(check => check.result === 'wrong'); }
   entry(step: string): StepEntry { return this.entries.find(entry => entry.step === step)!; }
   isSource(step: string): boolean { return !this.entry(step).reads.length; }
   hasRule(step: string): boolean {
@@ -315,6 +405,7 @@ export class Story {
     }
     if (!this.plan || this.phase === 'ran') return { mark: 'plain' };
     if (!this.plan.affected.includes(step)) return { mark: 'plain' };
+    if (this.halt?.step === step) return { mark: 'held', label: this.halt.why ? 'did not finish' : 'stopped twice' };
     if (this.again.held.includes(step)) return { mark: 'held', label: 'waits for you' };
     if (this.output(step) === undefined) return { mark: 'gone' };
     const label = this.again.reused.includes(step) ? { label: 'same as before' } : {};
@@ -330,8 +421,9 @@ export class Story {
     if (this.busy || !this.flight) return undefined;
     const kept = Object.fromEntries(KEPT.map(key => [key, this[key]])) as Pick<Story, typeof KEPT[number]>;
     const saved: Saved = {
-      version: VERSION, ...kept, flight: this.flight.snapshot(), checks: [...this.checks], drafts: [...this.drafts],
+      version: VERSION, ...kept, flight: this.flight.snapshot(), checks: [...this.checks], drafts: [...this.drafts], draftChecks: [...this.draftChecks],
       ...(this.intact ? { intact: [...this.intact] } : {}),
+      ...(this.company.verdicts ? { verdicts: [...this.company.verdicts], rest: [...this.rest] } : {}),
     };
     return JSON.stringify(saved);
   }
@@ -342,18 +434,21 @@ export class Story {
    * changed. If that is not in the log, nobody could see where, so the visit is refused.
    */
   async restore(text: string, sealed = true): Promise<void> {
-    const { version, flight, checks, drafts, intact, ...kept } = JSON.parse(text) as Saved;
+    const { version, flight, checks, drafts, draftChecks, intact, verdicts, rest, ...kept } = JSON.parse(text) as Saved;
     if (version !== VERSION) throw new Error(`saved by version ${version}`);
     for (const key of KEPT) if (key in kept) Object.assign(this, { [key]: kept[key] });
     this.checks = new Map(checks);
+    this.rest = new Map(rest);
     this.drafts = new Map(drafts);
+    this.draftChecks = new Map(draftChecks);
     this.intact = intact && new Map(intact);
+    for (const [question, verdict] of verdicts ?? []) this.company.verdicts?.set(question, verdict);
 
     const ways = new Map(this.stepsWith(this.mistake).map(def => [def.id, [def]]));
-    for (const { step, way } of this.fixes) {
+    this.fixes.forEach(({ step, way }, i) => {
       const all = ways.get(step)!;
-      all.push(fixed(all.at(-1)!, this.change(step, way)));
-    }
+      all.push(fixed(all.at(-1)!, this.change(step, way, i)));
+    });
     this.flight = Postflight.restore(flight, ways);
     this.entries = stepEntries(this.flight).filter(entry => entry.branch === 'main');
     this.shown = this.entries.length;
@@ -370,8 +465,9 @@ export class Story {
   }
 
   /** What a fix changes in a step. */
-  private change(step: string, way: Way) {
-    const fix = this.fixFor(step);
+  private change(step: string, way: Way | 'rule', upTo?: number) {
+    if (way === 'rule') return { run: this.company.rules![step]! };
+    const fix = this.fixFor(step, upTo);
     if (!fix) throw new Error(`no fix for ${step}`);
     return way === 'check' ? { retry: fix.run } : { run: fix.run };
   }
@@ -382,21 +478,62 @@ export class Story {
   }
 
   /**
-   * Shows a finished run entry by entry. The places in the net have to be known before the first step is shown,
-   * so the company has already run by then.
+   * Runs the company from an empty log and shows it entry by entry. The places in the net have to be known before the
+   * first step is shown, so fixed rules have finished by then. A model takes its time: its steps are shown as they come.
+   * If a step fails, everything is as it was before. `ready` is called once all steps have a result.
    */
-  private async play(flight: Postflight): Promise<void> {
-    this.flight = flight;
-    this.entries = stepEntries(flight);
-    for (this.shown = 0; this.shown < this.entries.length;) {
-      this.shown++;
-      await this.beat(PAUSE.run);
+  private async play(steps: readonly StepDef[], ready = () => {}): Promise<void> {
+    const { flight, entries, shown } = this;
+    try {
+      if (this.company.rules) {
+        this.entries = [];
+        this.shown = 0;
+        await runCompany(steps, async (entry, now) => {
+          this.flight = now;
+          this.entries = [...this.entries, entry];
+          this.shown++;
+          await this.beat(PAUSE.run);
+        });
+        ready();
+      } else {
+        this.flight = await runCompany(steps);
+        ready();
+        this.entries = stepEntries(this.flight);
+        for (this.shown = 0; this.shown < this.entries.length;) {
+          this.shown++;
+          await this.beat(PAUSE.run);
+        }
+      }
+    } catch (error) {
+      Object.assign(this, { flight, entries, shown });
+      throw error;
     }
     this.phase = 'ran';
   }
 
+  /** Runs a part of the company again and gets everything ready that waits for a yes. A step that fails is a stop, not the end. */
+  private async advance(work: () => Promise<unknown>): Promise<void> {
+    this.halt = undefined;
+    this.again.held = [];
+    if (this.company.rules) this.changed();
+    try {
+      await work();
+      this.dropSent();
+      await this.finish();
+    } catch (error) {
+      this.dropSent();
+      if (!(error instanceof StepError) || this.signal.aborted) throw error;
+      console.warn(error.message);
+      this.halt = { step: error.step, ...(error.stopped ? {} : failure(error.cause)) };
+      this.again.held = [];
+      await this.checkAll();
+      this.phase = 'done';
+    }
+  }
+
   private options(): RerunOptions {
     return {
+      wroteBy: step => (this.usesRule(step) ? 'the fixed rule' : undefined),
       onStep: async (step, what) => {
         this.again[what].push(step);
         if (what !== 'held') this.checks.set(step, await this.core.check(step, this.branch));
@@ -405,14 +542,19 @@ export class Story {
     };
   }
 
+  /** A draft that was approved is a result now. */
+  private dropSent(): void {
+    for (const step of this.drafts.keys()) if (this.output(step) !== undefined) this.drafts.delete(step);
+    for (const step of this.draftChecks.keys()) if (!this.drafts.has(step)) this.draftChecks.delete(step);
+  }
+
   private async finish(): Promise<void> {
-    const known = this.drafts;
-    this.drafts = new Map();
     for (const step of this.again.held) {
       // A draft that still waits stays as it is. Its step does not write it a second time.
-      if (known.has(step)) this.drafts.set(step, known.get(step)!);
-      else if (this.entry(step).reads.every(read => this.output(read.step) !== undefined)) {
-        this.drafts.set(step, await this.core.draft(step, this.branch));
+      if (!this.drafts.has(step) && this.entry(step).reads.every(read => this.output(read.step) !== undefined)) {
+        const draft = await this.core.draft(step, this.branch);
+        this.drafts.set(step, draft);
+        this.draftChecks.set(step, await this.core.checkDraft(step, this.branch, draft));
       }
     }
     await this.checkAll();
@@ -444,7 +586,8 @@ export class Story {
       if (this.signal.aborted) return;
       console.error(error);
       this.phase = last;
-      this.error = 'That did not work. Nothing else was changed.';
+      this.error = error instanceof StepError && error.cause instanceof AgentError
+        ? error.cause.message : 'That did not work. Nothing else was changed.';
     } finally {
       this.busy = false;
     }

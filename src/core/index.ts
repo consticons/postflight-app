@@ -1,3 +1,4 @@
+export { StepError } from './errors.ts';
 export { canonical, sha } from './hash.ts';
 export { fixed, Postflight } from './postflight.ts';
 export type * from './types.ts';

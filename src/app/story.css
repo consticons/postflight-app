@@ -7,16 +7,18 @@
 .side .actions .btn{flex:1;padding:0 14px}.side .actions .quiet:not(:only-child){flex:0 0 92px}
 .side .btn{transition:opacity .2s}.side .btn[data-settling]{opacity:.45}
 .side h2{margin:0;font:600 26px/1.1 var(--disp)}
-.hint{padding:16px 22px;color:#c3cde2;font-size:16px;line-height:1.4}.error{padding:16px 22px;font-weight:600}
+.hint{padding:16px 22px;color:#c3cde2;font-size:16px;line-height:1.4}.error{padding:16px 22px;font-weight:600}.working{position:sticky;top:0;z-index:1;background:var(--black)}
 .agent{color:var(--dim);font-size:15px}.state{color:var(--dim);font-size:15px;white-space:nowrap}
 
 .choose{display:grid;gap:10px;padding:18px 22px 6px}
 .choose a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 12px;padding:14px 16px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--node-line);color:#fff;line-height:1.35;text-decoration:none}
 @media(hover:hover){.choose a:not([aria-current]):hover{background:var(--node)}}.choose b{font:600 26px/1.1 var(--disp)}.choose .about{grid-column:1/-1;color:#c3cde2;font-size:16px}
 .choose [aria-current]{background:#fff;color:var(--ink)}.choose [aria-current] :is(.agent,.about){color:var(--soft)}
+.kinds{display:flex;gap:10px;padding:4px 22px 6px}.kinds a{flex:1;padding:12px 8px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--node-line);color:#fff;font-weight:600;text-align:center;text-decoration:none}
+.kinds [aria-current]{background:#fff;color:var(--ink)}@media(hover:hover){.kinds a:not([aria-current]):hover{background:var(--node)}}
 
 .complaint{margin:18px 22px 0;padding:18px;border-radius:12px;background:#fff;color:var(--ink)}.complaint .agent{color:var(--soft)}
-.complaint .quote{overflow-wrap:anywhere;margin:4px 0 16px;font:600 26px/1.12 var(--disp)}.complaint .btn{width:100%;background:var(--ink);color:#fff}.complaint .btn:hover{background:#2a3247}
+.complaint .calm{margin:0 0 16px}.complaint .quote{overflow-wrap:anywhere;margin:4px 0 16px;font:600 26px/1.12 var(--disp)}.complaint .btn{width:100%;background:var(--ink);color:#fff}.complaint .btn:hover{background:#2a3247}
 .steps,.checks,.changes{list-style:none;margin:0;padding:0}.hint+.steps{border-top:1px solid var(--rim)}
 .steps button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;width:100%;padding:11px 22px;border:0;border-bottom:1px solid var(--rim);background:none;text-align:left;line-height:1.35}
 .steps button:hover{background:var(--land)}.steps button:focus-visible{outline-offset:-3px}.steps [aria-disabled]{cursor:default}
@@ -36,6 +38,7 @@
 mark{background:var(--ink);color:#fff;border-radius:4px;padding:0 6px;margin-inline:-1px}
 .card blockquote{grid-column:1/-1;margin:6px 0 2px;padding-left:12px;border-left:3px solid var(--ink)}.card blockquote p{overflow-wrap:anywhere;line-height:1.5}
 .card.ask .btn{width:calc(100% - 8px);margin:12px 4px 4px;background:var(--ink);color:#fff}.card.ask .btn:hover{background:#2a3247}
+.card.ask .btn.quiet{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}.card.ask .btn.quiet:hover{background:var(--area,#f1f4f8)}
 
 .break label{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:12px;padding:6px 12px}.break .problem{padding:4px 12px;color:#d92f0f;font-weight:600}.break .problem:empty{padding:2px}
 .break input,.break select{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--soft);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-weight:600;color-scheme:light}

@@ -157,6 +157,8 @@ export interface RerunOptions {
   by?: string;
   /** Asked for every step that leaves the company. Without a yes it is held. */
   approve?: (step: string) => boolean;
+  /** Who does the work of a step, if it is not its agent. Goes into the log. */
+  wroteBy?: (step: string) => string | undefined;
   /** Hears about every step as soon as it is decided. The next one waits for it. */
   onStep?: (step: string, what: keyof RerunResult) => void | Promise<void>;
 }

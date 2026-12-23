@@ -112,7 +112,7 @@ test('a save that does not fit is refused', async () => {
   const text = story.save()!;
   await assert.rejects(begin(supportCompany(), false).restore(text));
   await assert.rejects(begin(orderCompany(), false).restore('{'));
-  await assert.rejects(begin(orderCompany(), false).restore(text.replace('"version":1', '"version":0')), /version 0/);
+  await assert.rejects(begin(orderCompany(), false).restore(text.replace('"version":2', '"version":0')), /version 0/);
   const cut = JSON.parse(text);
   cut.flight.log.pop();
   await assert.rejects(begin(orderCompany(), false).restore(JSON.stringify(cut)));

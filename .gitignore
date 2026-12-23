@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-connected/
 .env
 .env.*
 !.env.example
@@ -8,4 +9,3 @@ playwright-report/
 .vite/
 supabase/.temp/
 supabase/.branches/
-dist-connected/

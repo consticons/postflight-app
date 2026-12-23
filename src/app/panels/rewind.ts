@@ -32,17 +32,19 @@ export const fixPanel: DrawPanel = story => {
   const { step } = cause!, { agent, reads } = story.entry(step);
   return {
     body: [
-      el('p', { class: 'hint' }, `Choose one way. Then ${count(plan!.affected.length, 'step')} will run again.`),
+      el('p', { class: 'hint' }, fix.rule ? `The reminder did not help. ${count(plan!.affected.length, 'step')} will run again.`
+        : `Choose one way. Then ${count(plan!.affected.length, 'step')} will run again.`),
       el('article', { class: 'card ask' },
-        el('h2', {}, 'Change the instruction'),
+        el('h2', {}, fix.rule ? 'Use a fixed rule' : 'Change the instruction'),
         el('div', { class: 'row' }, el('b', {}, `The ${agent} until now`), el('p', {}, fix.was)),
         el('div', { class: 'row next' }, el('b', {}, 'From now on'), el('p', {}, fix.now)),
-        button('Change it and run again', () => story.rerun('instruction'), 'main', story.busy)),
-      el('article', { class: 'card ask' },
+        button(fix.rule ? 'Use it and run again' : 'Change it and run again', () => story.rerun('instruction'), 'main', story.busy)),
+      // Behind a check the agent tries again. A fixed rule in its place would be no second try.
+      ...(fix.rule ? [] : [el('article', { class: 'card ask' },
         el('h2', {}, 'Or add a check'),
         el('div', { class: 'row' }, el('b', {}, `Right after the ${agent}`),
           el('p', {}, `Compare the ${step} with the ${listed(reads.map(read => read.step))}. If it does not match, stop it and let the agent try again.`)),
-        button('Add it and run again', () => story.rerun('check'), 'main', story.busy)),
+        button('Add it and run again', () => story.rerun('check'), 'main', story.busy))]),
     ],
   };
 };
