@@ -37,8 +37,8 @@ Solange die Zugangsdaten fehlen, siehst du von beidem nichts.
 
 - Ein Konto in der App selbst löschen, gespeicherte Läufe umbenennen, eigene Logs im Konto speichern.
 - Eine aufgezeichnete Vorführung mit echter KI gibt es nicht.
-- Auf sehr kleinen Handys (320 Pixel breit) und teils bei quer gehaltenem Handy muss man zu „Change it and run again“ und „Approve“ noch scrollen.
-- Manche Linie auf der Karte kreuzt noch ein kleines Wort. Sie ist dort unterbrochen, damit man es lesen kann.
+- Bei quer gehaltenem Handy muss man zu „Approve“ scrollen. Das ist Absicht, damit du vorher liest, was hinausginge.
+- Einzelne Linien auf der Karte kreuzen noch ein Wort, meist den Namen einer Abteilung. Sie sind dort unterbrochen, damit man es lesen kann.
 - Lädst du mitten in einer Suche oder einem Lauf neu, bist du wieder davor.
 - Bei zwei offenen Tabs auf derselben Firma gilt, was zuletzt gemacht wurde.
 - Alles Weitere steht in `docs/STATUS.md` unter „Open“.
