@@ -31,7 +31,7 @@ header{padding:0 clamp(18px,3.9vw,120px);height:84px;display:flex;align-items:ce
 .bar .btn{min-width:188px}
 .stage{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 400px;border-block:1px solid var(--rim);min-height:360px}
 .map{position:relative}.map .net{position:absolute;inset:0}
-.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;padding:0 22px;text-align:center;text-wrap:balance;color:var(--dim)}
 
 @media(max-width:1100px){
   .start .wrap{grid-template-columns:minmax(0,1fr)}.start .picture{display:none}
