@@ -1,0 +1,21 @@
+/* Sign-in and everything around it, and the list of saved runs. */
+.me{margin-left:auto;padding:12px 0 12px 24px;overflow:hidden;color:#c3cde2;font-weight:600;text-decoration:none;text-overflow:ellipsis;white-space:nowrap}.me:hover{color:#fff}
+body:has(.start,.entry) .me.out{display:none}
+
+.entry .lead{overflow-wrap:anywhere}.entry .drop{border-style:solid;border-width:1px}
+.entry .drop h2{overflow-wrap:anywhere}.entry .drop .btn{min-width:188px}
+.entry form>.btn{width:100%;margin-top:8px}.entry .drop>.btn{margin-top:22px}
+.field{margin-bottom:18px}.field label{display:block;margin-bottom:6px;font-weight:600}.field .agent{margin-top:4px}
+.field input{width:100%;min-height:52px;padding:0 16px;border:0;border-radius:10px;background:#fff;color:var(--ink);font:inherit;color-scheme:light}
+.entry .more{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 24px;margin-top:14px;font-weight:400;text-decoration:none}.entry .more a{display:flex;align-items:center;min-height:44px}
+
+.saved{padding:18px 0 0}.saved h2,.saved>p{padding:0 22px}.saved>p{color:#c3cde2;font-size:16px;line-height:1.4}.saved h2+p{margin-top:2px}.saved .error{color:#fff;margin-top:10px}
+.saved ul{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--rim)}
+.saved li{display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--rim)}
+.saved li button{border:0;background:none;text-align:left}.saved li button:focus-visible{outline-offset:-3px}
+.saved .run{padding:11px 0 11px 22px;line-height:1.35}.saved .run b{display:block;font-weight:600;overflow-wrap:anywhere}
+.saved .drop-it{padding:0 22px 0 14px;color:var(--dim);font-size:16px}@media(hover:hover){.saved .run:hover,.saved .drop-it:hover{background:var(--land)}.saved .drop-it:hover{color:#fff}}
+.saved .sure{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 22px 14px;background:var(--land);line-height:1.35}.saved .sure p{flex:1 0 100%;font-size:16px}
+.saved .sure .btn{flex:1;min-height:44px;padding:0 14px;text-align:center}.saved>.btn{width:calc(100% - 44px);margin:16px 22px}
+.note{padding:16px 22px 0;color:#c3cde2;font-size:16px;line-height:1.4}.note a{color:#fff;font-weight:600;text-underline-offset:4px}
+.start .others{display:flex;flex-wrap:wrap;gap:0 28px}
