@@ -11,10 +11,11 @@ export const source = <O extends Json>(id: string, agent: string, value: O): Ste
 /** Compares every field of a result with what the rule says must follow from the inputs. */
 const follows = <I, O extends Fields>(rule: Rule<I, O>, note?: (inputs: I) => string) => (inputs: I, output: O) => {
   const want: Fields = rule(inputs), found: Fields = output ?? {};
-  const field = [...new Set([...Object.keys(want), ...Object.keys(found)])].find(key => want[key] !== found[key]);
+  const [field, ...rest] = [...new Set([...Object.keys(want), ...Object.keys(found)])].filter(key => want[key] !== found[key]);
   if (field === undefined) return { ok: true, why: 'follows from its inputs' };
   const context = note ? `${note(inputs)}: ` : '';
-  return { ok: false, field, expected: want[field] ?? null, found: found[field] ?? null, why: `${context}${field}: expected ${want[field]}, found ${found[field]}` };
+  return { ok: false, field, expected: want[field] ?? null, found: found[field] ?? null,
+    ...(rest.length ? { also: rest.map(key => ({ field: key, expected: want[key] ?? null, found: found[key] ?? null })) } : {}), why: `${context}${field}: expected ${want[field]}, found ${found[field]}` };
 };
 
 /** Other values to try in place of this one. */

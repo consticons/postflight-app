@@ -96,6 +96,11 @@ test('from an empty account to a run that is saved in it', async ({ page, browse
   await shot('5-saved-in-account');
   await press('Start over');
   await expect(saved(page).getByRole('listitem')).toHaveCount(2);
+  await saved(page).getByRole('button', { name: /^Rename/ }).last().click();
+  await saved(page).getByRole('textbox', { name: 'Name' }).fill('For the meeting');
+  await saved(page).getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect(saved(page).getByRole('button', { name: /^For the meeting/ })).toBeVisible();
+  await expect(saved(page).getByRole('listitem')).toHaveCount(2);
   await saved(page).scrollIntoViewIfNeeded();
   await shot('6-list');
 
@@ -202,7 +207,17 @@ test('opening a saved run asks before it replaces another one, and deleting asks
   await expect(title, 'as it was saved, not as it was left').toHaveText('The first wrong step.');
 
   await press('Start over');
-  await press('Delete Support, example, cause found');
+  await press('Rename Support, example, cause found');
+  const name = saved(page).getByRole('textbox', { name: 'Name' });
+  await expect(name).toBeFocused();
+  await shot('rename');
+  await name.fill('The refund case');
+  await name.press('Enter');
+  await expect(saved(page).getByRole('button', { name: /^The refund case/ })).toBeVisible();
+  await page.reload();
+  await expect(saved(page).getByRole('button', { name: /^The refund case/ }), 'the new name is kept').toBeVisible();
+  await shot('renamed');
+  await press('Delete The refund case');
   await expect(saved(page).getByText('for good?')).toBeVisible();
   await press('Delete');
   await expect(saved(page)).toBeHidden();

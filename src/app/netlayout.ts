@@ -333,6 +333,14 @@ export function layout(entries: readonly Item[], { width, height, room, land = (
         }
       });
     }
+    for (const { name, box } of lands) {
+      const middle = (box.left + box.right) / 2, half = titleWidth(name) / 2 - 4;
+      if (box.right < left || box.left > right || box.top + 27 < top || box.top + 7 > bottom) continue;
+      for (let u = 0; u <= 1; u += .0125) {
+        const v = 1 - u, x = v * v * x1 + 2 * v * u * cx + u * u * x2, y = v * v * y1 + 2 * v * u * cy + u * u * y2;
+        if (Math.abs(x - middle) < half && y > box.top + 7 && y < box.top + 27) { sum += .6; break; }
+      }
+    }
     return sum;
   };
   /** At the end every line that runs through letters looks for a way past them, and steps turn round if that helps. */

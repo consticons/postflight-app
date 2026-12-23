@@ -123,7 +123,7 @@ test('long names stay inside the map', async ({ page }) => {
   await expect(page.getByRole('listitem').last()).toContainText('user id 2');
 });
 
-test('a dropped file is read', async ({ page }) => {
+test('a dropped file is read', async ({ page }, info) => {
   await page.goto('./#/log');
   const data = await page.evaluateHandle(text => {
     const transfer = new DataTransfer();
@@ -132,4 +132,16 @@ test('a dropped file is read', async ({ page }) => {
   }, example);
   await page.dispatchEvent('.drop', 'drop', { dataTransfer: data });
   await expect(page.getByRole('status')).toHaveText('19 steps');
+
+  // A file that is no log, dropped on the open one.
+  const wrong = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['not a log'], 'notes.txt'));
+    return transfer;
+  });
+  await page.dispatchEvent('.own-log', 'drop', { dataTransfer: wrong });
+  await expect(page.getByRole('alert')).toContainText('This log stays open.');
+  await expect(page.getByRole('alert')).toBeInViewport();
+  await expect(page.getByRole('status')).toHaveText('19 steps');
+  await page.screenshot({ path: info.outputPath('still-open.png') });
 });

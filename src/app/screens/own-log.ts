@@ -188,7 +188,15 @@ export const ownLogScreen: Screen = async (root, leaving) => {
       screen.querySelector('h1')!.focus({ preventScroll: true });
     } catch (error) {
       if (!current()) return;
-      choose(error instanceof LogError ? error.message : 'This file could not be read.');
+      const said = error instanceof LogError ? error.message : 'This file could not be read.', open = root.querySelector('.own-log .side .body');
+      if (open) { // a file dropped on an open log
+        open.querySelector('.error')?.remove();
+        open.prepend(el('p', { class: 'error', role: 'alert' }, `${said} This log stays open.`));
+        open.scrollIntoView({ block: 'nearest' });
+        open.scrollTop = 0;
+        return;
+      }
+      choose(said);
     }
   };
   const loadFile = (file: File) => load(() => {

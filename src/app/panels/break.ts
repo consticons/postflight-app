@@ -8,6 +8,9 @@ import { button, type Panel } from './panel.ts';
 /** Far more than any company here needs, and small enough that every later calculation stays exact. */
 const LIMIT = 1_000_000;
 
+/** What somebody has typed so far, by step and field, so that a look at another step does not lose it. */
+const typed = new WeakMap<Story, Map<string, string>>();
+
 /** One field of a result as an input. `read` gives the new value, or says what is wrong with it. */
 function input(key: string, value: Json): { row: HTMLElement; read(): { value: Json } | { problem: string } } {
   const name = stepName(fieldName(key) || 'text');
@@ -34,7 +37,13 @@ function input(key: string, value: Json): { row: HTMLElement; read(): { value: J
 export function breakPanel(story: Story): Panel {
   const step = story.open!, before = fieldsOf(story.output(step));
   const inputs = before.map(([key, value]) => ({ key, ...input(key, value) }));
-  const problem = el('p', { class: 'problem', role: 'alert' });
+  const problem = el('p', { class: 'problem', role: 'alert' }), draft = typed.get(story) ?? new Map<string, string>();
+  typed.set(story, draft);
+  for (const { key, row } of inputs) {
+    const field = row.querySelector<HTMLInputElement | HTMLSelectElement>('input,select')!, id = `${step} ${key}`;
+    field.value = draft.get(id) ?? field.value;
+    field.addEventListener('input', () => { draft.set(id, field.value); });
+  }
   const go = () => {
     const result: Record<string, Json> = {};
     for (const { key, read } of inputs) {
@@ -43,7 +52,10 @@ export function breakPanel(story: Story): Panel {
       result[key] = now.value;
     }
     if (before.every(([key, value]) => result[key] === value)) problem.textContent = 'Change something first.';
-    else void story.breakStep(step, result);
+    else {
+      typed.delete(story);
+      void story.breakStep(step, result);
+    }
   };
   const form = el('div', { class: 'card break', role: 'group', 'aria-label': `Change the ${step}` },
     el('h2', {}, 'Make it wrong'), ...inputs.map(({ row }) => row), problem);
