@@ -9,8 +9,10 @@ import type { Screen } from '../router.ts';
 import type { Look } from '../story.ts';
 import { count, resultText, stepName } from '../text.ts';
 
-/** With more steps than this the map cannot be read any more. The list can. */
-const MAP_LIMIT = 60;
+/** With more steps than this the map cannot be read any more, on a small screen even sooner. Then it shows a part. */
+const mapLimit = (): number => (small.matches ? 40 : 60);
+/** How many steps such a part has at most. */
+const partLimit = (): number => (small.matches ? 20 : 36);
 const SOON = 500;
 const PRIVATE = 'Your file stays in this browser, until you load another one.';
 const UNSAVED = 'Your file stays in this browser. It cannot be saved here, so a reload closes it.';
@@ -110,6 +112,23 @@ function causes(view: View, go: Go): Panel {
 const look = ({ complaint, suspects }: View, step: string): Look => !complaint ? { mark: 'plain' }
   : suspects.includes(step) ? { mark: 'unsure', label: 'not sure' } : { mark: 'out' };
 
+/** What the map shows of a log. `of` is the step it is about, if the whole log is too large, and `missing` what it leaves out. */
+interface Part { steps: OwnLog['steps']; of?: string; missing: number }
+
+/** A large log is shown around the step somebody looks at: what it builds on, the nearest first. */
+function partOf({ log, open, complaint, suspects }: View): Part {
+  if (log.steps.length <= mapLimit()) return { steps: log.steps, missing: 0 };
+  const around = (of: string): Part => {
+    const by = new Map(log.steps.map(entry => [entry.step, entry])), near = new Set([of]);
+    for (const step of near) for (const read of by.get(step)!.reads) if (near.size < partLimit()) near.add(read.step);
+    const steps = log.steps.filter(({ step }) => near.has(step)).map(entry => ({ ...entry, reads: entry.reads.filter(({ step }) => near.has(step)) }));
+    return { steps, of, missing: log.flight.suspects(of).length - near.size };
+  };
+  const wrong = complaint && suspects.length ? around(complaint) : undefined;
+  if (wrong && (!open || wrong.steps.some(({ step }) => step === open))) return wrong;
+  return open ? around(open) : { steps: [], missing: 0 };
+}
+
 /** Where the visitor is in a log. Saved apart from the log, because that may be large. */
 type Place = Pick<View, 'open' | 'complaint'>;
 
@@ -126,8 +145,10 @@ function drawLog(log: OwnLog, before: Place, onMove: (place: Place) => void, hon
   const complaint = known(before.complaint);
   let view: View = { log, open: known(before.open), complaint, suspects: complaint ? log.flight.suspects(complaint) : [] }, listTop = 0;
 
-  const crowded = `This log is too large for the map. All ${count(log.steps.length, 'step')} are in the list.`;
-  const map = netMap({ empty: crowded, crowded, signal, onPick: step => go({ open: step }) }), drawable = log.steps.length <= MAP_LIMIT ? log.steps : [];
+  const map = netMap({
+    empty: `This log has ${count(log.steps.length, 'step')}, too many for one map. Open a step, and the map shows what it builds on.`,
+    crowded: 'These steps do not fit on the map. They are in the list.', signal, onPick: step => go({ open: step }),
+  });
 
   const go: Go = change => {
     const top = body.scrollTop || scrollY, opening = !view.open && !!change.open;
@@ -140,14 +161,15 @@ function drawLog(log: OwnLog, before: Place, onMove: (place: Place) => void, hon
     (small.matches ? document.documentElement : body).scrollTop = closing ? listTop : 0;
   };
   const render = () => {
-    const { open, complaint, suspects } = view;
+    const { open, complaint, suspects } = view, part = partOf(view);
     heading.textContent = complaint ? 'Not sure which one.' : 'Your log';
     const [n, unit] = complaint ? [suspects.length, suspects.length === 1 ? 'possible cause' : 'possible causes']
       : [log.steps.length, log.steps.length === 1 ? 'step' : 'steps'];
     status.replaceChildren(el('b', {}, String(n)), ` ${unit}`);
-    map.update(drawable, { looks: new Map(log.steps.map(({ step }) => [step, look(view, step)])), open: open ?? complaint, focus: open, pick: true });
+    map.update(part.steps, { looks: new Map(log.steps.map(({ step }) => [step, look(view, step)])), open: open ?? complaint, focus: open, pick: true });
     const panel = (open ? oneStep : complaint ? causes : allSteps)(view, go);
-    body.replaceChildren(...panel.body);
+    body.replaceChildren(...panel.body, ...(part.of ? [el('p', { class: 'hint next' }, `The map shows only ${stepName(part.of)} and `
+      + (part.missing ? `the nearest steps it builds on. ${count(part.missing, 'more step')} ${part.missing === 1 ? 'is' : 'are'} left out.` : 'what it builds on.'))] : []));
     actions.replaceChildren(...panel.actions ?? []);
   };
 
