@@ -11,7 +11,8 @@
     "test": "node --test kern/test.mjs \"tests/unit/**/*.test.ts\"",
     "test:db": "node --test \"tests/db/**/*.test.ts\"",
     "check:ai": "node --disable-warning=ExperimentalWarning scripts/check-ai.ts",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "build:demo": "node scripts/demo-file.ts"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
