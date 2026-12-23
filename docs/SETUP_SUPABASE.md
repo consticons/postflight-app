@@ -19,7 +19,8 @@ Am einfachsten im Browser:
 1. Links **SQL Editor** öffnen und eine neue Abfrage beginnen.
 2. Den ganzen Inhalt von `supabase/migrations/20261223020000_saved_runs.sql` hineinkopieren.
 3. **Run** klicken. Es darf kein Fehler erscheinen.
-4. Links **Table Editor** öffnen. Dort steht jetzt `saved_runs`. Es darf kein Hinweis erscheinen, dass Row Level Security ausgeschaltet ist.
+4. Dasselbe mit `supabase/migrations/20261223110000_delete_account.sql`. Damit kann jeder sein eigenes Konto löschen. Fragt Supabase wegen einer gefährlichen Anweisung („delete“) nach, bestätigen.
+5. Links **Table Editor** öffnen. Dort steht jetzt `saved_runs`. Es darf kein Hinweis erscheinen, dass Row Level Security ausgeschaltet ist.
 
 Oder im Terminal, im Ordner des Repositorys. Das spielt alle Dateien aus `supabase/migrations/` ein:
 

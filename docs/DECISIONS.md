@@ -150,3 +150,4 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Renaming saves the run again under its new name,** so it gets a new time and moves to the top. This needs no change in the database. To keep the old time, give the store its own `rename` and let the trigger leave `saved_at` alone when only the title changes. Change `src/app/panels/saved.ts`.
 - **The check of the log offers "Show entry 8"** instead of jumping there, because the reason stands at the top. Change `src/app/panels/log.ts`.
 - **The map waits for the letters of the title,** 1.5 seconds at most, so that it looks the same after every reload. Change `letters` in `src/app/netmap.ts`.
+- **Deleting an account asks for the password again** and signs in with it first, because the computer may stand open. Runs saved in the browser stay, as after signing out. Change `deleteAccount` in `src/account/supabase.ts`.

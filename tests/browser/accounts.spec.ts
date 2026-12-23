@@ -8,7 +8,7 @@ const fakeOnly = () => test.skip(REAL, 'needs the made-up service');
 
 const begin = async (page: Page, desktop: boolean, output: (name: string) => string, expected: RegExp[] = []) => {
   const problems: string[] = [], fake = new FakeSupabase(), service = REAL ? new RealSupabase() : fake;
-  const note = (text: string) => { if (!expected.some(one => one.test(text))) problems.push(text); };
+  const note = (text: string) => { if (!(REAL ? [...expected, NO_AI] : expected).some(one => one.test(text))) problems.push(text); };
   page.on('console', message => { if (['error', 'warning'].includes(message.type())) note(message.text()); });
   page.on('pageerror', error => note(error.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -31,6 +31,8 @@ const begin = async (page: Page, desktop: boolean, output: (name: string) => str
 const someone = () => `anna-${crypto.randomUUID().slice(0, 8)}@example.com`;
 const saved = (page: Page) => page.getByRole('region', { name: 'Saved runs' });
 const WRONG = /status of 400/;
+/** The AI is not set up in a local Supabase. */
+const NO_AI = /status of 503/;
 
 test('from an empty account to a run that is saved in it', async ({ page, browser }, info) => {
   const desktop = info.project.name === 'desktop', email = someone();
@@ -131,7 +133,7 @@ test('from an empty account to a run that is saved in it', async ({ page, browse
 
 test('an account can be deleted, with the password', async ({ page }, info) => {
   const email = someone();
-  const { problems, title, press, follow, fill, shot, service } = await begin(page, info.project.name === 'desktop', name => info.outputPath(name), [WRONG]);
+  const { problems, title, press, follow, fill, shot, service } = await begin(page, info.project.name === 'desktop', name => info.outputPath(name), REAL ? [WRONG, /status of 403/] : [WRONG]); // there is nobody left to sign out
   await page.goto(`${CONNECTED}#/sign-up`);
   await fill(email, 'long enough 1');
   await press('Create account');

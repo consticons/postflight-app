@@ -28,14 +28,14 @@ Stand: 23. Dezember 2026, Branch `claude/night`. Alle 12 Aufgaben sind gebaut, g
 
 ## Gebaut, aber noch nicht eingeschaltet
 
-- **Konten.** Anmeldung, Bestätigung per E-Mail, neues Passwort und Speichern im Konto sind mit einem lokalen Supabase geprüft, nie mit einem echten Projekt. Anleitung: `docs/SETUP_SUPABASE.md`.
+- **Konten.** Anmeldung, Bestätigung per E-Mail, neues Passwort, Speichern im Konto und das Löschen des Kontos sind mit einem lokalen Supabase geprüft, nie mit einem echten Projekt. Anleitung: `docs/SETUP_SUPABASE.md`.
 - **Echte KI-Agenten.** Nur mit erfundenen Antworten geprüft, auch mit Ausfällen, Limits und sehr langsamen Antworten. Es ist noch nie eine echte KI gelaufen. `docs/SETUP_KI.md` führt in etwa 15 Minuten dorthin, mit Windows-Befehlen. Danach prüft `npm run check:ai` die hochgeladene Funktion und kostet höchstens 2 Dollar je Start.
 
 Solange die Zugangsdaten fehlen, siehst du von beidem nichts.
 
 ## Was nicht geht
 
-- Ein Konto in der App selbst löschen und eigene Logs im Konto speichern.
+- Eigene Logs im Konto speichern.
 - Eine aufgezeichnete Vorführung mit echter KI gibt es nicht.
 - Bei quer gehaltenem Handy muss man zu „Change it and run again“ und „Approve“ scrollen. Das ist Absicht, damit man vorher liest, was passiert.
 - Einzelne Linien auf der Karte kreuzen noch ein Wort. Sie sind dort unterbrochen, damit man es lesen kann.
