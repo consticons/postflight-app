@@ -129,4 +129,12 @@ Open points that were decided without asking: what was open, what was chosen, ho
 - **Two tabs:** a removal takes only what was there when somebody asked for it. What another tab saved later, or in the same millisecond, stays. A time more than a second in the future comes from a wrong clock and does not count. Change `removeUntil` in `src/storage/local.ts`.
 - **"Start over" no longer waits for a save that is still under way.** It drops it. Change `clear` in `src/app/keep.ts`.
 - **A run with real AI agents can be left at any time** with "Start over", also the first one, because a model may hang. A run on fixed rules is over after a few seconds and has no such button. Change `running` in `src/app/screens/company.ts`.
-- **A reload while a model works is not a failure of the agent.** Nothing is saved once the page is being left (`beforeunload`, for ten seconds, and `pagehide`), so the visit goes back to before the action. Change `left` in `src/app/screens/company.ts`.
+- **A reload while a model works is not a failure of the agent.** Solved in another way in task 12, see there.
+
+## Task 12, last polish (23 December 2026)
+
+- **A call that stops because the page is being left is not a failure.** The app keeps quiet for up to a minute. Usually the new page has arrived by then and shows the state before the step. If the page is still there, the agent is asked again, which counts as another call. Change `departure` in `src/ai/call.ts` and the minute in `src/app/agents.ts`.
+- **On large screens the panel, the buttons and the texts grow,** as on the website: by 1.2 from 1800 pixels, 1.4 from 2200, 1.6 from 2500, and only if the window is high enough. Steps instead of a smooth growth, because CSS cannot turn a width into a factor everywhere yet. Change `src/app/sizes.css`.
+- **Small phones and phones held sideways** get a lower header, a lower strip of the map and tighter buttons, in the same file.
+- **The publish workflow uses the current versions** of the actions of GitHub. Node 20, on which the old ones ran, was switched off there in September 2026. The workflow has still never run. Change `.github/workflows/publish.yml`.
+- **A published test version has no accounts,** because the workflow does not know the two values for Supabase. That is on purpose for now. To change: store them as variables of the repository and pass them to `npm run build` with `env`.

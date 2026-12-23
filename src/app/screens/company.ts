@@ -97,28 +97,6 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   const place = `${own ? 'break' : 'run'}${choice.path}`;
   /** The visit that was saved last, and what to say about the last try. It is said until the visit goes on. */
   let kept = '', tried = '', note: Node[] = [];
-  /** A page that is left stops its calls to a model. That is no failure of the agent, so it is not saved as one. */
-  let left = false;
-  /** Was a step still at work then? Its failure may only come from leaving, so it is not saved until something new begins. */
-  let cutOff: 'no' | 'working' | 'ended' = 'no';
-  const leave = () => {
-    left = true;
-    if (story?.busy) cutOff = 'working';
-  };
-  const stay = () => {
-    if (!left || leaving.aborted) return;
-    left = false;
-    cutOff = 'no';
-    const text = story?.save();
-    if (text) void saved.save(text);
-  };
-  addEventListener('pagehide', leave, { signal: leaving });
-  addEventListener('pageshow', stay, { signal: leaving });
-  // The calls stop before `pagehide`, long before it if the server is slow. Only somebody who goes on here did not leave.
-  if (choice.make({ mistake: !own }).rules) {
-    addEventListener('beforeunload', leave, { signal: leaving });
-    for (const sign of ['pointerdown', 'keydown']) addEventListener(sign, () => { if (cutOff === 'no') stay(); }, { signal: leaving, capture: true });
-  }
   const saved = keep(place, () => { honest.textContent = `${about} This browser cannot save, so a reload starts from the beginning.`; });
 
   const company = choice.make({ mistake: !own }), map = netMap({
@@ -158,8 +136,6 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   }, true);
 
   const render = () => {
-    if (cutOff === 'working' && !story.busy) cutOff = 'ended';
-    else if (cutOff === 'ended' && story.busy) stay();
     const [number, unit] = figure(story), page = `${story.phase} ${story.open ?? ''} ${story.reading}`;
     heading.textContent = title(story);
     heading.classList.toggle('right', story.allRight && !story.reading);
@@ -199,7 +175,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     if (page !== shown) wait();
     else settle();
     shown = page;
-    if (text && !left) void saved.save(text);
+    if (text) void saved.save(text);
   };
 
   const fresh = () => {
