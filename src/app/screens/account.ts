@@ -1,4 +1,4 @@
-import { account, AccountError, signIn, signOut, signUp } from '../../account/index.ts';
+import { account, AccountError, deleteAccount, signIn, signOut, signUp } from '../../account/index.ts';
 import '../account.css';
 import { el } from '../dom.ts';
 import { button } from '../panels/panel.ts';
@@ -156,6 +156,38 @@ export const newPasswordScreen: Screen = (root, signal) => {
   });
 };
 
+/** Leaves for good, if the password is right. */
+export const deleteScreen: Screen = (root, signal) => {
+  if (!account?.user) return location.replace('#/sign-in');
+  const { id, email } = account.user, now = new AbortController(), here = AbortSignal.any([signal, now.signal]);
+  // Somebody else signed in in another tab. The page has to name them, not the person before.
+  account.watch(() => {
+    if (sending || account?.user?.id === id) return;
+    now.abort();
+    void deleteScreen(root, signal);
+  }, here);
+  form(root, {
+    title: ['Delete your', 'account?'], lead: `${email} and all runs saved in this account are deleted for good. Runs you saved in this browser without an account stay.`, submit: 'Delete for good',
+    fields: [{ name: 'password', label: 'Password', autocomplete: 'current-password' }],
+    more: [link('#/account', 'Keep it'), link('#/forgot', 'Forgot your password?')],
+    async send({ password }) {
+      if (account?.user?.id !== id) return location.reload();
+      const back = root.querySelector<HTMLElement>('.more')!;
+      try {
+        await deleteAccount(password, () => {
+          if (here.aborted) return false; // "Keep it" was the last word
+          back.hidden = true; // from here on there is no way back
+          return true;
+        });
+      } catch (error) {
+        if (!here.aborted && account?.user?.id !== id) return location.reload(); // somebody else came meanwhile
+        back.hidden = false;
+        throw error;
+      }
+    },
+  });
+};
+
 export const accountScreen: Screen = root => {
   if (!account?.user) return location.replace('#/sign-in');
   const leave = button('Sign out', async () => {
@@ -169,5 +201,6 @@ export const accountScreen: Screen = root => {
   news = '';
   root.replaceChildren(page(['Your', 'account.'], account.user.email, ...(said ? [el('p', { class: 'problem', role: 'alert' }, said)] : []),
     el('h2', {}, 'Saved runs stay'), el('p', {}, 'Runs in your account wait there for you. Runs you saved in this browser without an account stay in this browser. A run that is open and not saved is removed when you sign out.'),
-    el('div', { class: 'ways' }, leave, el('a', { class: 'btn quiet', href: '#/forgot' }, 'Change password'))));
+    el('div', { class: 'ways' }, leave, el('a', { class: 'btn quiet', href: '#/forgot' }, 'Change password')),
+    el('p', { class: 'more' }, link('#/delete-account', 'Delete account'))));
 };

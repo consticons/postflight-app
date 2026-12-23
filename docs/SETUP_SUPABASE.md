@@ -19,7 +19,8 @@ Am einfachsten im Browser:
 1. Links **SQL Editor** öffnen und eine neue Abfrage beginnen.
 2. Den ganzen Inhalt von `supabase/migrations/20261223020000_saved_runs.sql` hineinkopieren.
 3. **Run** klicken. Es darf kein Fehler erscheinen.
-4. Links **Table Editor** öffnen. Dort steht jetzt `saved_runs`. Es darf kein Hinweis erscheinen, dass Row Level Security ausgeschaltet ist.
+4. Dasselbe mit `supabase/migrations/20261223110000_delete_account.sql`. Damit kann jeder sein eigenes Konto löschen. Fragt Supabase wegen einer gefährlichen Anweisung („delete“) nach, bestätigen.
+5. Links **Table Editor** öffnen. Dort steht jetzt `saved_runs`. Es darf kein Hinweis erscheinen, dass Row Level Security ausgeschaltet ist.
 
 Oder im Terminal, im Ordner des Repositorys. Das spielt alle Dateien aus `supabase/migrations/` ein:
 
@@ -92,5 +93,5 @@ Diese zwei Werte sind im Browser sichtbar, das ist so vorgesehen. Was jemand seh
 - Jeder sieht nur seine eigenen Läufe. Das prüft die Datenbank selbst, nicht nur die App.
 - Ein Konto fasst 100 Läufe mit je höchstens 1 MB. Beide Grenzen stehen in der SQL-Datei.
 - Eigene Logs (`Load your own log`) werden nie ins Konto geladen.
-- Ein Konto löschen kannst nur du, in Supabase unter **Authentication**, **Users**. Die Läufe werden dabei mitgelöscht. In der App gibt es das noch nicht.
+- Jeder kann sein Konto in der App selbst löschen (auf die eigene E-Mail-Adresse klicken, „Delete account“), mit Passwort. Du kannst es in Supabase unter **Authentication**, **Users**. Die Läufe werden dabei mitgelöscht.
 - Sobald fremde Menschen Konten anlegen, brauchst du eine Datenschutzerklärung.

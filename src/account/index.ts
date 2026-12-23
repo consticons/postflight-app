@@ -82,6 +82,7 @@ async function startAgain(gone: string): Promise<void> {
   closed = true;
   const clear = async () => { if (await store.get(OWNER) === gone) await clearVisits(); };
   await Promise.race([clear().catch(() => {}), new Promise(done => setTimeout(done, PATIENCE))]);
+  addEventListener('hashchange', () => location.reload()); // a click at this moment calls off the first one
   location.reload();
 }
 
@@ -97,4 +98,15 @@ export async function signOut(): Promise<void> {
   await inThisTab(() => account!.signOut());
   holder = undefined;
   await clearVisits().catch(() => {});
+}
+
+/**
+ * Deletes the account with its runs, and starts the app again without them. Runs that were saved in this browser stay.
+ * `last` is asked right before the step that cannot be undone.
+ */
+export async function deleteAccount(password: string, last: () => boolean): Promise<void> {
+  const { id } = account!.user!;
+  await inThisTab(() => account!.deleteAccount(password, last));
+  history.replaceState(null, '', '#/');
+  await startAgain(id); // also if this page was left meanwhile and shows a run
 }

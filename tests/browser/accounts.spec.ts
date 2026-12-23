@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { CONNECTED } from './connected.ts';
+import { CONNECTED, SUPABASE } from './connected.ts';
 import { FakeSupabase, RealSupabase } from './fake-supabase.ts';
 
 /** With TEST_SUPABASE_URL the same clicks go to a Supabase that really runs. Tests that need a fault are left out then. */
@@ -8,7 +8,7 @@ const fakeOnly = () => test.skip(REAL, 'needs the made-up service');
 
 const begin = async (page: Page, desktop: boolean, output: (name: string) => string, expected: RegExp[] = []) => {
   const problems: string[] = [], fake = new FakeSupabase(), service = REAL ? new RealSupabase() : fake;
-  const note = (text: string) => { if (!expected.some(one => one.test(text))) problems.push(text); };
+  const note = (text: string) => { if (!(REAL ? [...expected, NO_AI] : expected).some(one => one.test(text))) problems.push(text); };
   page.on('console', message => { if (['error', 'warning'].includes(message.type())) note(message.text()); });
   page.on('pageerror', error => note(error.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -31,6 +31,8 @@ const begin = async (page: Page, desktop: boolean, output: (name: string) => str
 const someone = () => `anna-${crypto.randomUUID().slice(0, 8)}@example.com`;
 const saved = (page: Page) => page.getByRole('region', { name: 'Saved runs' });
 const WRONG = /status of 400/;
+/** The AI is not set up in a local Supabase. */
+const NO_AI = /status of 503/;
 
 test('from an empty account to a run that is saved in it', async ({ page, browser }, info) => {
   const desktop = info.project.name === 'desktop', email = someone();
@@ -127,6 +129,117 @@ test('from an empty account to a run that is saved in it', async ({ page, browse
     await other.close();
   }
   expect(problems).toEqual([]);
+});
+
+test('an account can be deleted, with the password', async ({ page }, info) => {
+  const email = someone();
+  const { problems, title, press, follow, fill, shot, service } = await begin(page, info.project.name === 'desktop', name => info.outputPath(name), REAL ? [WRONG, /status of 403/] : [WRONG]); // there is nobody left to sign out
+  await page.goto(`${CONNECTED}#/sign-up`);
+  await fill(email, 'long enough 1');
+  await press('Create account');
+  await expect(title).toHaveText('Check youremail.');
+  await page.goto(await service.link(email));
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+  await press('Save');
+  await expect(page.getByText('Saved in your account.')).toBeVisible();
+  await follow(email);
+  await shot('1-account');
+  await follow('Delete account');
+  await expect(title).toHaveText('Delete youraccount?');
+  await fill(undefined, 'wrong password');
+  await press('Delete for good');
+  await expect(page.getByRole('alert')).toHaveText('Email and password do not fit together.');
+  await shot('2-wrong-password');
+  await fill(undefined, 'long enough 1');
+  const again = page.waitForEvent('load'); // the app starts again without her
+  await press('Delete for good');
+  await again;
+  await expect(page).toHaveURL(`${CONNECTED}#/`);
+  await expect(page.getByRole('link', { name: email })).toHaveCount(0);
+  await page.goto(`${CONNECTED}#/break`);
+  await expect(page.getByRole('button', { name: 'Run the company' }), 'the open run is gone too').toBeVisible();
+  await page.goto(`${CONNECTED}#/sign-in`);
+  await fill(email, 'long enough 1');
+  await press('Sign in');
+  await expect(page.getByRole('alert')).toHaveText('Email and password do not fit together.');
+  expect(problems).toEqual([]);
+});
+
+test('the page for deleting names whoever is signed in now', async ({ page, context }) => {
+  fakeOnly();
+  const { fake, press, fill, follow } = await begin(page, true, name => name);
+  for (const name of ['anna', 'ben']) fake.people.push({ id: crypto.randomUUID(), email: `${name}@example.com`, password: 'long enough 1', confirmed: true });
+  await page.goto(`${CONNECTED}#/sign-in`);
+  await fill('anna@example.com', 'long enough 1');
+  await press('Sign in');
+  await follow('anna@example.com');
+  await follow('Delete account');
+  await expect(page.getByText('anna@example.com and all runs')).toBeVisible();
+  // Her wrong password is still being checked when Ben comes.
+  await page.route(/grant_type=password/, async route => {
+    await new Promise(done => setTimeout(done, 3000));
+    await route.fallback();
+  });
+  await fill(undefined, 'wrong password');
+  await press('Delete for good');
+  const other = await context.newPage();
+  await fake.serve(other);
+  // Ben opens the link of his email while Anna is still signed in.
+  await other.goto(CONNECTED);
+  await other.evaluate(url => fetch(url, { method: 'POST', body: JSON.stringify({ email: 'ben@example.com' }) }), `${SUPABASE}/auth/v1/recover`);
+  await other.goto(await fake.link('ben@example.com'));
+  await expect(other.getByRole('link', { name: 'ben@example.com' })).toBeVisible();
+  await expect(page.getByText('ben@example.com and all runs')).toBeVisible();
+  await expect(page.getByText('anna@example.com')).toHaveCount(0);
+  expect(fake.people).toHaveLength(2);
+});
+
+test('an account is kept as long as somebody can say so, and gone even if nobody hears of it', async ({ page }) => {
+  fakeOnly();
+  const { fake, title, press, follow, fill } = await begin(page, true, name => name);
+  fake.people.push({ id: crypto.randomUUID(), email: 'anna@example.com', password: 'long enough 1', confirmed: true });
+  await page.goto(`${CONNECTED}#/sign-in`);
+  await fill('anna@example.com', 'long enough 1');
+  await press('Sign in');
+  await press('Run the company');
+  await expect(title).toHaveText('Break any step.');
+
+  // "Keep it" while the password is checked.
+  await page.route(/grant_type=password/, async route => {
+    await new Promise(done => setTimeout(done, 1500));
+    await route.fallback();
+  });
+  await follow('anna@example.com');
+  await follow('Delete account');
+  await fill(undefined, 'long enough 1');
+  const checked = page.waitForResponse(/grant_type=password/);
+  await press('Delete for good');
+  await follow('Keep it');
+  await checked;
+  await page.waitForTimeout(500);
+  await expect(title).toHaveText('Youraccount.');
+  expect(fake.people).toHaveLength(1);
+
+  // The account is deleted, but the answer gets lost. The first question about it as well.
+  let lost = true;
+  await page.route(/rpc\/delete_account/, async route => {
+    fake.people.splice(0);
+    await new Promise(done => setTimeout(done, 1500));
+    await route.abort();
+  });
+  await page.route(/auth\/v1\/user/, route => (lost ? route.abort() : route.fallback()));
+  await follow('Delete account');
+  await fill(undefined, 'long enough 1');
+  await press('Delete for good');
+  await expect(page.getByRole('link', { name: 'Keep it' }), 'no way back any more').toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveText('No answer. Check your connection and try again.', { timeout: 40_000 });
+  await expect(page.getByRole('link', { name: 'Keep it' }), 'and back after a failure').toBeVisible();
+  lost = false;
+  await page.goto(`${CONNECTED}#/break`);
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByText('0 of 19 steps'), 'the open run is gone too').toBeVisible();
 });
 
 test('a forgotten password', async ({ page }, info) => {

@@ -41,6 +41,7 @@
 /* A laptop with a low window. */
 @media(min-width:1101px) and (max-height:700px){
   header{height:60px}.company{gap:12px;padding-bottom:12px}.bar h1{font-size:46px}.bar .btn{min-height:46px}
+  .start{padding-bottom:12px}.start h1{font-size:clamp(52px,14vh,100px)}.start .lead{margin-block:clamp(14px,3vh,24px)}.start .honest{margin-top:14px}
 }
 
 /* A phone held sideways. */

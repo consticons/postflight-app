@@ -60,7 +60,7 @@ export class FakeSupabase implements Service {
         if (known?.password !== body.password) return refuse(400, 'invalid_credentials');
         return known!.confirmed ? send(200, this.session(known!)) : refuse(400, 'email_not_confirmed');
       case '/auth/v1/user':
-        if (!me) return refuse(403, 'bad_jwt');
+        if (!me) return refuse(403, id ? 'user_not_found' : 'bad_jwt');
         me.confirmed = true; // only the link in the email leads here without a password
         if (method === 'PUT') {
           if (body.password === me.password) return refuse(422, 'same_password');
@@ -68,6 +68,11 @@ export class FakeSupabase implements Service {
         }
         return send(200, this.session(me).user);
       case '/auth/v1/logout': return send(204);
+      case '/rest/v1/rpc/delete_account':
+        if (!me) return refuse(401, '42501');
+        this.people.splice(this.people.indexOf(me), 1);
+        this.rows.splice(0, Infinity, ...this.rows.filter(row => row.user_id !== me.id));
+        return send(204);
       case '/rest/v1/saved_runs': return this.table(url, method, body, me, send);
       default: return url.pathname.startsWith('/functions/') ? send(200, { ready: false }) : refuse(404, 'not_found');
     }
