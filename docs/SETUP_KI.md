@@ -43,7 +43,7 @@ npx supabase@3 login
 npx supabase@3 functions deploy agent --remote=DEINE-REF --use-api --no-verify-jwt
 ```
 
-`login` öffnet den Browser. Die Frage, ob hochgeladen werden soll, mit Ja beantworten. Docker brauchst du nicht.
+Fragt `npx`, ob es etwas installieren darf, `y` tippen. `login` öffnet den Browser. Die Frage, ob hochgeladen werden soll, mit Ja beantworten. Docker brauchst du nicht.
 
 ## 5. Prüfen (3 Minuten)
 
@@ -51,7 +51,7 @@ npx supabase@3 functions deploy agent --remote=DEINE-REF --use-api --no-verify-j
 npm run check:ai
 ```
 
-Das Skript nennt zuerst die höchstmöglichen Kosten und startet erst, wenn du `j` tippst. Dann spielt es die Bestellgeschichte einmal ganz durch, mit etwa 27 Aufrufen, und zeigt, wie viele Ergebnisse stimmen, wie lange es dauert und was es kostet. Bevor es 2 Dollar überschreiten könnte, bricht es ab. Die zweite Firma prüfst du mit `npm run check:ai -- support`.
+Das Skript nennt zuerst die höchstmöglichen Kosten und startet erst, wenn du `j` tippst. Dann spielt es die Bestellgeschichte einmal ganz durch, mit etwa 27 Aufrufen, und zeigt, wie viele Ergebnisse stimmen, wie lange es dauert und was es kostet. Bevor es 2 Dollar überschreiten könnte, bricht es ab. Die zweite Firma prüfst du mit `npm run check:ai -- support`, wieder mit höchstens 2 Dollar.
 
 Danach `npm run dev` starten und die angezeigte Adresse öffnen. Vor dem Start stehen jetzt „Fixed rules“ und „Real AI agents“ zur Wahl.
 
@@ -60,6 +60,7 @@ Danach `npm run dev` starten und die angezeigte Adresse öffnen. Vor dem Start s
 | Meldung | Was hilft |
 |---|---|
 | nicht erreichbar | `VITE_SUPABASE_URL` in `.env` prüfen, Schritt 4 wiederholen |
+| in `.env` fehlen Werte | Die Datei muss im Ordner des Repositorys liegen und genau `.env` heißen, nicht `.env.txt`. Im Editor mit der Codierung „UTF-8“ speichern, nicht „UTF-8 mit BOM“ |
 | keinen Schlüssel | Schritt 2, der Name muss genau stimmen |
 | zweimal keine brauchbare Antwort | Meist fehlt die Tabelle (Schritt 3), oder der Schlüssel ist falsch oder ohne Guthaben. Der Grund steht unter **Edge Functions**, `agent`, **Logs** |
 | Limit erreicht | Morgen wieder. Der Zähler beginnt um Mitternacht UTC neu, bei uns im Winter um 1 Uhr |
@@ -68,7 +69,7 @@ Danach `npm run dev` starten und die angezeigte Adresse öffnen. Vor dem Start s
 
 - Pro Tag gehen höchstens **100 Aufrufe** hinaus, je Besucher höchstens 80. Das sind etwa drei Durchläufe. Dein Prüfskript zählt mit. Ändern kannst du das mit den Secrets `AI_CALLS_PER_DAY` und `AI_CALLS_PER_VISITOR`.
 - Gerechnet, nicht gemessen: Ein Aufruf kostet höchstens etwa 9 Cent, 100 also höchstens etwa 9 Dollar am Tag (`claude-opus-5-6`, Preise vom Dezember 2026). Wiederholt die Funktion einen Aufruf oder springt ein Ersatzmodell ein, kann es mehr werden. Normalerweise sollte es viel weniger sein, das Prüfskript zeigt es dir.
-- Ein anderes Modell trägst du als Secret `AI_MODEL` ein.
+- Ein anderes Modell trägst du als Secret `AI_MODEL` ein. Vorbereitet ist nur Opus, andere sind nicht geprüft.
 - **Ausschalten:** das Secret `ANTHROPIC_API_KEY` löschen.
 
 ## Gut zu wissen

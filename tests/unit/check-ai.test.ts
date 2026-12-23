@@ -16,6 +16,7 @@ type Fake = {
   take?(nr: number): Taken;
   /** Answers in place of the whole function. */
   front?(nr: number): Response | undefined;
+  api?: ReturnType<typeof fakeApi>;
   model?: string; choice?: number; sure?: boolean; budget?: number; time?: number;
 };
 
@@ -26,7 +27,7 @@ async function run(fake: Fake = {}) {
   const follow = async (): Promise<Json> => (call.task === 'check' ? { follows: 'yes', field: 'text', reason: 'It fits.' }
     : await choice.make({ mistake: !!call.mistaken }).steps.find(({ id }) => id === call.step)!.run(call.inputs));
   let text = '';
-  const api = fakeApi(() => ({ body: message(text, { model, usage: { input_tokens: 900, output_tokens: 300, ...fake.usage } }) }));
+  const api = fake.api ?? fakeApi(() => ({ body: message(text, { model, usage: { input_tokens: 900, output_tokens: 300, ...fake.usage } }) }));
   const on = handler({ model, answer: (one, job) => answer(api.client, one, job, model), take: async () => fake.take?.(asked) ?? 'ok' });
   const good = await checkAi({
     url: 'http://supabase.test/', key: 'public', choice, budget: fake.budget ?? 2, say: line => lines.push(line), sure: async () => fake.sure ?? true, now: () => clock,
@@ -82,7 +83,7 @@ test('it never spends more than the budget, whatever the answers cost', async t 
     const { good, said } = await run({ usage });
     assert.equal(good, false);
     assert.match(said, /Abgebrochen: Der nächste Aufruf könnte die Grenze von 2,00 Dollar/);
-    const spent = Number(/^Kosten\n {2}([\d,]+)/m.exec(said)![1]!.replace(',', '.'));
+    const spent = Number(/höchstens ([\d,]+) Dollar\n\n/.exec(said)![1]!.replace(',', '.'));
     assert.ok(spent > 1 && spent <= 2, said);
   }
   assert.equal((await run({ budget: .1 })).asked, 0);
@@ -92,7 +93,7 @@ test('a call without numbers counts with the most it can have cost', async t => 
   quiet(t);
   const { good, asked, said } = await run({ front: nr => (nr === 1 ? new Response('gateway', { status: 504 }) : undefined) });
   assert.equal(good, true, 'one bad answer is asked again');
-  assert.match(said, /Darin stecken 0,\d\d Dollar für Aufrufe ohne genaue Angabe/);
+  assert.match(said, /Dazu höchstens 0,\d\d Dollar für Aufrufe ohne genaue Angabe/);
   assert.ok(asked > 20);
   const slow = await run({ time: 41_000 });
   assert.match(slow.said, /könnte die Grenze/);
@@ -123,5 +124,28 @@ test('wrong results are counted and named', async t => {
   assert.match(said, /nicht richtig: purchase falsch/);
   assert.match(said, /Nach dem Beheben: \d+ von 12 Ergebnissen richtig, nicht richtig: purchase/);
   const right = await run({ reply: call => (call.mistaken ? '{"item":"M8 bracket","pieces":120,"unitPrice":4,"total":480}' : undefined) });
-  assert.match(right.said, /nicht gemacht[^]*nichts zu beheben/);
+  assert.match(right.said, /nicht gemacht[^]*nichts zu beheben[^]*Alle Ergebnisse sind richtig/);
+  assert.equal(right.good, true);
+});
+
+test('numbers that make no sense count as the most, never as nothing', async t => {
+  quiet(t);
+  const model = MODEL, right = { answer: { topic: 'x', text: 'x' } };
+  for (const used of [[{ model, output: 1 }], [{ model, input: null, output: null }], [{ model, input: -9e9, output: 1 }], [{ model, input: '9', output: 1 }],
+    [{ input: 1, output: 1 }], [null], [], 'x', undefined]) {
+    const { good, asked, said } = await run({ front: nr => (nr ? Response.json({ ...right, used }) : undefined) });
+    assert.ok(!good && asked >= 1 && asked <= 4, said);
+    assert.match(said, /Dazu höchstens \d,\d\d Dollar/);
+    assert.ok(!said.includes('NaN') && !said.includes('-9'), said);
+  }
+});
+
+test('a refusal of the API costs nothing, and the script says so', async t => {
+  quiet(t);
+  for (const status of [400, 401]) {
+    const { good, said } = await run({ api: fakeApi(() => ({ status, body: { type: 'error', error: { type: 'x', message: 'y' } } })) });
+    assert.equal(good, false);
+    assert.match(said, /zweimal keine brauchbare Antwort[^]* {2}0,00 Dollar, gerechnet aus 0 Token/);
+    assert.ok(!said.includes('Dazu höchstens') && !said.includes('Im Schnitt'), said);
+  }
 });

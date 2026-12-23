@@ -142,7 +142,7 @@ test('the function: status, answers, limits, and nothing without a key', async t
   assert.equal(api.sent.length, 1, 'over the limit nobody is asked');
 
   const broken = handler({ answer: async () => ({ answer: RIGHT, used: [] }), take: async () => { throw new Error('no database'); } });
-  assert.deepEqual(await read(await broken(post(QUOTE))), [502, { error: 'failed' }], 'without counting there is no answer');
+  assert.deepEqual(await read(await broken(post(QUOTE))), [502, { error: 'failed', used: [] }], 'without counting there is no answer');
   const secret = fakeApi(() => ({ body: message('{"item":"M8 secret') }));
   taken = 'ok';
   assert.deepEqual(await read(await handler({ answer: (call, job) => answer(secret.client, call, job, MODEL), take: count })(post(QUOTE))), [502, { error: 'failed', used: USED }]);

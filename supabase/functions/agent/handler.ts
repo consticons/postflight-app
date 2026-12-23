@@ -42,15 +42,19 @@ export const handler = ({ answer, model, take }: Services) => async (request: Re
   } catch { return refuse('bad'); }
 
   const note = (why: string) => console.error(`${known.call.company} ${known.call.step} ${known.call.task}: ${why.slice(0, 300)}`);
+  let asked = false;
   try {
     const taken = await take(request.headers); // if nobody can count, nobody asks
     if (taken !== 'ok') return refuse(taken);
+    asked = true;
     const { used, answer: found, problem } = await answer(known.call, known.job);
     if (problem === undefined) return say({ answer: found, used });
     note(problem);
     return refuse('failed', used);
   } catch (error) {
     note(error instanceof SyntaxError ? 'the answer could not be read' : error instanceof Error ? error.message : 'unknown');
-    return refuse('failed');
+    // The API refused the question itself: no such key, no credit, too many at once. Then it costs nothing.
+    const { status } = (error ?? {}) as { status?: unknown };
+    return refuse('failed', !asked || (typeof status === 'number' && status >= 400 && status < 500) ? [] : undefined);
   }
 };

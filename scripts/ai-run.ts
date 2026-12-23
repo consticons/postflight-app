@@ -23,6 +23,14 @@ const DEAREST = [10, 50] as const;
 const priceOf = (model: string) => PRICES[model.replace(/-\d{8}$/, '')];
 const cost = ([into, out]: readonly [number, number], input: number, output: number) => (input * into + output * out) / 1e6;
 
+/** Numbers that can be counted, or nothing. An answer always costs something, only a refusal may be free. */
+function usedOf(body: { used?: unknown; error?: unknown } | undefined): Used[] | undefined {
+  if (['off', 'visitor', 'day', 'bad'].includes(String(body?.error))) return []; // refused before the API was asked
+  if (!Array.isArray(body?.used) || (!body.used.length && body.error === undefined)) return undefined;
+  const count = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  return body.used.every(one => typeof one?.model === 'string' && count(one.input) && count(one.output)) ? body.used as Used[] : undefined;
+}
+
 /** The function gives the API 40 seconds, then it asks once more. The first try may have cost something all the same. */
 const PATIENCE = 40_000, TRIES = 2;
 
@@ -120,7 +128,7 @@ export async function checkAi({ url, key, choice, budget, say, sure, fetch: go =
 
   /* ---------- The run ---------- */
   const stop = new AbortController(), times: number[] = [];
-  let spent = 0, unsure = 0, sent = 0, input = 0, output = 0, ended = '';
+  let spent = 0, unsure = 0, sent = 0, measured = 0, input = 0, output = 0, ended = '';
   const end = (why: string): never => {
     ended ||= why;
     stop.abort();
@@ -135,9 +143,7 @@ export async function checkAi({ url, key, choice, budget, say, sure, fetch: go =
     try {
       return await askFunction({ url, key, fetch: async (...request) => {
         const response = await go(...request);
-        const body: { used?: unknown; error?: unknown } | undefined = await response.clone().json().catch(() => undefined);
-        if (Array.isArray(body?.used) && body.used.length) used = body.used as Used[];
-        else if (['off', 'visitor', 'day', 'bad'].includes(String(body?.error))) used = []; // refused before the API was asked
+        used = usedOf(await response.clone().json().catch(() => undefined));
         return response;
       } })(call);
     } finally {
@@ -146,6 +152,7 @@ export async function checkAi({ url, key, choice, budget, say, sure, fetch: go =
       // Without numbers the call counts with the most it can have cost.
       if (!used) { spent += limit; unsure += limit; }
       else {
+        if (used.length) measured++;
         for (const one of used) {
           spent += cost(priceOf(one.model) ?? DEAREST, one.input, one.output);
           input += one.input;
@@ -153,7 +160,7 @@ export async function checkAi({ url, key, choice, budget, say, sure, fetch: go =
         }
         if (time >= PATIENCE) { spent += limit / TRIES; unsure += limit / TRIES; }
       }
-      say(`  ${String(sent).padStart(2)}. ${`${call.step}${call.task === 'check' ? ', Prüfung' : ''}`.padEnd(24)} ${seconds(time).padStart(7)}   bisher ${dollars(spent)}`);
+      say(`  ${String(sent).padStart(2)}. ${`${call.step}${call.task === 'check' ? ', Prüfung' : ''}`.padEnd(24)} ${seconds(time).padStart(7)}   bisher höchstens ${dollars(spent)}`);
     }
   };
   /** Like a visitor who presses "Try again" once. */
@@ -170,18 +177,18 @@ export async function checkAi({ url, key, choice, budget, say, sure, fetch: go =
   };
 
   const quality: string[] = [];
-  let first: { right: number; all: number } | undefined;
+  let first: { right: number; all: number; mistake: boolean } | undefined;
   const mistaken = Object.keys(choice.make({ mistake: true }).fixes)[0]!;
   const began = now();
   const story = await visit(choice, ask, stop.signal, checks => {
     const bad: string[] = [];
-    let right = 0;
+    let right = 0, mistake = false;
     for (const { step, result } of checks) {
-      if (step === mistaken) quality.push(result === 'wrong' ? 'Der eingebaute Fehler ist passiert, wie geplant.' : 'Das Modell hat den eingebauten Fehler nicht gemacht.');
+      if (step === mistaken) quality.push((mistake = result === 'wrong') ? 'Der eingebaute Fehler ist passiert, wie geplant.' : 'Das Modell hat den eingebauten Fehler nicht gemacht.');
       else if (result === 'cleared') right++;
       else bad.push(`${step} ${result === 'wrong' ? 'falsch' : 'unklar'}`);
     }
-    first = { right, all: checks.length - 1 };
+    first = { right, all: checks.length - 1, mistake };
     quality.unshift(`Erster Durchlauf: ${right} von ${first.all} Schritten richtig${bad.length ? `, nicht richtig: ${bad.join(', ')}` : ''}.`);
   }).catch(error => {
     if (!stop.signal.aborted) throw error;
@@ -190,10 +197,12 @@ export async function checkAi({ url, key, choice, budget, say, sure, fetch: go =
   const took = now() - began;
 
   /* ---------- What came out ---------- */
-  let good = false;
+  let good = false, plain = false;
   if (!ended && story && story.phase !== 'ready') {
-    if (!story.cause) quality.push('Die Suche hat keinen falschen Schritt gefunden, es gab also nichts zu beheben.');
-    else {
+    if (!story.cause) {
+      quality.push('Die Suche hat keinen falschen Schritt gefunden, es gab also nichts zu beheben.');
+      plain = good = !!first && first.right === first.all && !first.mistake;
+    } else {
       quality.push(`Die Suche nennt „${story.cause.step}“${story.cause.step === mistaken ? ', das stimmt' : `, eingebaut war der Fehler in „${mistaken}“`}.`);
       const rules = await clean(choice), again = story.plan?.affected ?? [];
       const wrong = again.filter(step => (isSentence(choice.name, step)
@@ -211,10 +220,13 @@ export async function checkAi({ url, key, choice, budget, say, sure, fetch: go =
   say('Dauer');
   say(`  ${seconds(took)} für ${sent} Aufrufe. Ein Aufruf dauert in der Mitte ${seconds(middle(times))}, der längste ${seconds(Math.max(0, ...times))}.`);
   say('Kosten');
-  say(`  ${dollars(spent)}, gerechnet aus ${input} Token hinein und ${output} heraus.${unsure ? ` Darin stecken ${dollars(unsure)} für Aufrufe ohne genaue Angabe, zum höchsten Preis gezählt.` : ''}`);
-  if (sent) say(`  Im Schnitt ${(spent / sent * 100).toFixed(1).replace('.', ',')} Cent je Aufruf. 100 Aufrufe am Tag wären ${dollars(spent / sent * 100)}. Die genaue Rechnung steht bei Anthropic.`);
+  const known = Math.max(0, spent - unsure);
+  say(`  ${dollars(known)}, gerechnet aus ${input} Token hinein und ${output} heraus.`);
+  if (unsure) say(`  Dazu höchstens ${dollars(unsure)} für Aufrufe ohne genaue Angabe. Wahrscheinlich ist es viel weniger.`);
+  if (measured) say(`  Im Schnitt ${(known / measured * 100).toFixed(1).replace('.', ',')} Cent je beantwortetem Aufruf. 100 davon am Tag wären ${dollars(known / measured * 100)}.`);
+  say('  Die genaue Rechnung steht bei Anthropic.');
   say('');
-  say(good ? 'Alles hat geklappt.' : 'Nicht alles hat geklappt. Die Stellen stehen oben.');
+  say(plain ? 'Alle Ergebnisse sind richtig. Suchen und Beheben ließ sich so nicht prüfen, dafür noch einmal starten.' : good ? 'Alles hat geklappt.' : 'Nicht alles hat geklappt. Die Stellen stehen oben.');
   return good;
 }
 
