@@ -68,12 +68,12 @@ test('a reload keeps everything, the log can be read and checked, and start over
   const quote = page.getByRole('listitem').filter({ hasText: 'Quote, stopped' });
   await quote.locator('summary').click();
   await expect(quote.getByText('Read the request')).toBeVisible();
-  await expect(quote.getByText('nobody read it')).toBeVisible();
+  await expect(quote.getByText('stopped in time')).toBeVisible();
   await quote.scrollIntoViewIfNeeded();
   await shot('2-entry');
   await press('Check that nothing was changed');
   await expect(page.getByText('Nothing was changed.')).toBeVisible();
-  await expect(quote.getByText('nobody read it'), 'the open entry stays open').toBeVisible();
+  await expect(quote.getByText('stopped in time'), 'the open entry stays open').toBeVisible();
   await page.locator('.side .body').evaluate(body => { body.scrollTop = 0; });
   await shot('3-checked');
   await page.reload();

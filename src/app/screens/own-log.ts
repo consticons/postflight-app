@@ -101,7 +101,7 @@ function causes(view: View, go: Go): Panel {
   const { complaint, suspects, log } = view;
   return {
     body: [
-      el('p', { class: 'hint' }, `${stepName(complaint!)} builds on these steps. ${count(log.steps.length - suspects.length, 'other step')} ruled out at once.`),
+      el('p', { class: 'hint' }, `${stepName(complaint!)} builds on these steps. ${count(log.steps.length - suspects.length, 'other step')} cannot be the cause.`),
       el('p', { class: 'hint next' }, 'Without rules Postflight cannot say which one is wrong. Open a step and compare what it read with what it wrote.'),
       rows(go, [...suspects].reverse(), 'Possible causes', () => [el('span', { class: 'agent' }, 'not sure')]),
     ],
