@@ -6,6 +6,15 @@ import type { Json, Verdict } from '../../../src/core/index.ts';
 /** Used if the secret AI_MODEL is not set. Names: https://platform.claude.com/docs/en/about-claude/models/overview */
 export const MODEL = 'claude-opus-5-6';
 
+/** The most tokens one answer may cost. Thinking counts too. */
+export const LONGEST_ANSWER = 4000;
+
+/** What one model used for a call. If a second model had to step in, there are two of these. */
+export interface Used { model: string; input: number; output: number }
+
+/** An answer, or why there is none. Both cost something. */
+export type Answered = { used: Used[] } & ({ answer: Json; problem?: undefined } | { answer?: undefined; problem: string });
+
 const RUN = `You are one of several AI agents in a company. Each does one step and hands its result to the next.
 Do your step exactly as the instruction says, using only the inputs. Copy names and numbers exactly.
 If something in the inputs looks wrong, work with it as it is and do not correct it. Somebody else looks for mistakes.
@@ -50,7 +59,7 @@ export async function request(call: AgentCall, job: Job, model: string): Promise
     });
   return {
     model,
-    max_tokens: 4000, // thinking counts too
+    max_tokens: LONGEST_ANSWER,
     system: call.task === 'run' ? RUN : CHECK,
     messages: [{ role: 'user', content: parts.join('\n\n') }],
     output_config: { effort: 'low', format: { type: 'json_schema', schema } },
@@ -59,17 +68,26 @@ export async function request(call: AgentCall, job: Job, model: string): Promise
   };
 }
 
-/** Asks the model. Throws if the answer cannot be used. */
-export async function answer(client: Anthropic, call: AgentCall, job: Job, model: string): Promise<Json> {
-  const message = await client.beta.messages.create(await request(call, job, model));
-  if (message.stop_reason !== 'end_turn') throw new Error(`no usable answer: ${message.stop_reason}`);
-  const text = message.content.findLast(block => block.type === 'text')?.text ?? '';
-  const found: unknown = JSON.parse(text);
-  if (call.task === 'run') {
-    if (!fits(found, job.shape)) throw new Error('the answer has another shape');
-    return found;
-  }
-  return verdict(found, job, call.result as Fields) as unknown as Json;
+/** Asks the model. Throws if nothing came back at all. */
+export async function answer(client: Anthropic, call: AgentCall, job: Job, model: string): Promise<Answered> {
+  const message = await client.beta.messages.create(await request(call, job, model)), used = usedBy(message);
+  // No content of a call may end up in the logs, so a problem never quotes the answer.
+  if (message.stop_reason !== 'end_turn') return { used, problem: `no usable answer: ${message.stop_reason}` };
+  let found: unknown;
+  try {
+    found = JSON.parse(message.content.findLast(block => block.type === 'text')?.text ?? '');
+  } catch { return { used, problem: 'the answer was cut off' }; }
+  if (call.task === 'check') return { used, answer: verdict(found, job, call.result as Fields) as unknown as Json };
+  return fits(found, job.shape) ? { used, answer: found } : { used, problem: 'the answer has another shape' };
+}
+
+/** The total in `usage` leaves out a model that declined, the list of its iterations does not. */
+function usedBy({ model, usage }: Anthropic.Beta.BetaMessage): Used[] {
+  const all = usage.iterations?.length ? usage.iterations : [usage];
+  return all.map(one => ({
+    model: ('model' in one ? one.model : undefined) ?? model,
+    input: one.input_tokens + (one.cache_creation_input_tokens ?? 0) + (one.cache_read_input_tokens ?? 0), output: one.output_tokens,
+  }));
 }
 
 function verdict(found: unknown, { shape }: Job, result: Fields): Verdict {
