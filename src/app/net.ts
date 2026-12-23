@@ -148,7 +148,7 @@ export function keyOf(looks: ReadonlyMap<string, Look>, way: readonly string[] =
   const words: [KeyWord[0], string][] = [
     ['wrong', preview || way.length ? 'cause' : 'wrong'], ['way', 'way back'], ['back', 'undone'], ['held', marks.get('held') ?? 'waits'],
     ['suspect', 'possible cause'], ['cleared', 'did its job'], ['unsure', 'not sure'], ['right', 'right'],
-    ['gone', again ? 'still to run' : 'taken back'], ['out', preview ? 'stays' : 'ruled out'], ['plain', 'not touched'],
+    ['gone', again ? 'still to run' : 'undone'], ['out', preview ? 'stays' : 'ruled out'], ['plain', 'not touched'],
   ];
   return words.filter(([look]) => look === 'way' ? way.length > 1 : marks.has(look as Mark));
 }
