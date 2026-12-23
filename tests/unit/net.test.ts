@@ -118,6 +118,6 @@ test('the key names every look on the map, and only those', () => {
   assert.deepEqual(words(['out', 'suspect', 'cleared', 'wrong']), ['wrong', 'possible cause', 'did its job', 'ruled out']);
   assert.deepEqual(words(['out', 'cleared', 'wrong'], ['a', 'b']), ['cause', 'way back', 'did its job', 'ruled out']);
   assert.deepEqual(words(['out', 'back', 'wrong']), ['cause', 'undone', 'stays']);
-  assert.deepEqual(words(['plain', 'gone', 'gone']), ['taken back', 'not touched']);
+  assert.deepEqual(words(['plain', 'gone', 'gone']), ['undone', 'not touched']);
   assert.deepEqual(words(['plain', 'gone', 'right']), ['right', 'still to run', 'not touched']);
 });
