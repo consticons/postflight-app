@@ -2,7 +2,7 @@ import { canonical, type Json } from '../../core/index.ts';
 import { el } from '../dom.ts';
 import type { Story } from '../story.ts';
 import { count, fieldName, listed, fieldsOf, plain, stepName } from '../text.ts';
-import { button, type DrawPanel, fields } from './panel.ts';
+import { button, type DrawPanel, fields, working } from './panel.ts';
 
 /** Before and after, side by side. Fields that stayed the same are left out. */
 function change(story: Story, step: string, after: Json | undefined): HTMLElement {
@@ -53,10 +53,11 @@ function openEnds(story: Story): HTMLElement[] {
   if (!story.company.rules) return [];
   const now = story.entries.map(({ step }) => step).filter(step => story.output(step) !== undefined).map(step => story.checks.get(step));
   const wrong = now.filter(check => check?.result === 'wrong'), unsure = now.filter(check => check?.result === 'unsure');
+  const early = story.drafts.size ? ' Look at it before you approve anything.' : ''; // or everything has gone out already
   return [
     ...wrong.slice(0, 1).map(check => el('article', { class: 'card ask' },
       el('h2', {}, `The ${story.entry(check!.step).agent} got it wrong`),
-      el('div', { class: 'row' }, el('p', {}, `The ${check!.step} does not follow from what the agent read. Look at it before you approve anything.`)),
+      el('div', { class: 'row' }, el('p', {}, `The ${check!.step} does not follow from what the agent read.${early}`)),
       button(`Open ${stepName(check!.step)}`, () => story.show(check!.step)))),
     ...(unsure.length ? [el('article', { class: 'card ask' },
       el('h2', {}, `Nobody could check ${listed(unsure.map(check => `the ${check!.step}`))}`),
@@ -70,18 +71,21 @@ export const againPanel: DrawPanel = story => {
   const { ran, reused, held } = story.again, done = story.phase === 'done' && !story.busy;
   const halt = done ? story.halt : undefined;
   const waiting = held.filter(step => story.drafts.has(step)), blocked = held.filter(step => !story.drafts.has(step));
+  const stops = story.stopped.filter(({ step }) => step !== halt?.step).map(({ step, result }) => stopCard(story, step, result));
+  const asks = done && waiting.length > 0;
   const results = story.plan!.affected.filter(step => ran.includes(step) || reused.includes(step));
   return {
     body: [
-      ...(story.busy && story.company.rules ? [el('p', { class: 'hint working', role: 'status' }, 'The AI is working. This can take a moment.')] : []),
+      ...(story.busy && story.company.rules ? [working()] : []),
       ...(halt ? [haltCard(story)] : done ? openEnds(story) : []),
-      ...story.stopped.filter(({ step }) => step !== halt?.step).map(({ step, result }) => stopCard(story, step, result)),
-      ...(done && waiting.length ? [
+      ...(asks ? [] : stops),
+      ...(asks ? [
         el('p', { class: 'hint' }, 'These would leave the company. They wait for your yes. In this demo nothing is really sent.'),
         ...waiting.map(step => el('article', { class: 'card ask', 'data-asks': step },
           el('h2', {}, stepName(step)),
           el('div', { class: 'row' }, el('b', {}, 'Sent before'), fields(story.previous(step))),
           ...draftRows(story, step))),
+        ...stops, // what waits for a yes comes first
       ] : []),
       ...(blocked.length && done ? [el('p', { class: 'hint' }, `${blocked.map(stepName).join(', ')} will run after that.`)] : []),
       ...(story.spare.length ? [el('p', { class: 'hint' }, `The fixed rule did the work for ${listed(story.spare)}.`)] : []),

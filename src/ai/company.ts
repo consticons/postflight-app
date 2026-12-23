@@ -46,7 +46,8 @@ function modelCheck(company: string, rule: StepDef, ask: Ask, known: Map<string,
     const before = known.get(key);
     if (before) return before;
     try {
-      const verdict = await ask({ company, step: rule.id, task: 'check', inputs, result }) as Verdict;
+      const answer = await ask({ company, step: rule.id, task: 'check', inputs, result });
+      const verdict = (answer !== null && typeof answer === 'object' ? answer : { why: '' }) as Verdict;
       if (verdict.ok === undefined) return { ...verdict, why: verdict.why || 'The AI was not sure.' }; // may be asked again
       const kept = { ...verdict, why: verdict.why || (verdict.ok ? '' : 'The AI says that it does not fit.') };
       known.set(key, kept);

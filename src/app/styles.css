@@ -38,7 +38,7 @@ header{padding:0 clamp(18px,3.9vw,120px);height:84px;display:flex;align-items:ce
 @media(max-width:1100px){
   .start .wrap{grid-template-columns:minmax(0,1fr)}.start .picture{display:none}
   .stage{grid-template-columns:minmax(0,1fr);min-height:0;align-content:start;border:0}
-  .map{height:clamp(600px,60vw,660px);border-block:1px solid var(--rim)}.map.near{height:200px}.map:has(.empty:not(.wait)){height:120px}
+  .map{height:clamp(600px,60vw,660px);border-block:1px solid var(--rim)}.map.near{height:188px}.map:has(.empty:not(.wait)){height:120px}
   .bar{flex-wrap:wrap}.bar .btn{width:100%}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

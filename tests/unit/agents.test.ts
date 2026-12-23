@@ -189,9 +189,13 @@ test('a sentence is checked by the model, once, and without an answer it is not 
   const story = await begin(withModel(companies[0]!, { mistake: false }, ask)), checks = () => calls.filter(call => call.task === 'check').length;
   await story.search('confirmation');
   assert.deepEqual([story.cause, story.checks.get('confirmation')!.result], [undefined, 'unsure']);
+  verdict = () => 'nonsense'; // no answer to work with
+  story.leaveSearch();
+  await story.search('confirmation');
+  assert.deepEqual([story.error, story.checks.get('confirmation')!.result], ['', 'unsure']);
   verdict = () => ({ ok: true, why: 'Right number.' });
   for (let i = 0; i < 2; i++) { story.leaveSearch(); await story.search('confirmation'); }
-  assert.deepEqual([story.checks.get('confirmation')!.result, checks()], ['cleared', 2]);
+  assert.deepEqual([story.checks.get('confirmation')!.result, checks()], ['cleared', 3]);
 });
 
 test('a draft is checked before anybody approves it, and can be written again or by the fixed rule', async () => {

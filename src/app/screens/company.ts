@@ -50,6 +50,7 @@ const near = (story: Story): string | undefined => {
   if (story.open) return story.open;
   // A model takes its time. The strip follows its work, so that the words about it stay in sight.
   if (story.busy && story.company.rules && ['rerunning', 'done'].includes(story.phase)) return story.again.ran.at(-1) ?? story.cause?.step;
+  if (story.phase === 'running' && story.company.rules) return story.entries.at(-1)?.step ?? busiest(story.company.steps);
   switch (story.phase) {
     case 'ready': return busiest(story.company.steps);
     case 'ran': return story.own ? story.noticed : story.company.complaint.step; // the card says that somebody complained, or that nobody did
@@ -95,6 +96,10 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   const place = `${own ? 'break' : 'run'}${choice.path}`;
   /** The visit that was saved last, and what to say about the last try. It is said until the visit goes on. */
   let kept = '', tried = '', note: Node[] = [];
+  /** A page that is left stops its calls to a model. That is no failure of the agent, so it is not saved as one. */
+  let left = false;
+  addEventListener('pagehide', () => { left = true; }, { signal: leaving });
+  addEventListener('pageshow', () => { left = false; }, { signal: leaving });
   const saved = keep(place, () => { honest.textContent = `${about} This browser cannot save, so a reload starts from the beginning.`; });
 
   const company = choice.make({ mistake: !own }), map = netMap({
@@ -139,9 +144,10 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     heading.classList.toggle('right', story.allRight && !story.reading);
     status.replaceChildren(el('b', { class: story.phase === 'found' && story.cause && !story.reading ? 'wrong' : '' }, String(number)), ` ${unit}`);
 
-    start.className = story.phase === 'ready' || story.phase === 'running' ? 'btn' : 'btn quiet';
-    start.textContent = story.phase === 'ready' ? 'Run the company' : story.phase === 'running' ? 'Running' : 'Start over';
-    start.toggleAttribute('aria-disabled', story.phase === 'running');
+    const running = story.phase === 'running' && !company.rules; // it is over in a moment. A model may hang, so there is a way out.
+    start.className = story.phase === 'ready' || running ? 'btn' : 'btn quiet';
+    start.textContent = story.phase === 'ready' ? 'Run the company' : running ? 'Running' : 'Start over';
+    start.toggleAttribute('aria-disabled', running);
     log.hidden = story.phase === 'ready' || story.phase === 'running';
     log.toggleAttribute('aria-disabled', !story.canRead);
     log.setAttribute('aria-pressed', String(story.reading));
@@ -172,7 +178,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
     if (page !== shown) wait();
     else settle();
     shown = page;
-    if (text) saved.save(text);
+    if (text && !left) saved.save(text);
   };
 
   const fresh = () => {
@@ -209,7 +215,7 @@ export const companyScreen = (own: boolean, choice: Choice): Screen => async (ro
   });
   start.addEventListener('click', () => {
     if (story.phase === 'ready') void story.run();
-    else if (story.phase !== 'running') {
+    else if (!start.hasAttribute('aria-disabled')) {
       saved.clear();
       begin();
     }
